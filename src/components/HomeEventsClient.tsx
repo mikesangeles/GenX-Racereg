@@ -300,6 +300,20 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             </div>
           </div>
 
+          <div className="rounded-2xl bg-abyss text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-petroleum-800">
+            <div className="space-y-1">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-track-300">
+                Free Onboarding Bonus
+              </p>
+              <h3 className="font-display font-bold text-xl text-white">
+                Custom Event Poster (with Embedded QR) + 15-Second Video Teaser
+              </h3>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                Once you sign up and send your singlet, medal, and event details, we create your launch-ready event poster with an embedded registration QR code plus a 15-second teaser video for Reels, TikTok, and Facebook.
+              </p>
+            </div>
+          </div>
+
           <div className="pt-2 flex flex-wrap items-center gap-4">
             <Link
               href="/admin"
