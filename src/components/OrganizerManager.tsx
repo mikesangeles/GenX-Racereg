@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   createOrganizerAccount,
   deleteOrganizerAccount,
+  resetOrganizerPassword,
   updateOrganizerAssignments
 } from "@/lib/data-service";
 import type { EventWithConfig, OrganizerAccount } from "@/lib/types";
@@ -47,6 +48,11 @@ export function OrganizerManager({
   const [savedAssignmentId, setSavedAssignmentId] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
   const [deletingId, setDeletingId] = useState("");
+  const [resettingId, setResettingId] = useState("");
+  const [resetCredsByUser, setResetCredsByUser] = useState<
+    Record<string, string>
+  >({});
+  const [copiedResetId, setCopiedResetId] = useState("");
   const [assignmentError, setAssignmentError] = useState("");
   const [draftAssignments, setDraftAssignments] = useState<
     Record<string, string[]>
@@ -160,6 +166,32 @@ export function OrganizerManager({
       );
     } finally {
       setDeletingId("");
+    }
+  };
+
+  const handleResetPassword = async (org: OrganizerAccount) => {
+    setAssignmentError("");
+    setResettingId(org.id);
+    try {
+      const nextTemp = makeTempPassword();
+      await resetOrganizerPassword(org.id, nextTemp, true);
+      const portalUrl =
+        typeof window !== "undefined" ? `${window.location.origin}/admin` : "/admin";
+      setResetCredsByUser((prev) => ({
+        ...prev,
+        [org.id]: [
+          `GenX-Racereg Password Reset`,
+          `Login URL: ${portalUrl}`,
+          `Email: ${org.email}`,
+          `New Temporary Password: ${nextTemp}`
+        ].join("\n")
+      }));
+    } catch (err) {
+      setAssignmentError(
+        err instanceof Error ? err.message : "Could not reset password."
+      );
+    } finally {
+      setResettingId("");
     }
   };
 
@@ -329,6 +361,8 @@ export function OrganizerManager({
               const isSaved = savedAssignmentId === org.id;
               const isConfirmingDelete = confirmDeleteId === org.id;
               const isDeleting = deletingId === org.id;
+              const isResetting = resettingId === org.id;
+              const resetText = resetCredsByUser[org.id];
               return (
                 <div
                   key={org.id}
@@ -344,7 +378,7 @@ export function OrganizerManager({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        disabled={isSaving || isDeleting}
+                        disabled={isSaving || isDeleting || isResetting}
                         onClick={() => saveAssignments(org)}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50 ${
                           isSaved
@@ -358,6 +392,16 @@ export function OrganizerManager({
                           : isSaved
                           ? "Saved"
                           : "Save access"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isSaving || isDeleting || isResetting}
+                        onClick={() => handleResetPassword(org)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-paper-50 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        {isResetting ? "Resetting..." : "Reset Password"}
                       </button>
 
                       {isConfirmingDelete ? (
@@ -382,7 +426,7 @@ export function OrganizerManager({
                       ) : (
                         <button
                           type="button"
-                          disabled={isSaving || isDeleting}
+                          disabled={isSaving || isDeleting || isResetting}
                           onClick={() => setConfirmDeleteId(org.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
                         >
@@ -392,6 +436,36 @@ export function OrganizerManager({
                       )}
                     </div>
                   </div>
+
+                  {resetText && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2">
+                      <pre className="text-xs text-emerald-950 whitespace-pre-wrap font-sans bg-white/80 p-2 rounded-lg border border-emerald-200">
+                        {resetText}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(resetText);
+                            setCopiedResetId(org.id);
+                            setTimeout(() => setCopiedResetId(""), 2200);
+                          } catch {
+                            // Ignore
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                      >
+                        {copiedResetId === org.id ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedResetId === org.id
+                          ? "Copied new password"
+                          : "Copy new password"}
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap gap-2">
                     {events.map((ev) => {
