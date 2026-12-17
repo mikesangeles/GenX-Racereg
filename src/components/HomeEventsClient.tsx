@@ -7,6 +7,10 @@ import {
   QrCode,
   ShieldCheck,
   Smartphone,
+  Sparkles,
+  Tag,
+  Truck,
+  Users,
   Wallet
 } from "lucide-react";
 import Link from "next/link";
@@ -219,7 +223,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 ₱0 Setup, Pay Per Runner
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                No monthly hosting fee. A transparent ₱20 web admin fee per approved runner keeps invoicing clean.
+                No monthly hosting fee. A transparent ₱30 web admin fee per approved runner keeps invoicing clean.
               </p>
             </div>
 
@@ -244,6 +248,54 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
                 Approve GCash screenshots in one click and scan runner QR passes on race week to mark kits claimed.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
+                <Users className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                10+1 Group &amp; Team Promos
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Teams register in one GCash payment with automatic Buy N Get 1 Free lowest-fee waivers and individual QR passes.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
+                <Tag className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Senior / PWD / Student Discounts
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Configurable discount % on race fees with required ID number and ID photo upload verified right inside /admin.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
+                <Truck className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Optional Race-Kit Shipping
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Let runners choose Booth Pickup (₱0) or flat-rate delivery with address capture and 1-click CSV export.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Entitlements &amp; Installable App
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Zoomable singlet, shirt, and medal gallery plus Android &amp; iOS home-screen install support (PWA).
               </p>
             </div>
           </div>
