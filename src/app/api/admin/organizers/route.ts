@@ -211,6 +211,16 @@ export async function PATCH(req: Request) {
   }
 
   if (typeof body.new_password === "string") {
+    const adminClient = createAdminSupabaseClient();
+    if (!adminClient) {
+      return NextResponse.json(
+        {
+          error:
+            "SUPABASE_SERVICE_ROLE_KEY is not set on the server. Add it in Vercel Project Settings to reset organizer passwords."
+        },
+        { status: 503 }
+      );
+    }
     const nextPassword = body.new_password;
     if (nextPassword.length < 8) {
       return NextResponse.json(
@@ -218,12 +228,15 @@ export async function PATCH(req: Request) {
         { status: 400 }
       );
     }
-    const { error: resetErr } = await client.auth.admin.updateUserById(userId, {
-      password: nextPassword,
-      user_metadata: {
-        must_change_password: body.must_change_password !== false
+    const { error: resetErr } = await adminClient.auth.admin.updateUserById(
+      userId,
+      {
+        password: nextPassword,
+        user_metadata: {
+          must_change_password: body.must_change_password !== false
+        }
       }
-    });
+    );
     if (resetErr) {
       return NextResponse.json({ error: resetErr.message }, { status: 500 });
     }
@@ -281,7 +294,17 @@ export async function DELETE(req: Request) {
   const auth = await assertSuperAdmin();
   if (!auth.ok) return auth.error;
 
-  const client = auth.supabase;
+  const adminClient = createAdminSupabaseClient();
+  if (!adminClient) {
+    return NextResponse.json(
+      {
+        error:
+          "SUPABASE_SERVICE_ROLE_KEY is not set on the server. Add it in Vercel Project Settings to remove organizer logins."
+      },
+      { status: 503 }
+    );
+  }
+
   const url = new URL(req.url);
   let userId = (url.searchParams.get("user_id") ?? "").trim();
 
@@ -301,7 +324,7 @@ export async function DELETE(req: Request) {
     );
   }
 
-  const { data: profile, error: profErr } = await client
+  const { data: profile, error: profErr } = await adminClient
     .from("profiles")
     .select("id, role")
     .eq("id", userId)
@@ -317,7 +340,7 @@ export async function DELETE(req: Request) {
     );
   }
 
-  const { error: unassignErr } = await client
+  const { error: unassignErr } = await adminClient
     .from("event_organizers")
     .delete()
     .eq("user_id", userId);
@@ -325,17 +348,17 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: unassignErr.message }, { status: 500 });
   }
 
-  await client
+  await adminClient
     .from("registrations")
     .update({ approved_by: null })
     .eq("approved_by", userId);
 
-  await client
+  await adminClient
     .from("registrations")
     .update({ kit_claimed_by: null })
     .eq("kit_claimed_by", userId);
 
-  const { error: profDelErr } = await client
+  const { error: profDelErr } = await adminClient
     .from("profiles")
     .delete()
     .eq("id", userId);
@@ -343,7 +366,7 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: profDelErr.message }, { status: 500 });
   }
 
-  const { error: authDelErr } = await client.auth.admin.deleteUser(userId);
+  const { error: authDelErr } = await adminClient.auth.admin.deleteUser(userId);
   if (authDelErr) {
     return NextResponse.json({ error: authDelErr.message }, { status: 500 });
   }
