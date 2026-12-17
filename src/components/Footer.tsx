@@ -26,10 +26,19 @@ export function Footer() {
 
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <a
+            href="https://mikesangeles.github.io/GenX-Racereg/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-semibold text-track-300 hover:text-white transition-colors duration-150"
+          >
+            Organize a Race?
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <a
             href="https://fb.com/RunStrumVlog"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-track-300 hover:text-white transition-colors duration-150"
+            className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors duration-150"
           >
             fb.com/RunStrumVlog
             <ExternalLink className="w-3.5 h-3.5" />
