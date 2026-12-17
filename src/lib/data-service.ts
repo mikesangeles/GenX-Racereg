@@ -293,16 +293,33 @@ export async function lookupRacePasses(
     return demoLookupRacePasses(query, eventSlug);
   }
 
-  const { data, error } = await client.rpc("lookup_race_pass", {
-    p_query: query,
-    p_event_slug: eventSlug ?? null
-  });
+  try {
+    const { data, error } = await client.rpc("lookup_race_pass", {
+      p_query: query,
+      p_event_slug: eventSlug ?? null
+    });
 
-  if (error) {
-    throw new Error(error.message || "Could not look up race pass.");
+    if (error) {
+      if (serverClient) {
+        console.error("[GenX-Racereg] lookupRacePasses SSR failed:", error.message);
+        return [];
+      }
+      throw new Error(error.message || "Could not look up race pass.");
+    }
+
+    return Array.isArray(data) ? (data as RacePassRecord[]) : [];
+  } catch (err) {
+    if (serverClient) {
+      console.error(
+        "[GenX-Racereg] lookupRacePasses SSR exception:",
+        err instanceof Error ? err.message : "Unknown error"
+      );
+      return [];
+    }
+    throw err instanceof Error
+      ? err
+      : new Error("Could not look up race pass.");
   }
-
-  return Array.isArray(data) ? (data as RacePassRecord[]) : [];
 }
 
 export async function getRacePassByCode(
@@ -319,9 +336,19 @@ export async function getRacePassByCode(
   );
 }
 
+async function ensureBrowserSession(client: SupabaseClient): Promise<void> {
+  try {
+    await client.auth.getSession();
+  } catch {
+    // Allow subsequent getUser / query to surface auth status cleanly
+  }
+}
+
 export async function getCurrentAdminProfile(): Promise<UserProfile | null> {
   const client = getClientOrNull();
   if (!client) return null;
+
+  await ensureBrowserSession(client);
 
   const {
     data: { user }
@@ -356,6 +383,8 @@ export async function listAllEventsForAdmin(): Promise<EventWithConfig[]> {
   if (!client) {
     return demoListAllEvents();
   }
+
+  await ensureBrowserSession(client);
 
   const { data: events, error } = await client
     .from("events")
@@ -546,6 +575,8 @@ export async function listEventRegistrations(
   if (!client) {
     return demoListEventRegistrations(eventId);
   }
+
+  await ensureBrowserSession(client);
 
   let query = client
     .from("registrations")

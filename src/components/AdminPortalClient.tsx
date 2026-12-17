@@ -80,11 +80,48 @@ export function AdminPortalClient() {
   }, [selectedDemoOrgId]);
 
   useEffect(() => {
-    if (configured) {
-      loadSupabaseSession();
-    } else {
+    if (!configured) {
       loadDemoData();
+      return;
     }
+
+    let active = true;
+    const supabase = createBrowserSupabaseClient();
+
+    const syncSession = async () => {
+      if (!active) return;
+      await loadSupabaseSession();
+    };
+
+    syncSession();
+
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (!active) return;
+      if (
+        event === "INITIAL_SESSION" ||
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED"
+      ) {
+        syncSession();
+      } else if (event === "SIGNED_OUT") {
+        setProfile(null);
+        setEvents([]);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [configured, loadSupabaseSession, loadDemoData, demoEpoch]);
 
   const handleSignIn = async (e: React.FormEvent) => {

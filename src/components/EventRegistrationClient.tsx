@@ -264,6 +264,13 @@ export function EventRegistrationClient({
         waiver_accepted_at: waiverTimestamp
       });
       setCreatedPass(pass);
+      if (typeof window !== "undefined") {
+        window.history.replaceState(
+          null,
+          "",
+          `/r/${event.slug}/pass/${pass.registration_code}`
+        );
+      }
       const refreshedAvail = await getEventAvailability(event.id);
       setAvailability(refreshedAvail);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -450,6 +457,9 @@ export function EventRegistrationClient({
                   setReceiptFileName("");
                   setWaiverAccepted(false);
                   setWaiverTimestamp("");
+                  if (typeof window !== "undefined") {
+                    window.history.replaceState(null, "", `/r/${event.slug}`);
+                  }
                 }}
                 className="text-sm font-semibold text-track-700 hover:text-abyss transition-colors duration-150"
               >
@@ -953,27 +963,43 @@ export function EventRegistrationClient({
               </div>
             )}
 
-            <div className="sticky bottom-3 z-30 rounded-2xl bg-abyss text-white p-4 shadow-lg border border-petroleum-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="tabular-nums">
-                <p className="text-xs text-slate-300">
+            <div className="sticky bottom-2 sm:bottom-3 z-30 rounded-xl sm:rounded-2xl bg-abyss/95 backdrop-blur-md text-white px-3 py-2 sm:px-5 sm:py-3.5 shadow-lg border border-petroleum-700 flex items-center justify-between gap-2.5 sm:gap-4">
+              <div className="min-w-0 tabular-nums">
+                <p className="hidden sm:block text-xs text-slate-300 truncate">
                   {selectedCategory
                     ? `${selectedCategory.name} · Singlet ${
                         selectedShirt?.size_code || "TBD"
                       }`
                     : "Select category & singlet size"}
                 </p>
-                <p className="font-display font-extrabold text-2xl text-track-300 leading-tight">
-                  Total {formatPhp(totalFeePhp)}
+                <p className="sm:hidden text-xs leading-none text-slate-300">
+                  Total
+                </p>
+                <p className="font-display font-extrabold text-xl sm:text-2xl text-track-300 leading-tight">
+                  <span className="hidden sm:inline">Total </span>
+                  {formatPhp(totalFeePhp)}
                 </p>
               </div>
               <button
                 type="submit"
                 disabled={submitting || uploadingReceipt || isClosed}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-base transition-colors duration-150 disabled:opacity-50"
+                className="px-4 py-2 sm:px-6 sm:py-3 rounded-lg sm:rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-sm sm:text-base transition-colors duration-150 disabled:opacity-50 shrink-0"
               >
-                {submitting
-                  ? "Generating QR Race Pass..."
-                  : "Submit registration & get QR pass"}
+                {submitting ? (
+                  <>
+                    <span className="sm:hidden">Submitting...</span>
+                    <span className="hidden sm:inline">
+                      Generating QR Race Pass...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="sm:hidden">Register</span>
+                    <span className="hidden sm:inline">
+                      Submit registration &amp; get QR pass
+                    </span>
+                  </>
+                )}
               </button>
             </div>
           </form>

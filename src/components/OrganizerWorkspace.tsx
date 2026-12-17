@@ -10,13 +10,14 @@ import {
   Eye,
   PackageCheck,
   QrCode,
+  RefreshCw,
   Search,
   Users,
   X,
   XCircle
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveRegistration,
   getEventAvailability,
@@ -91,6 +92,7 @@ export function OrganizerWorkspace({
   const [scannedReg, setScannedReg] = useState<RegistrationRecord | null>(null);
   const [scanNotice, setScanNotice] = useState("");
   const [claimingId, setClaimingId] = useState("");
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     if (initialEventId && events.some((e) => e.id === initialEventId)) {
@@ -104,9 +106,11 @@ export function OrganizerWorkspace({
     () => events.find((e) => e.id === selectedEventId) ?? events[0] ?? null,
     [events, selectedEventId]
   );
+  const activeEventId = activeEvent?.id ?? "";
 
   const loadEventData = useCallback(async () => {
-    if (!activeEvent) {
+    const requestId = ++requestIdRef.current;
+    if (!activeEventId) {
       setLoading(false);
       return;
     }
@@ -114,19 +118,23 @@ export function OrganizerWorkspace({
     setActionError("");
     try {
       const [regs, avail] = await Promise.all([
-        listEventRegistrations(activeEvent.id),
-        getEventAvailability(activeEvent.id)
+        listEventRegistrations(activeEventId),
+        getEventAvailability(activeEventId)
       ]);
+      if (requestId !== requestIdRef.current) return;
       setRegistrations(regs);
       setAvailability(avail);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setActionError(
         err instanceof Error ? err.message : "Failed loading registrations."
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [activeEvent]);
+  }, [activeEventId]);
 
   useEffect(() => {
     loadEventData();
@@ -463,14 +471,26 @@ export function OrganizerWorkspace({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors duration-150"
-        >
-          <Download className="w-4 h-4" />
-          1-Click CSV Export
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => loadEventData()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-paper-200 hover:border-slate-300 text-slate-800 text-sm font-semibold transition-colors duration-150 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors duration-150"
+          >
+            <Download className="w-4 h-4" />
+            1-Click CSV Export
+          </button>
+        </div>
       </div>
 
       {actionError && (
