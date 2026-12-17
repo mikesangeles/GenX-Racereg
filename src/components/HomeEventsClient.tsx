@@ -165,13 +165,24 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
 
       <section className="bg-white border-y border-paper-200 py-12 sm:py-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
-          <div className="max-w-2xl">
-            <h2 className="font-display font-bold text-3xl sm:text-4xl text-slate-900 tracking-tight">
-              Built for Philippine Race Organizers
-            </h2>
-            <p className="text-base text-slate-600 mt-1">
-              Replace messy Google Forms and manual Excel tracking with a 5-minute concierge setup at ₱0 upfront cost.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2 className="font-display font-bold text-3xl sm:text-4xl text-slate-900 tracking-tight">
+                Built for Philippine Race Organizers
+              </h2>
+              <p className="text-base text-slate-600 mt-1">
+                Replace messy Google Forms and manual Excel tracking with a 5-minute concierge setup at ₱0 upfront cost.
+              </p>
+            </div>
+            <a
+              href="https://mikesangeles.github.io/GenX-Racereg/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-track-300 text-sm font-bold transition-colors duration-150 shrink-0 self-start sm:self-auto"
+            >
+              View Organizer Offer &amp; Guide PDF
+              <ArrowRight className="w-4 h-4" />
+            </a>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
