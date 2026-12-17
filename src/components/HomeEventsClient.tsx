@@ -5,16 +5,18 @@ import {
   Calendar,
   MapPin,
   QrCode,
+  Search,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Tag,
   Truck,
   Users,
-  Wallet
+  Wallet,
+  X
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { listPublishedEvents } from "@/lib/data-service";
 import {
   formatEventDate,
@@ -30,6 +32,7 @@ interface HomeEventsClientProps {
 
 export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
   const [events, setEvents] = useState<EventWithConfig[]>(initialEvents);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     listPublishedEvents()
@@ -42,6 +45,24 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
         // Keep initialEvents fallback
       });
   }, []);
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return events;
+    return events.filter((ev) =>
+      [
+        ev.title,
+        ev.city,
+        ev.venue,
+        ev.organizer_name,
+        ev.slug,
+        ev.subtitle,
+        ev.description
+      ]
+        .filter(Boolean)
+        .some((val) => val.toLowerCase().includes(q))
+    );
+  }, [events, searchQuery]);
 
   const primarySlug =
     events[0]?.slug || "tagaytay-ridge-sunrise-run";
@@ -94,8 +115,46 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
           </Link>
         </div>
 
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search race name, city, venue, or organizer..."
+            aria-label="Search race events"
+            className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-paper-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-track-600"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {filteredEvents.length === 0 ? (
+          <div className="rounded-2xl bg-white border border-paper-200 p-8 text-center space-y-3">
+            <p className="text-sm text-slate-600">
+              No race events matched &quot;{searchQuery}&quot;.
+            </p>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150"
+              >
+                Show all races
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {events.map((ev) => {
+          {filteredEvents.map((ev) => {
             const prices = ev.categories.map(
               (c) => getActiveCategoryPrice(c, ev.early_bird_until).feePhp
             );
@@ -179,6 +238,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             );
           })}
         </div>
+        )}
       </section>
 
       <section className="bg-white border-y border-paper-200 py-12 sm:py-16">
