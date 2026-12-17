@@ -42,6 +42,8 @@ export function OrganizerManager({
   const [lastCredentials, setLastCredentials] = useState("");
   const [copiedCreds, setCopiedCreds] = useState(false);
   const [savingAssignmentId, setSavingAssignmentId] = useState("");
+  const [savedAssignmentId, setSavedAssignmentId] = useState("");
+  const [assignmentError, setAssignmentError] = useState("");
   const [draftAssignments, setDraftAssignments] = useState<
     Record<string, string[]>
   >({});
@@ -116,13 +118,23 @@ export function OrganizerManager({
   };
 
   const saveAssignments = async (org: OrganizerAccount) => {
-    setError("");
+    setAssignmentError("");
+    setSavedAssignmentId("");
     setSavingAssignmentId(org.id);
     try {
       await updateOrganizerAssignments(org.id, getCurrentIds(org));
+      setDraftAssignments((prev) => {
+        const next = { ...prev };
+        delete next[org.id];
+        return next;
+      });
       await onChanged();
+      setSavedAssignmentId(org.id);
+      setTimeout(() => {
+        setSavedAssignmentId((curr) => (curr === org.id ? "" : curr));
+      }, 2500);
     } catch (err) {
-      setError(
+      setAssignmentError(
         err instanceof Error ? err.message : "Could not update assignments."
       );
     } finally {
@@ -266,6 +278,12 @@ export function OrganizerManager({
           Assigned Race Organizers ({organizers.length})
         </h3>
 
+        {assignmentError && (
+          <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-900">
+            {assignmentError}
+          </div>
+        )}
+
         {organizers.length === 0 ? (
           <p className="text-sm text-slate-600">
             No organizer logins created yet. Use the form to create one in seconds.
@@ -274,6 +292,8 @@ export function OrganizerManager({
           <div className="space-y-3">
             {organizers.map((org) => {
               const currentIds = getCurrentIds(org);
+              const isSaving = savingAssignmentId === org.id;
+              const isSaved = savedAssignmentId === org.id;
               return (
                 <div
                   key={org.id}
@@ -288,12 +308,19 @@ export function OrganizerManager({
                     </div>
                     <button
                       type="button"
-                      disabled={savingAssignmentId === org.id}
+                      disabled={isSaving}
                       onClick={() => saveAssignments(org)}
-                      className="px-3.5 py-1.5 rounded-lg bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50 ${
+                        isSaved
+                          ? "bg-emerald-700 hover:bg-emerald-800"
+                          : "bg-abyss hover:bg-petroleum-800"
+                      }`}
                     >
-                      {savingAssignmentId === org.id
+                      {isSaved && <Check className="w-3.5 h-3.5" />}
+                      {isSaving
                         ? "Saving..."
+                        : isSaved
+                        ? "Saved"
                         : "Save access"}
                     </button>
                   </div>
