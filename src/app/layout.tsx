@@ -3,6 +3,7 @@ import { Barlow_Condensed, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { PwaRegister } from "@/components/PwaRegister";
 
 const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
@@ -23,8 +24,20 @@ export const metadata: Metadata = {
   },
   description:
     "Mobile-first Philippine fun run registration with direct GCash payments, live singlet stock limits, digital waiver, and instant QR Race Pass.",
+  applicationName: "GenX-Racereg",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "GenX-Racereg"
+  },
   icons: {
-    icon: "/brand/genx-racereg-logo.jpg"
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }
+    ]
   }
 };
 
@@ -45,6 +58,7 @@ export default function RootLayout({
       className={`${barlowCondensed.variable} ${plusJakartaSans.variable}`}
     >
       <body className="min-h-screen flex flex-col font-sans bg-paper-50 text-slate-900">
+        <PwaRegister />
         <Navbar />
         <main className="flex-1 flex flex-col">{children}</main>
         <Footer />
