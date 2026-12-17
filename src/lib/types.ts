@@ -4,6 +4,11 @@ export type PricingTier = "early_bird" | "regular";
 export type RunnerGender = "Male" | "Female" | "Prefer not to say";
 export type UserRole = "super_admin" | "organizer";
 
+export interface EntitlementImage {
+  label: string;
+  image_url: string;
+}
+
 export interface EventRecord {
   id: string;
   slug: string;
@@ -17,6 +22,7 @@ export interface EventRecord {
   organizer_name: string;
   organizer_contact: string;
   poster_url: string;
+  entitlement_images?: EntitlementImage[];
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;
@@ -227,6 +233,7 @@ export interface UpsertEventPayload {
   organizer_name: string;
   organizer_contact: string;
   poster_url: string;
+  entitlement_images?: EntitlementImage[];
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;

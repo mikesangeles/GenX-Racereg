@@ -9,6 +9,7 @@ import {
   toDateTimeLocalInputValue
 } from "@/lib/format";
 import type {
+  EntitlementImage,
   EventStatus,
   EventWithConfig,
   UpsertCategoryInput,
@@ -107,6 +108,9 @@ export function EventEditorForm({
   const [posterUrl, setPosterUrl] = useState(
     initialEvent?.poster_url ?? "/images/event-tagaytay-sunrise.jpg"
   );
+  const [entitlementImages, setEntitlementImages] = useState<
+    EntitlementImage[]
+  >(initialEvent?.entitlement_images ?? []);
 
   const [gcashAccountName, setGcashAccountName] = useState(
     initialEvent?.gcash_account_name ?? ""
@@ -152,6 +156,9 @@ export function EventEditorForm({
   );
 
   const [uploadingAsset, setUploadingAsset] = useState<"" | "poster" | "qr">("");
+  const [uploadingEntitlementIdx, setUploadingEntitlementIdx] = useState<
+    number | null
+  >(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -181,6 +188,29 @@ export function EventEditorForm({
       setError(err instanceof Error ? err.message : "Image upload failed.");
     } finally {
       setUploadingAsset("");
+    }
+  };
+
+  const handleEntitlementUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    idx: number
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    setUploadingEntitlementIdx(idx);
+    try {
+      const url = await uploadEventAsset(file, "entitlements");
+      setEntitlementImages((prev) =>
+        prev.map((item, i) => (i === idx ? { ...item, image_url: url } : item))
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Entitlement image upload failed."
+      );
+    } finally {
+      setUploadingEntitlementIdx(null);
     }
   };
 
@@ -218,6 +248,12 @@ export function EventEditorForm({
         organizer_name: organizerName.trim(),
         organizer_contact: organizerContact.trim(),
         poster_url: posterUrl.trim(),
+        entitlement_images: entitlementImages
+          .map((item) => ({
+            label: item.label.trim() || "Race Entitlement",
+            image_url: item.image_url.trim()
+          }))
+          .filter((item) => Boolean(item.image_url)),
         gcash_account_name: gcashAccountName.trim(),
         gcash_number: gcashNumber.trim(),
         gcash_qr_url: gcashQrUrl.trim(),
@@ -325,14 +361,20 @@ export function EventEditorForm({
           />
         </div>
 
-        <div className="sm:col-span-2">
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            Description &amp; Race Details
-          </label>
+        <div className="sm:col-span-2 space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-sm font-medium text-slate-700">
+              Description &amp; Race Details
+            </label>
+            <span className="text-xs text-slate-500 tabular-nums">
+              {description.length.toLocaleString()} characters · No character limit (line breaks supported)
+            </span>
+          </div>
           <textarea
-            rows={3}
+            rows={5}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
+            placeholder="Include gun start times, assembly area, route highlights, kit claiming schedule, etc."
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
         </div>
@@ -452,6 +494,111 @@ export function EventEditorForm({
               />
             </label>
           </div>
+        </div>
+
+        <div className="sm:col-span-2 space-y-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
+                Race Entitlements Gallery (Singlet, Finisher Shirt, Medal, Trophy, etc.)
+              </label>
+              <p className="text-xs text-slate-500">
+                Runners can click any entitlement image on the race page to view and zoom in.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setEntitlementImages((prev) => [
+                  ...prev,
+                  { label: "Event Singlet", image_url: "" }
+                ])
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold transition-colors duration-150"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Entitlement Image
+            </button>
+          </div>
+
+          {entitlementImages.length > 0 && (
+            <div className="space-y-3">
+              {entitlementImages.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-paper-200 bg-paper-50 p-3 flex flex-col sm:flex-row gap-3 items-start sm:items-center"
+                >
+                  {item.image_url ? (
+                    <img
+                      src={item.image_url}
+                      alt={item.label || "Entitlement preview"}
+                      className="w-16 h-16 rounded-lg object-cover border border-paper-200 bg-white shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] text-slate-400 shrink-0">
+                      No image
+                    </div>
+                  )}
+
+                  <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={item.label}
+                      onChange={(e) =>
+                        setEntitlementImages((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, label: e.target.value } : row
+                          )
+                        )
+                      }
+                      placeholder="e.g. Event Singlet, Finisher Medal, Trophy"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={item.image_url}
+                        onChange={(e) =>
+                          setEntitlementImages((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? { ...row, image_url: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        placeholder="Image URL or upload"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                      />
+                      <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-paper-100 border border-slate-300 text-slate-800 text-xs font-semibold cursor-pointer shrink-0">
+                        <Upload className="w-3.5 h-3.5" />
+                        {uploadingEntitlementIdx === idx ? "..." : "Upload"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleEntitlementUpload(e, idx)}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEntitlementImages((prev) =>
+                        prev.filter((_, i) => i !== idx)
+                      )
+                    }
+                    aria-label="Remove entitlement image"
+                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors duration-150 shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
