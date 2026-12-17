@@ -27,6 +27,8 @@ export interface EventRecord {
   gcash_number: string;
   gcash_qr_url: string;
   admin_fee_php: number;
+  referral_partner_name?: string;
+  referral_commission_php?: number;
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
@@ -239,6 +241,8 @@ export interface UpsertEventPayload {
   gcash_number: string;
   gcash_qr_url: string;
   admin_fee_php: number;
+  referral_partner_name?: string;
+  referral_commission_php?: number;
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;

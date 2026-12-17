@@ -19,7 +19,7 @@ Upgrade your fun run from Google Forms and messy Messenger screenshots to a dedi
 | :--- | :--- |
 | **₱0 Upfront Setup** | We build and publish your branded race page (`/r/your-event`) in **5 minutes**. |
 | **0% Payment Gateway Cut** | Runners pay **directly to your own GCash QR/number** and upload their receipt. You receive 100% of your race fees immediately. |
-| **Only ₱20 / Approved Runner** | Added transparently on top of your race fee. Rejected or spam entries cost **₱0**. |
+| **Only ₱30 / Approved Runner** | Added transparently on top of your race fee. Rejected or spam entries cost **₱0**. |
 | **Auto Slot & Singlet Caps** | Sold-out categories and shirt sizes close automatically so you never oversell. |
 | **Entitlements Zoom Gallery** | Showcase your Singlet, Finisher Shirt, Medal, and Trophy photos with tap-to-zoom. |
 | **Digital Waiver + Emails** | Timestamped waiver + automatic Pending, Approved (with Bib #), and Rejected emails. |

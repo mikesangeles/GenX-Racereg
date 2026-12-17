@@ -122,7 +122,13 @@ export function EventEditorForm({
     initialEvent?.gcash_qr_url ?? ""
   );
   const [adminFeePhp, setAdminFeePhp] = useState(
-    initialEvent?.admin_fee_php ?? 20
+    initialEvent?.admin_fee_php ?? 30
+  );
+  const [referralPartnerName, setReferralPartnerName] = useState(
+    initialEvent?.referral_partner_name ?? ""
+  );
+  const [referralCommissionPhp, setReferralCommissionPhp] = useState(
+    initialEvent?.referral_commission_php ?? 0
   );
   const [earlyBirdUntil, setEarlyBirdUntil] = useState(
     toDateTimeLocalInputValue(initialEvent?.early_bird_until ?? null)
@@ -258,6 +264,11 @@ export function EventEditorForm({
         gcash_number: gcashNumber.trim(),
         gcash_qr_url: gcashQrUrl.trim(),
         admin_fee_php: Math.max(0, Number(adminFeePhp) || 0),
+        referral_partner_name: referralPartnerName.trim(),
+        referral_commission_php: Math.max(
+          0,
+          Number(referralCommissionPhp) || 0
+        ),
         early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
         waiver_text: waiverText.trim() || DEFAULT_WAIVER,
         status,
@@ -646,6 +657,34 @@ export function EventEditorForm({
               required
               value={adminFeePhp}
               onChange={(e) => setAdminFeePhp(Number(e.target.value))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Referral Partner (optional)
+            </label>
+            <input
+              type="text"
+              value={referralPartnerName}
+              onChange={(e) => setReferralPartnerName(e.target.value)}
+              placeholder="e.g. Bicolano Runner / Partner Name"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Partner Commission / Runner (₱)
+            </label>
+            <input
+              type="number"
+              min={0}
+              step="0.5"
+              value={referralCommissionPhp}
+              onChange={(e) => setReferralCommissionPhp(Number(e.target.value))}
+              placeholder="e.g. 3"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
             />
           </div>
