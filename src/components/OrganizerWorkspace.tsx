@@ -1161,13 +1161,27 @@ export function OrganizerWorkspace({
                     {inspectReg.gcash_ref_no}
                   </p>
                   <p className="text-sm text-slate-700">
-                    Expected total:{" "}
+                    Runner total:{" "}
                     <span className="font-bold text-slate-900">
                       {formatPhp(inspectReg.total_fee_php)}
                     </span>{" "}
                     ({formatPhp(inspectReg.race_fee_php)} +{" "}
-                    {formatPhp(inspectReg.admin_fee_php)} admin fee)
+                    {formatPhp(inspectReg.admin_fee_php)} admin
+                    {(inspectReg.shipping_fee_php ?? 0) > 0
+                      ? ` + ${formatPhp(inspectReg.shipping_fee_php ?? 0)} ship`
+                      : ""}
+                    )
                   </p>
+                  {inspectReg.promo_free_slot && (
+                    <p className="text-xs font-bold text-emerald-700">
+                      10+1 Promo Free Race Slot (admin fee still billed)
+                    </p>
+                  )}
+                  {inspectReg.group_id && (
+                    <p className="text-xs text-slate-600">
+                      Group Batch: {inspectReg.group_id}
+                    </p>
+                  )}
                 </div>
 
                 <div className="text-sm space-y-1.5 text-slate-700">
@@ -1183,6 +1197,40 @@ export function OrganizerWorkspace({
                       {inspectReg.shirt_size_code}
                     </span>
                   </p>
+                  <p>
+                    Claiming:{" "}
+                    <span className="font-semibold text-slate-900">
+                      {inspectReg.claiming_method === "shipping"
+                        ? "Ship Race Kit"
+                        : "Booth Pickup"}
+                    </span>
+                  </p>
+                  {inspectReg.claiming_method === "shipping" &&
+                    inspectReg.shipping_address && (
+                      <p className="text-xs bg-paper-50 border border-paper-200 rounded-lg p-2 text-slate-700">
+                        <span className="font-semibold text-slate-900">
+                          Delivery Address:
+                        </span>{" "}
+                        {inspectReg.shipping_address}
+                      </p>
+                    )}
+                  {inspectReg.discount_type &&
+                    inspectReg.discount_type !== "none" && (
+                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 space-y-2">
+                        <p className="text-xs font-bold text-emerald-900">
+                          Discount: {inspectReg.discount_type.toUpperCase()} (-
+                          {formatPhp(inspectReg.discount_amount_php ?? 0)}) · ID #
+                          {inspectReg.discount_id_number}
+                        </p>
+                        {inspectReg.discount_id_url && (
+                          <img
+                            src={inspectReg.discount_id_url}
+                            alt="Runner discount ID"
+                            className="w-full max-h-36 object-contain rounded border border-emerald-200 bg-white"
+                          />
+                        )}
+                      </div>
+                    )}
                   <p>
                     Contact:{" "}
                     <span className="font-semibold text-slate-900">

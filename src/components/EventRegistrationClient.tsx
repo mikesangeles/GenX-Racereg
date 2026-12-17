@@ -11,9 +11,13 @@ import {
   Copy,
   ImagePlus,
   MapPin,
+  Plus,
   Search,
   ShieldCheck,
   Sparkles,
+  Tag,
+  Trash2,
+  Truck,
   Upload,
   User,
   X,
@@ -25,7 +29,8 @@ import {
   getEventAvailability,
   getEventBySlug,
   lookupRacePasses,
-  submitRegistration,
+  submitGroupRegistration,
+  uploadDiscountIdImage,
   uploadReceiptImage
 } from "@/lib/data-service";
 import {
@@ -36,6 +41,8 @@ import {
   isEarlyBirdActive
 } from "@/lib/format";
 import type {
+  ClaimingMethod,
+  DiscountType,
   EventAvailability,
   EventWithConfig,
   RacePassRecord,
@@ -43,6 +50,49 @@ import type {
 } from "@/lib/types";
 import { QrCodeCanvas } from "./QrCodeCanvas";
 import { RacePassCard } from "./RacePassCard";
+
+interface RunnerDraft {
+  key: string;
+  category_id: string;
+  shirt_size_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  gender: RunnerGender;
+  birthdate: string;
+  club_name: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  discount_type: DiscountType;
+  discount_id_number: string;
+  discount_id_url: string;
+  discount_file_name: string;
+  uploading_discount: boolean;
+}
+
+function createEmptyRunner(
+  categoryId = "",
+  shirtSizeId = ""
+): RunnerDraft {
+  return {
+    key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    category_id: categoryId,
+    shirt_size_id: shirtSizeId,
+    full_name: "",
+    email: "",
+    phone: "",
+    gender: "Male",
+    birthdate: "",
+    club_name: "",
+    emergency_contact_name: "",
+    emergency_contact_phone: "",
+    discount_type: "none",
+    discount_id_number: "",
+    discount_id_url: "",
+    discount_file_name: "",
+    uploading_discount: false
+  };
+}
 
 interface EventRegistrationClientProps {
   slug: string;
@@ -62,17 +112,12 @@ export function EventRegistrationClient({
   const [loading, setLoading] = useState(!initialEvent);
   const [activeTab, setActiveTab] = useState<"register" | "lookup">("register");
 
-  const [categoryId, setCategoryId] = useState("");
-  const [shirtSizeId, setShirtSizeId] = useState("");
+  const [runners, setRunners] = useState<RunnerDraft[]>(() => [
+    createEmptyRunner()
+  ]);
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [gender, setGender] = useState<RunnerGender>("Male");
-  const [birthdate, setBirthdate] = useState("");
-  const [clubName, setClubName] = useState("");
-  const [emergencyName, setEmergencyName] = useState("");
-  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [claimingMethod, setClaimingMethod] = useState<ClaimingMethod>("pickup");
+  const [shippingAddress, setShippingAddress] = useState("");
 
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [waiverTimestamp, setWaiverTimestamp] = useState("");
@@ -85,7 +130,9 @@ export function EventRegistrationClient({
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [createdPass, setCreatedPass] = useState<RacePassRecord | null>(null);
+  const [createdPasses, setCreatedPasses] = useState<RacePassRecord[] | null>(
+    null
+  );
 
   const [lookupQuery, setLookupQuery] = useState("");
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -148,19 +195,20 @@ export function EventRegistrationClient({
 
   useEffect(() => {
     if (!event) return;
-    if (!categoryId) {
-      const firstAvailable = event.categories.find(
-        (c) => (catAvailMap.get(c.id) ?? c.slot_cap) > 0
-      );
-      if (firstAvailable) setCategoryId(firstAvailable.id);
-    }
-    if (!shirtSizeId) {
-      const firstShirt = event.shirt_sizes.find(
-        (s) => (shirtAvailMap.get(s.id) ?? s.stock_cap) > 0
-      );
-      if (firstShirt) setShirtSizeId(firstShirt.id);
-    }
-  }, [event, categoryId, shirtSizeId, catAvailMap, shirtAvailMap]);
+    const firstAvailableCat = event.categories.find(
+      (c) => (catAvailMap.get(c.id) ?? c.slot_cap) > 0
+    );
+    const firstAvailableShirt = event.shirt_sizes.find(
+      (s) => (shirtAvailMap.get(s.id) ?? s.stock_cap) > 0
+    );
+    setRunners((prev) =>
+      prev.map((r) => ({
+        ...r,
+        category_id: r.category_id || firstAvailableCat?.id || "",
+        shirt_size_id: r.shirt_size_id || firstAvailableShirt?.id || ""
+      }))
+    );
+  }, [event, catAvailMap, shirtAvailMap]);
 
   if (loading) {
     return (
@@ -183,17 +231,110 @@ export function EventRegistrationClient({
     );
   }
 
-  const selectedCategory = event.categories.find((c) => c.id === categoryId);
-  const selectedShirt = event.shirt_sizes.find((s) => s.id === shirtSizeId);
   const earlyBirdActive = isEarlyBirdActive(event.early_bird_until);
-  const priceInfo = selectedCategory
-    ? getActiveCategoryPrice(selectedCategory, event.early_bird_until)
-    : { feePhp: 0, tier: "regular" as const };
-  const totalFeePhp = selectedCategory
-    ? priceInfo.feePhp + event.admin_fee_php
+  const isClosed = event.status !== "published";
+
+  const buyCount = Math.max(1, event.bulk_promo_buy_count || 10);
+  const freeSlotsCount = event.bulk_promo_enabled
+    ? Math.floor(runners.length / (buyCount + 1))
     : 0;
 
-  const isClosed = event.status !== "published";
+  const perRunnerBase = runners.map((r, idx) => {
+    const cat = event.categories.find((c) => c.id === r.category_id);
+    const shirt = event.shirt_sizes.find((s) => s.id === r.shirt_size_id);
+    const priceInfo = cat
+      ? getActiveCategoryPrice(cat, event.early_bird_until)
+      : { feePhp: 0, tier: "regular" as const };
+    const discountPct =
+      event.discount_enabled && r.discount_type !== "none"
+        ? Math.min(100, Math.max(0, event.discount_percent || 20))
+        : 0;
+    const discountAmt = Math.round((priceInfo.feePhp * discountPct) / 100);
+    const netAfterDiscount = Math.max(0, priceInfo.feePhp - discountAmt);
+    return {
+      idx,
+      cat,
+      shirt,
+      baseFeePhp: priceInfo.feePhp,
+      tier: priceInfo.tier,
+      discountAmt,
+      netAfterDiscount
+    };
+  });
+
+  const promoFreeIndices = new Set<number>();
+  if (freeSlotsCount > 0) {
+    const sorted = [...perRunnerBase].sort(
+      (a, b) => a.netAfterDiscount - b.netAfterDiscount
+    );
+    for (let i = 0; i < freeSlotsCount && i < sorted.length; i++) {
+      promoFreeIndices.add(sorted[i].idx);
+    }
+  }
+
+  let totalRaceFeesPhp = 0;
+  let totalDiscountSavingsPhp = 0;
+  let totalPromoSavingsPhp = 0;
+
+  const runnerPricing = perRunnerBase.map((item) => {
+    const isPromoFree = promoFreeIndices.has(item.idx);
+    const finalRaceFee = isPromoFree ? 0 : item.netAfterDiscount;
+    totalRaceFeesPhp += finalRaceFee;
+    totalDiscountSavingsPhp += item.discountAmt;
+    if (isPromoFree) {
+      totalPromoSavingsPhp += item.netAfterDiscount;
+    }
+    return {
+      ...item,
+      isPromoFree,
+      finalRaceFee
+    };
+  });
+
+  const totalAdminFeePhp = event.admin_fee_php * runners.length;
+  const shippingFeePhp =
+    event.shipping_enabled && claimingMethod === "shipping"
+      ? (event.shipping_fee_php ?? 0)
+      : 0;
+  const totalFeePhp = totalRaceFeesPhp + totalAdminFeePhp + shippingFeePhp;
+  const anyUploadingDiscount = runners.some((r) => r.uploading_discount);
+
+  const runnersNeededForNextFree = event.bulk_promo_enabled
+    ? buyCount + 1 - (runners.length % (buyCount + 1))
+    : 0;
+
+  const updateRunner = (idx: number, patch: Partial<RunnerDraft>) => {
+    setRunners((prev) =>
+      prev.map((r, i) => (i === idx ? { ...r, ...patch } : r))
+    );
+  };
+
+  const addRunner = () => {
+    const firstAvailableCat = event.categories.find(
+      (c) => (catAvailMap.get(c.id) ?? c.slot_cap) > 0
+    );
+    const firstAvailableShirt = event.shirt_sizes.find(
+      (s) => (shirtAvailMap.get(s.id) ?? s.stock_cap) > 0
+    );
+    const first = runners[0];
+    setRunners((prev) => [
+      ...prev,
+      {
+        ...createEmptyRunner(
+          first?.category_id || firstAvailableCat?.id || "",
+          first?.shirt_size_id || firstAvailableShirt?.id || ""
+        ),
+        club_name: first?.club_name || "",
+        emergency_contact_name: first?.emergency_contact_name || "",
+        emergency_contact_phone: first?.emergency_contact_phone || ""
+      }
+    ]);
+  };
+
+  const removeRunner = (idx: number) => {
+    if (runners.length <= 1) return;
+    setRunners((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const copyValue = async (text: string, key: "number" | "amount") => {
     try {
@@ -232,6 +373,31 @@ export function EventRegistrationClient({
     }
   };
 
+  const handleDiscountIdSelect = async (
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSubmitError("");
+    updateRunner(idx, { uploading_discount: true });
+    try {
+      const uploadedUrl = await uploadDiscountIdImage(file, event.slug);
+      updateRunner(idx, {
+        discount_id_url: uploadedUrl,
+        discount_file_name: file.name,
+        uploading_discount: false
+      });
+    } catch (err) {
+      updateRunner(idx, { uploading_discount: false });
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : "Could not process discount ID image."
+      );
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError("");
@@ -240,14 +406,79 @@ export function EventRegistrationClient({
       setSubmitError("Registration for this race is currently closed.");
       return;
     }
-    if (!selectedCategory) {
-      setSubmitError("Please choose an available race category.");
+
+    const catRequested = new Map<string, number>();
+    const shirtRequested = new Map<string, number>();
+
+    for (let i = 0; i < runners.length; i++) {
+      const r = runners[i];
+      const label = runners.length > 1 ? `Runner #${i + 1}: ` : "";
+      if (!r.category_id) {
+        setSubmitError(`${label}Please choose an available race category.`);
+        return;
+      }
+      if (!r.shirt_size_id) {
+        setSubmitError(`${label}Please select an available singlet size.`);
+        return;
+      }
+      catRequested.set(
+        r.category_id,
+        (catRequested.get(r.category_id) ?? 0) + 1
+      );
+      shirtRequested.set(
+        r.shirt_size_id,
+        (shirtRequested.get(r.shirt_size_id) ?? 0) + 1
+      );
+
+      if (event.discount_enabled && r.discount_type !== "none") {
+        if (!r.discount_id_number.trim()) {
+          setSubmitError(
+            `${label}Please enter the Senior/PWD/Student ID number.`
+          );
+          return;
+        }
+        if (!r.discount_id_url) {
+          setSubmitError(
+            `${label}Please upload a photo of the Senior/PWD/Student ID.`
+          );
+          return;
+        }
+      }
+    }
+
+    for (const [catId, count] of catRequested.entries()) {
+      const cat = event.categories.find((c) => c.id === catId);
+      const rem = catAvailMap.get(catId) ?? cat?.slot_cap ?? 0;
+      if (count > rem) {
+        setSubmitError(
+          `Not enough slots remaining for ${cat?.name || "category"} (${rem} left).`
+        );
+        return;
+      }
+    }
+
+    for (const [shirtId, count] of shirtRequested.entries()) {
+      const shirt = event.shirt_sizes.find((s) => s.id === shirtId);
+      const rem = shirtAvailMap.get(shirtId) ?? shirt?.stock_cap ?? 0;
+      if (count > rem) {
+        setSubmitError(
+          `Not enough stock remaining for singlet ${shirt?.size_code || "size"} (${rem} left).`
+        );
+        return;
+      }
+    }
+
+    if (
+      event.shipping_enabled &&
+      claimingMethod === "shipping" &&
+      shippingAddress.trim().length < 8
+    ) {
+      setSubmitError(
+        "Please enter your complete delivery address for race-kit shipping."
+      );
       return;
     }
-    if (!selectedShirt) {
-      setSubmitError("Please select an available singlet size.");
-      return;
-    }
+
     if (!waiverAccepted || !waiverTimestamp) {
       setSubmitError("You must accept the Digital Waiver before submitting.");
       return;
@@ -265,43 +496,61 @@ export function EventRegistrationClient({
 
     setSubmitting(true);
     try {
-      const pass = await submitRegistration({
+      const passes = await submitGroupRegistration({
         event_id: event.id,
-        category_id: selectedCategory.id,
-        shirt_size_id: selectedShirt.id,
-        full_name: fullName,
-        email,
-        phone,
-        gender,
-        birthdate,
-        club_name: clubName,
-        emergency_contact_name: emergencyName,
-        emergency_contact_phone: emergencyPhone,
         gcash_ref_no: gcashRefNo.trim(),
         receipt_url: receiptUrl,
         waiver_accepted: true,
-        waiver_accepted_at: waiverTimestamp
+        waiver_accepted_at: waiverTimestamp,
+        claiming_method: event.shipping_enabled ? claimingMethod : "pickup",
+        shipping_address:
+          event.shipping_enabled && claimingMethod === "shipping"
+            ? shippingAddress.trim()
+            : "",
+        runners: runners.map((r) => ({
+          category_id: r.category_id,
+          shirt_size_id: r.shirt_size_id,
+          full_name: r.full_name.trim(),
+          email: r.email.trim(),
+          phone: r.phone.trim(),
+          gender: r.gender,
+          birthdate: r.birthdate,
+          club_name: r.club_name.trim(),
+          emergency_contact_name: r.emergency_contact_name.trim(),
+          emergency_contact_phone: r.emergency_contact_phone.trim(),
+          discount_type: event.discount_enabled ? r.discount_type : "none",
+          discount_id_number:
+            event.discount_enabled && r.discount_type !== "none"
+              ? r.discount_id_number.trim()
+              : "",
+          discount_id_url:
+            event.discount_enabled && r.discount_type !== "none"
+              ? r.discount_id_url
+              : ""
+        }))
       });
-      setCreatedPass(pass);
-      if (typeof window !== "undefined") {
+      setCreatedPasses(passes);
+      if (typeof window !== "undefined" && passes.length === 1) {
         window.history.replaceState(
           null,
           "",
-          `/r/${event.slug}/pass/${pass.registration_code}`
+          `/r/${event.slug}/pass/${passes[0].registration_code}`
         );
       }
-      fetch("/api/email", {
-        method: "POST",
-        keepalive: true,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "submitted",
-          registrationCode: pass.registration_code,
-          eventSlug: event.slug
-        })
-      }).catch(() => {
-        // Non-blocking email notification
-      });
+      for (const pass of passes) {
+        fetch("/api/email", {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "submitted",
+            registrationCode: pass.registration_code,
+            eventSlug: event.slug
+          })
+        }).catch(() => {
+          // Non-blocking email notification
+        });
+      }
       const refreshedAvail = await getEventAvailability(event.id);
       setAvailability(refreshedAvail);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -462,27 +711,40 @@ export function EventRegistrationClient({
                 />
               ))}
           </div>
-        ) : createdPass ? (
+        ) : createdPasses && createdPasses.length > 0 ? (
           <div className="space-y-6">
             <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 flex items-start gap-3">
               <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h2 className="text-lg font-bold text-emerald-950">
-                  Registration received! Your QR Race Pass is ready.
+                  {createdPasses.length > 1
+                    ? `Group registration received! ${createdPasses.length} QR Race Passes are ready.`
+                    : "Registration received! Your QR Race Pass is ready."}
                 </h2>
                 <p className="text-sm text-emerald-900">
-                  Bookmark this pass or save the QR image. The organizer will verify your GCash Ref # ({createdPass.gcash_ref_no}) and assign your official bib number.
+                  Bookmark or save each QR Race Pass below. The organizer will verify your GCash Ref # ({createdPasses[0].gcash_ref_no}) and assign official bib numbers.
                 </p>
               </div>
             </div>
 
-            <RacePassCard pass={createdPass} showEventLink={false} />
+            <div className="space-y-5">
+              {createdPasses.map((pass) => (
+                <RacePassCard
+                  key={pass.id}
+                  pass={pass}
+                  showEventLink={false}
+                />
+              ))}
+            </div>
 
             <div className="flex justify-center">
               <button
                 type="button"
                 onClick={() => {
-                  setCreatedPass(null);
+                  setCreatedPasses(null);
+                  setRunners([createEmptyRunner()]);
+                  setClaimingMethod("pickup");
+                  setShippingAddress("");
                   setGcashRefNo("");
                   setReceiptUrl("");
                   setReceiptFileName("");
@@ -494,7 +756,7 @@ export function EventRegistrationClient({
                 }}
                 className="text-sm font-semibold text-track-700 hover:text-abyss transition-colors duration-150"
               >
-                Register another runner
+                Register another runner or group
               </button>
             </div>
           </div>
@@ -553,274 +815,562 @@ export function EventRegistrationClient({
               </div>
             )}
 
-            <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display font-bold text-2xl text-slate-900">
-                  1. Distance Category &amp; Singlet Size
-                </h2>
+            {event.bulk_promo_enabled && (
+              <div className="rounded-2xl bg-track-300/20 border border-track-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Sparkles className="w-5 h-5 text-track-700 shrink-0" />
+                  <div className="text-sm text-slate-900">
+                    <span className="font-bold">
+                      Buy {buyCount} Get 1 Free Group Promo:
+                    </span>{" "}
+                    {freeSlotsCount > 0 ? (
+                      <span className="font-semibold text-emerald-800">
+                        {freeSlotsCount} free race slot
+                        {freeSlotsCount > 1 ? "s" : ""} unlocked (-
+                        {formatPhp(totalPromoSavingsPhp)} race fee)! Web admin
+                        fee still applies to all runners.
+                      </span>
+                    ) : (
+                      <span>
+                        Add {runnersNeededForNextFree} more runner
+                        {runnersNeededForNextFree > 1 ? "s" : ""} to get the
+                        lowest race fee FREE.
+                      </span>
+                    )}
+                  </div>
+                </div>
                 {earlyBirdActive && event.early_bird_until && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-track-700">
-                    <Sparkles className="w-3.5 h-3.5" />
+                  <span className="text-xs font-semibold text-track-700 shrink-0">
                     Early bird until {formatEventDate(event.early_bird_until)}
                   </span>
                 )}
               </div>
+            )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {event.categories.map((cat) => {
-                  const remaining = catAvailMap.get(cat.id) ?? cat.slot_cap;
-                  const soldOut = remaining <= 0;
-                  const selected = categoryId === cat.id && !soldOut;
-                  const activePrice = getActiveCategoryPrice(
-                    cat,
-                    event.early_bird_until
-                  );
+            <div className="space-y-6">
+              {runners.map((r, idx) => {
+                const pricing = runnerPricing[idx];
+                const runnerLabel =
+                  runners.length > 1 ? `Runner #${idx + 1}` : "Runner";
 
-                  return (
-                    <label
-                      key={cat.id}
-                      className={`relative rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors duration-150 ${
-                        soldOut
-                          ? "bg-paper-100 border-paper-200 opacity-60 cursor-not-allowed"
-                          : selected
-                          ? "bg-track-300/15 border-track-600 ring-1 ring-track-600 cursor-pointer"
-                          : "bg-white border-paper-200 hover:border-slate-300 cursor-pointer"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="category"
-                        value={cat.id}
-                        disabled={soldOut}
-                        checked={selected}
-                        onChange={() => setCategoryId(cat.id)}
-                        className="sr-only"
-                      />
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-base font-bold text-slate-900">
-                            {cat.name}
-                          </p>
-                          <p className="text-xs text-slate-600 mt-0.5">
-                            {cat.inclusions}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0 tabular-nums">
-                          <p className="text-lg font-extrabold text-slate-900">
-                            {formatPhp(activePrice.feePhp)}
-                          </p>
-                          {activePrice.tier === "early_bird" &&
-                            cat.regular_fee_php > cat.early_bird_fee_php && (
-                              <p className="text-xs text-slate-400 line-through">
-                                {formatPhp(cat.regular_fee_php)}
-                              </p>
-                            )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs tabular-nums">
-                        <span
-                          className={
-                            soldOut
-                              ? "font-bold text-rose-700"
-                              : remaining <= 10
-                              ? "font-semibold text-amber-700"
-                              : "text-slate-600"
-                          }
-                        >
-                          {soldOut
-                            ? "Sold out"
-                            : `${remaining} of ${cat.slot_cap} slots left`}
-                        </span>
-                        <span className="font-semibold text-slate-500">
-                          {cat.distance_label}
-                        </span>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-slate-900">
-                    Event Singlet Size
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Live inventory per size
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-                  {event.shirt_sizes.map((shirt) => {
-                    const remaining =
-                      shirtAvailMap.get(shirt.id) ?? shirt.stock_cap;
-                    const soldOut = remaining <= 0;
-                    const selected = shirtSizeId === shirt.id && !soldOut;
-
-                    return (
-                      <label
-                        key={shirt.id}
-                        title={shirt.size_label}
-                        className={`rounded-xl border px-3 py-2.5 text-center transition-colors duration-150 ${
-                          soldOut
-                            ? "bg-paper-100 border-paper-200 opacity-55 cursor-not-allowed"
-                            : selected
-                            ? "bg-abyss text-white border-abyss cursor-pointer"
-                            : "bg-white border-paper-200 text-slate-900 hover:border-slate-400 cursor-pointer"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="shirt_size"
-                          value={shirt.id}
-                          disabled={soldOut}
-                          checked={selected}
-                          onChange={() => setShirtSizeId(shirt.id)}
-                          className="sr-only"
-                        />
-                        <span className="block font-display font-bold text-xl leading-none">
-                          {shirt.size_code}
-                        </span>
-                        <span
-                          className={`block text-xs mt-1 tabular-nums ${
-                            soldOut
-                              ? "font-bold text-rose-600"
-                              : selected
-                              ? "text-track-300"
-                              : "text-slate-500"
-                          }`}
-                        >
-                          {soldOut ? "Sold out" : `${remaining} left`}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2">
-                <User className="w-5 h-5 text-track-700" />
-                <h2 className="font-display font-bold text-2xl text-slate-900">
-                  2. Runner Information
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Full Name (for Bib &amp; Race Pass) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Juan Dela Cruz"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Email Address *
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="runner@email.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Mobile Number (GCash / SMS) *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0917 000 0000"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Gender *
-                  </label>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as RunnerGender)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-track-600"
+                return (
+                  <div
+                    key={r.key}
+                    className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-5"
                   >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
-                  </select>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-200 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <User className="w-5 h-5 text-track-700" />
+                        <h2 className="font-display font-bold text-2xl text-slate-900">
+                          {runners.length > 1
+                            ? `1.${idx + 1} ${runnerLabel}`
+                            : "1. Distance, Singlet & Runner Details"}
+                        </h2>
+                        {pricing.isPromoFree && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold">
+                            <Sparkles className="w-3 h-3" />
+                            10+1 FREE RACE FEE
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        {!event.bulk_promo_enabled &&
+                          idx === 0 &&
+                          earlyBirdActive &&
+                          event.early_bird_until && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-track-700">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Early bird until{" "}
+                              {formatEventDate(event.early_bird_until)}
+                            </span>
+                          )}
+                        {runners.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeRunner(idx)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors duration-150"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Category */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {event.categories.map((cat) => {
+                        const remaining =
+                          catAvailMap.get(cat.id) ?? cat.slot_cap;
+                        const soldOut = remaining <= 0;
+                        const selected = r.category_id === cat.id && !soldOut;
+                        const activePrice = getActiveCategoryPrice(
+                          cat,
+                          event.early_bird_until
+                        );
+
+                        return (
+                          <label
+                            key={cat.id}
+                            className={`relative rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors duration-150 ${
+                              soldOut
+                                ? "bg-paper-100 border-paper-200 opacity-60 cursor-not-allowed"
+                                : selected
+                                ? "bg-track-300/15 border-track-600 ring-1 ring-track-600 cursor-pointer"
+                                : "bg-white border-paper-200 hover:border-slate-300 cursor-pointer"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`category_${r.key}`}
+                              value={cat.id}
+                              disabled={soldOut}
+                              checked={selected}
+                              onChange={() =>
+                                updateRunner(idx, { category_id: cat.id })
+                              }
+                              className="sr-only"
+                            />
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="text-base font-bold text-slate-900">
+                                  {cat.name}
+                                </p>
+                                <p className="text-xs text-slate-600 mt-0.5">
+                                  {cat.inclusions}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0 tabular-nums">
+                                <p className="text-lg font-extrabold text-slate-900">
+                                  {formatPhp(activePrice.feePhp)}
+                                </p>
+                                {activePrice.tier === "early_bird" &&
+                                  cat.regular_fee_php >
+                                    cat.early_bird_fee_php && (
+                                    <p className="text-xs text-slate-400 line-through">
+                                      {formatPhp(cat.regular_fee_php)}
+                                    </p>
+                                  )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between text-xs tabular-nums">
+                              <span
+                                className={
+                                  soldOut
+                                    ? "font-bold text-rose-700"
+                                    : remaining <= 10
+                                    ? "font-semibold text-amber-700"
+                                    : "text-slate-600"
+                                }
+                              >
+                                {soldOut
+                                  ? "Sold out"
+                                  : `${remaining} of ${cat.slot_cap} slots left`}
+                              </span>
+                              <span className="font-semibold text-slate-500">
+                                {cat.distance_label}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    {/* Singlet Size */}
+                    <div className="pt-1 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-semibold text-slate-900">
+                          Event Singlet Size
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Live inventory per size
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                        {event.shirt_sizes.map((shirt) => {
+                          const remaining =
+                            shirtAvailMap.get(shirt.id) ?? shirt.stock_cap;
+                          const soldOut = remaining <= 0;
+                          const selected =
+                            r.shirt_size_id === shirt.id && !soldOut;
+
+                          return (
+                            <label
+                              key={shirt.id}
+                              title={shirt.size_label}
+                              className={`rounded-xl border px-3 py-2.5 text-center transition-colors duration-150 ${
+                                soldOut
+                                  ? "bg-paper-100 border-paper-200 opacity-55 cursor-not-allowed"
+                                  : selected
+                                  ? "bg-abyss text-white border-abyss cursor-pointer"
+                                  : "bg-white border-paper-200 text-slate-900 hover:border-slate-400 cursor-pointer"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`shirt_size_${r.key}`}
+                                value={shirt.id}
+                                disabled={soldOut}
+                                checked={selected}
+                                onChange={() =>
+                                  updateRunner(idx, { shirt_size_id: shirt.id })
+                                }
+                                className="sr-only"
+                              />
+                              <span className="block font-display font-bold text-xl leading-none">
+                                {shirt.size_code}
+                              </span>
+                              <span
+                                className={`block text-xs mt-1 tabular-nums ${
+                                  soldOut
+                                    ? "font-bold text-rose-600"
+                                    : selected
+                                    ? "text-track-300"
+                                    : "text-slate-500"
+                                }`}
+                              >
+                                {soldOut ? "Sold out" : `${remaining} left`}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Runner Personal Fields */}
+                    <div className="pt-2 border-t border-paper-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="sm:col-span-2">
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Full Name (for Bib &amp; Race Pass) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={r.full_name}
+                          onChange={(e) =>
+                            updateRunner(idx, { full_name: e.target.value })
+                          }
+                          placeholder="Juan Dela Cruz"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Email Address *
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={r.email}
+                          onChange={(e) =>
+                            updateRunner(idx, { email: e.target.value })
+                          }
+                          placeholder="runner@email.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Mobile Number (GCash / SMS) *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={r.phone}
+                          onChange={(e) =>
+                            updateRunner(idx, { phone: e.target.value })
+                          }
+                          placeholder="0917 000 0000"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Gender *
+                        </label>
+                        <select
+                          value={r.gender}
+                          onChange={(e) =>
+                            updateRunner(idx, {
+                              gender: e.target.value as RunnerGender
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-track-600"
+                        >
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Prefer not to say">
+                            Prefer not to say
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Birthdate *
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={r.birthdate}
+                          onChange={(e) =>
+                            updateRunner(idx, { birthdate: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Running Club / Team (optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={r.club_name}
+                          onChange={(e) =>
+                            updateRunner(idx, { club_name: e.target.value })
+                          }
+                          placeholder="e.g. GEN-X RUNNING, Cavite Road Runners"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Emergency Contact Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={r.emergency_contact_name}
+                          onChange={(e) =>
+                            updateRunner(idx, {
+                              emergency_contact_name: e.target.value
+                            })
+                          }
+                          placeholder="Contact person"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">
+                          Emergency Contact Phone *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={r.emergency_contact_phone}
+                          onChange={(e) =>
+                            updateRunner(idx, {
+                              emergency_contact_phone: e.target.value
+                            })
+                          }
+                          placeholder="0918 000 0000"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Optional Senior / PWD / Student Discount */}
+                    {event.discount_enabled && (
+                      <div className="pt-3 border-t border-paper-200 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                            <Tag className="w-4 h-4 text-track-700" />
+                            Senior / PWD / Student Discount (
+                            {event.discount_percent}% off race fee)
+                          </label>
+                          {pricing.discountAmt > 0 && (
+                            <span className="text-xs font-bold text-emerald-700 tabular-nums">
+                              -{formatPhp(pricing.discountAmt)} applied
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {(
+                            [
+                              { val: "none", label: "Regular (No ID)" },
+                              { val: "senior", label: "Senior Citizen" },
+                              { val: "pwd", label: "PWD" },
+                              { val: "student", label: "Student" }
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() =>
+                                updateRunner(idx, { discount_type: opt.val })
+                              }
+                              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-colors duration-150 ${
+                                r.discount_type === opt.val
+                                  ? "bg-abyss text-white border-abyss"
+                                  : "bg-paper-50 border-paper-200 text-slate-700 hover:border-slate-400"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {r.discount_type !== "none" && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-paper-50 border border-paper-200 p-3.5">
+                            <div>
+                              <label className="block text-xs font-medium text-slate-700 mb-1">
+                                Valid ID Number *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={r.discount_id_number}
+                                onChange={(e) =>
+                                  updateRunner(idx, {
+                                    discount_id_number: e.target.value
+                                  })
+                                }
+                                placeholder="e.g. OSCA / PWD / School ID #"
+                                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-slate-700 mb-1">
+                                Upload ID Photo *
+                              </label>
+                              <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-400 hover:border-track-600 bg-white cursor-pointer text-xs font-semibold text-slate-800">
+                                {r.uploading_discount ? (
+                                  <span>Compressing ID...</span>
+                                ) : r.discount_id_url ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span className="truncate">
+                                      {r.discount_file_name || "ID attached"}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="w-3.5 h-3.5 text-track-700" />
+                                    <span>Upload ID photo</span>
+                                  </>
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => handleDiscountIdSelect(idx, e)}
+                                  className="sr-only"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={addRunner}
+                className="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-track-600 bg-white hover:bg-paper-50 text-slate-800 font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-150"
+              >
+                <Plus className="w-4 h-4 text-track-700" />
+                Add Another Runner (Group Checkout
+                {event.bulk_promo_enabled
+                  ? ` · ${buyCount}+1 Promo`
+                  : ""}
+                )
+              </button>
+            </div>
+
+            {event.shipping_enabled && (
+              <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Truck className="w-5 h-5 text-track-700" />
+                  <h2 className="font-display font-bold text-2xl text-slate-900">
+                    2. Race-Kit Claiming Method
+                  </h2>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Birthdate *
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label
+                    className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
+                      claimingMethod === "pickup"
+                        ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
+                        : "bg-white border-paper-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="claiming_method"
+                      checked={claimingMethod === "pickup"}
+                      onChange={() => setClaimingMethod("pickup")}
+                      className="sr-only"
+                    />
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-900">
+                        Booth Pickup
+                      </span>
+                      <span className="font-extrabold text-emerald-700">
+                        ₱0
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Claim your bib &amp; singlet in person at the event claiming booth.
+                    </p>
                   </label>
-                  <input
-                    type="date"
-                    required
-                    value={birthdate}
-                    onChange={(e) => setBirthdate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
+
+                  <label
+                    className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
+                      claimingMethod === "shipping"
+                        ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
+                        : "bg-white border-paper-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="claiming_method"
+                      checked={claimingMethod === "shipping"}
+                      onChange={() => setClaimingMethod("shipping")}
+                      className="sr-only"
+                    />
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-900">
+                        Ship Race Kit
+                      </span>
+                      <span className="font-extrabold text-slate-900 tabular-nums">
+                        +{formatPhp((event.shipping_fee_php ?? 0))}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Flat shipping fee for your entire registration/group.
+                    </p>
+                  </label>
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Running Club / Team (optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={clubName}
-                    onChange={(e) => setClubName(e.target.value)}
-                    placeholder="e.g. GEN-X RUNNING, Cavite Road Runners"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Emergency Contact Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={emergencyName}
-                    onChange={(e) => setEmergencyName(e.target.value)}
-                    placeholder="Contact person"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Emergency Contact Phone *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={emergencyPhone}
-                    onChange={(e) => setEmergencyPhone(e.target.value)}
-                    placeholder="0918 000 0000"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
-                  />
-                </div>
-              </div>
-            </section>
+                {claimingMethod === "shipping" && (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      Complete Delivery Address &amp; Landmark *
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={shippingAddress}
+                      onChange={(e) => setShippingAddress(e.target.value)}
+                      placeholder="House/Unit #, Street, Barangay, City/Municipality, Province, Postal Code"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                    />
+                  </div>
+                )}
+              </section>
+            )}
 
             <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
               <div className="flex items-center gap-2">
@@ -885,18 +1435,55 @@ export function EventRegistrationClient({
                   <div className="space-y-2 border-b border-blue-200/80 pb-3 text-sm tabular-nums">
                     <div className="flex justify-between text-slate-700">
                       <span>
-                        Race fee ({selectedCategory?.name || "Select distance"})
+                        Race fees ({runners.length} runner
+                        {runners.length > 1 ? "s" : ""})
                       </span>
                       <span className="font-semibold text-slate-900">
-                        {formatPhp(priceInfo.feePhp)}
+                        {formatPhp(
+                          totalRaceFeesPhp +
+                            totalDiscountSavingsPhp +
+                            totalPromoSavingsPhp
+                        )}
                       </span>
                     </div>
+                    {totalDiscountSavingsPhp > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>
+                          Senior / PWD / Student discount ({event.discount_percent}%)
+                        </span>
+                        <span className="font-semibold">
+                          -{formatPhp(totalDiscountSavingsPhp)}
+                        </span>
+                      </div>
+                    )}
+                    {totalPromoSavingsPhp > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>
+                          {buyCount}+1 Group Promo ({freeSlotsCount} free slot
+                          {freeSlotsCount > 1 ? "s" : ""})
+                        </span>
+                        <span className="font-semibold">
+                          -{formatPhp(totalPromoSavingsPhp)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-slate-700">
-                      <span>GenX-Racereg web admin fee</span>
+                      <span>
+                        GenX-Racereg web admin fee ({runners.length} &times;{" "}
+                        {formatPhp(event.admin_fee_php)})
+                      </span>
                       <span className="font-semibold text-slate-900">
-                        {formatPhp(event.admin_fee_php)}
+                        {formatPhp(totalAdminFeePhp)}
                       </span>
                     </div>
+                    {shippingFeePhp > 0 && (
+                      <div className="flex justify-between text-slate-700">
+                        <span>Race-kit shipping fee</span>
+                        <span className="font-semibold text-slate-900">
+                          {formatPhp(shippingFeePhp)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between items-baseline pt-1">
                       <span className="font-bold text-slate-900">
                         Total payable via GCash
@@ -1037,14 +1624,20 @@ export function EventRegistrationClient({
             <div className="sticky bottom-2 sm:bottom-3 z-30 rounded-xl sm:rounded-2xl bg-abyss/95 backdrop-blur-md text-white px-3 py-2 sm:px-5 sm:py-3.5 shadow-lg border border-petroleum-700 flex items-center justify-between gap-2.5 sm:gap-4">
               <div className="min-w-0 tabular-nums">
                 <p className="hidden sm:block text-xs text-slate-300 truncate">
-                  {selectedCategory
-                    ? `${selectedCategory.name} · Singlet ${
-                        selectedShirt?.size_code || "TBD"
-                      }`
-                    : "Select category & singlet size"}
+                  {runners.length === 1
+                    ? runnerPricing[0]?.cat
+                      ? `${runnerPricing[0].cat.name} · Singlet ${
+                          runnerPricing[0]?.shirt?.size_code || "TBD"
+                        }`
+                      : "Select category & singlet size"
+                    : `${runners.length} runners in group${
+                        freeSlotsCount > 0
+                          ? ` · ${freeSlotsCount} free +1 slot`
+                          : ""
+                      }`}
                 </p>
                 <p className="sm:hidden text-xs leading-none text-slate-300">
-                  Total
+                  Total ({runners.length})
                 </p>
                 <p className="font-display font-extrabold text-xl sm:text-2xl text-track-300 leading-tight">
                   <span className="hidden sm:inline">Total </span>
@@ -1053,7 +1646,12 @@ export function EventRegistrationClient({
               </div>
               <button
                 type="submit"
-                disabled={submitting || uploadingReceipt || isClosed}
+                disabled={
+                  submitting ||
+                  uploadingReceipt ||
+                  anyUploadingDiscount ||
+                  isClosed
+                }
                 className="px-4 py-2 sm:px-6 sm:py-3 rounded-lg sm:rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-sm sm:text-base transition-colors duration-150 disabled:opacity-50 shrink-0"
               >
                 {submitting ? (

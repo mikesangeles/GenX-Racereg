@@ -485,11 +485,15 @@ export function SuperAdminWorkspace({
                             <input
                               type="number"
                               min={0}
-                              value={currentPaidDraft}
+                              placeholder="0"
+                              value={currentPaidDraft === 0 ? "" : currentPaidDraft}
                               onChange={(e) =>
                                 setSettledDrafts((prev) => ({
                                   ...prev,
-                                  [ev.id]: Number(e.target.value)
+                                  [ev.id]:
+                                    e.target.value === ""
+                                      ? 0
+                                      : Math.max(0, Number(e.target.value) || 0)
                                 }))
                               }
                               className="block w-24 mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-900"

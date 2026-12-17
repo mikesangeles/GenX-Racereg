@@ -1,8 +1,10 @@
 import {
   generateRegistrationCode,
-  getActiveCategoryPrice
+  getActiveCategoryPrice,
+  isEarlyBirdActive
 } from "./format";
 import type {
+  CreateGroupRegistrationPayload,
   CreateRegistrationPayload,
   EventAvailability,
   EventRecord,
@@ -1167,6 +1169,18 @@ export function demoUpsertEventWithConfig(
         0,
         Number(payload.referral_commission_php) || 0
       ),
+      shipping_enabled: Boolean(payload.shipping_enabled),
+      shipping_fee_php: Math.max(0, Number(payload.shipping_fee_php) || 0),
+      discount_enabled: Boolean(payload.discount_enabled),
+      discount_percent: Math.min(
+        100,
+        Math.max(0, Number(payload.discount_percent ?? 20))
+      ),
+      bulk_promo_enabled: Boolean(payload.bulk_promo_enabled),
+      bulk_promo_buy_count: Math.max(
+        1,
+        Math.floor(Number(payload.bulk_promo_buy_count ?? 10))
+      ),
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
       status: payload.status,
@@ -1200,6 +1214,18 @@ export function demoUpsertEventWithConfig(
       referral_commission_php: Math.max(
         0,
         Number(payload.referral_commission_php) || 0
+      ),
+      shipping_enabled: Boolean(payload.shipping_enabled),
+      shipping_fee_php: Math.max(0, Number(payload.shipping_fee_php) || 0),
+      discount_enabled: Boolean(payload.discount_enabled),
+      discount_percent: Math.min(
+        100,
+        Math.max(0, Number(payload.discount_percent ?? 20))
+      ),
+      bulk_promo_enabled: Boolean(payload.bulk_promo_enabled),
+      bulk_promo_buy_count: Math.max(
+        1,
+        Math.floor(Number(payload.bulk_promo_buy_count ?? 10))
       ),
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
@@ -1461,6 +1487,152 @@ export function demoUpdateEventStatus(
     updated_at: new Date().toISOString()
   };
   writeDemoState(state);
+}
+
+export function demoSubmitGroupRegistration(
+  payload: CreateGroupRegistrationPayload
+): RacePassRecord[] {
+  if (!payload.waiver_accepted) {
+    throw new Error("Digital waiver acceptance is required before registering.");
+  }
+  if (!payload.runners.length) {
+    throw new Error("At least one runner is required.");
+  }
+
+  const state = readDemoState();
+  const event = state.events.find((e) => e.id === payload.event_id);
+  if (!event) throw new Error("Race event not found.");
+  if (event.status !== "published") {
+    throw new Error("Registration for this event is currently closed.");
+  }
+
+  const claiming =
+    payload.claiming_method === "shipping" && event.shipping_enabled
+      ? "shipping"
+      : "pickup";
+  const shippingAddr =
+    claiming === "shipping" ? payload.shipping_address.trim() : "";
+  if (claiming === "shipping" && !shippingAddr) {
+    throw new Error("Delivery address is required when shipping is selected.");
+  }
+
+  const avail = demoGetEventAvailability(event.id);
+  const catReq = new Map<string, number>();
+  const shirtReq = new Map<string, number>();
+  for (const r of payload.runners) {
+    catReq.set(r.category_id, (catReq.get(r.category_id) ?? 0) + 1);
+    shirtReq.set(r.shirt_size_id, (shirtReq.get(r.shirt_size_id) ?? 0) + 1);
+  }
+  for (const [cid, cnt] of catReq.entries()) {
+    const rem = avail.categories.find((c) => c.id === cid)?.remaining_slots ?? 0;
+    if (cnt > rem) {
+      const cat = state.categories.find((c) => c.id === cid);
+      throw new Error(`Not enough slots remaining for ${cat?.name ?? "category"}.`);
+    }
+  }
+  for (const [sid, cnt] of shirtReq.entries()) {
+    const rem = avail.shirt_sizes.find((s) => s.id === sid)?.remaining_stock ?? 0;
+    if (cnt > rem) {
+      const s = state.shirt_sizes.find((sh) => sh.id === sid);
+      throw new Error(`Not enough singlet stock remaining for size ${s?.size_code ?? ""}.`);
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const early = isEarlyBirdActive(event.early_bird_until);
+  const groupId =
+    payload.runners.length > 1
+      ? `GRP-${generateRegistrationCode().slice(5)}`
+      : null;
+
+  const calcs = payload.runners.map((r, idx) => {
+    const cat = state.categories.find((c) => c.id === r.category_id)!;
+    const baseFee = early ? cat.early_bird_fee_php : cat.regular_fee_php;
+    const hasDiscount =
+      Boolean(event.discount_enabled) &&
+      r.discount_type !== "none";
+    const discPct = event.discount_percent ?? 20;
+    const discAmt = hasDiscount
+      ? Math.round(baseFee * (discPct / 100) * 100) / 100
+      : 0;
+    const netRaceFee = Math.max(0, baseFee - discAmt);
+    return { idx, netRaceFee, discAmt, promoFree: false };
+  });
+
+  const buyCount = event.bulk_promo_buy_count ?? 10;
+  const freeSlots =
+    event.bulk_promo_enabled && buyCount >= 1
+      ? Math.floor(payload.runners.length / (buyCount + 1))
+      : 0;
+  if (freeSlots > 0) {
+    const sorted = [...calcs].sort((a, b) => a.netRaceFee - b.netRaceFee || b.idx - a.idx);
+    for (let i = 0; i < freeSlots; i += 1) {
+      sorted[i].promoFree = true;
+      sorted[i].netRaceFee = 0;
+    }
+  }
+
+  const passes: RacePassRecord[] = [];
+  payload.runners.forEach((r, idx) => {
+    const cat = state.categories.find((c) => c.id === r.category_id)!;
+    const shirt = state.shirt_sizes.find((s) => s.id === r.shirt_size_id)!;
+    const calc = calcs[idx];
+    const shipFee =
+      claiming === "shipping" && idx === 0 ? event.shipping_fee_php ?? 0 : 0;
+    const totalFee = calc.netRaceFee + event.admin_fee_php + shipFee;
+    const code = generateRegistrationCode();
+
+    const reg: RegistrationRecord = {
+      id: crypto.randomUUID(),
+      event_id: event.id,
+      category_id: cat.id,
+      shirt_size_id: shirt.id,
+      registration_code: code,
+      group_id: groupId,
+      bib_number: null,
+      full_name: r.full_name.trim(),
+      email: r.email.trim().toLowerCase(),
+      phone: r.phone.trim(),
+      gender: r.gender,
+      birthdate: r.birthdate,
+      club_name: r.club_name.trim(),
+      emergency_contact_name: r.emergency_contact_name.trim(),
+      emergency_contact_phone: r.emergency_contact_phone.trim(),
+      pricing_tier: early ? "early_bird" : "regular",
+      race_fee_php: calc.netRaceFee,
+      admin_fee_php: event.admin_fee_php,
+      shipping_fee_php: shipFee,
+      claiming_method: claiming,
+      shipping_address: shippingAddr,
+      discount_type: event.discount_enabled ? r.discount_type : "none",
+      discount_id_number: r.discount_id_number.trim(),
+      discount_id_url: r.discount_id_url.trim(),
+      discount_amount_php: calc.discAmt,
+      promo_free_slot: calc.promoFree,
+      total_fee_php: totalFee,
+      gcash_ref_no: payload.gcash_ref_no.trim(),
+      receipt_url: payload.receipt_url,
+      waiver_accepted: true,
+      waiver_accepted_at: payload.waiver_accepted_at || nowIso,
+      status: "pending",
+      rejection_reason: null,
+      approved_at: null,
+      approved_by: null,
+      kit_claimed: false,
+      kit_claimed_at: null,
+      kit_claimed_by: null,
+      created_at: nowIso,
+      updated_at: nowIso
+    };
+    state.registrations.unshift(reg);
+    const pass = toRacePass(state, reg);
+    if (pass) {
+      passes.push(pass);
+    }
+  });
+
+  writeDemoState(state);
+  return passes;
 }
 
 export function demoDeleteEvent(eventId: string): void {
