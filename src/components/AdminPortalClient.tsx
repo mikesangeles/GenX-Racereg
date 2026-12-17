@@ -460,7 +460,7 @@ export function AdminPortalClient() {
         >
           <div className="flex items-center gap-3">
             <img
-              src="/brand/genx-running-logo.jpg"
+              src="/brand/genx-racereg-logo.jpg"
               alt="GEN-X RUNNING"
               className="w-10 h-10 rounded-full object-cover"
             />

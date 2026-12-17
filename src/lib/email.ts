@@ -48,7 +48,7 @@ function getBaseSiteUrl(requestOrigin?: string): string {
   if (cleanOrigin.startsWith("http")) {
     return cleanOrigin;
   }
-  return "https://gen-x-racereg.vercel.app";
+  return "https://genx-racereg.vercel.app";
 }
 
 function buildEmailContent(

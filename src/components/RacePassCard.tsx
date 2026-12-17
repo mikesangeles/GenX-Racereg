@@ -81,7 +81,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
       <div className="bg-abyss text-white px-5 py-5 sm:px-7 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <img
-            src="/brand/genx-running-logo.jpg"
+            src="/brand/genx-racereg-logo.jpg"
             alt="GEN-X RUNNING"
             className="w-11 h-11 rounded-full object-cover ring-1 ring-track-400/60 shrink-0"
           />

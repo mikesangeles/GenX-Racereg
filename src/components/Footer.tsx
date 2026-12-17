@@ -10,7 +10,7 @@ export function Footer() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <img
-            src="/brand/genx-running-logo.jpg"
+            src="/brand/genx-racereg-logo.jpg"
             alt="GEN-X RUNNING"
             className="w-8 h-8 rounded-full object-cover ring-1 ring-track-400/50"
           />
