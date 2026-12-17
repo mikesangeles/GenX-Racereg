@@ -1625,7 +1625,10 @@ export function demoSubmitGroupRegistration(
       updated_at: nowIso
     };
     state.registrations.unshift(reg);
-    passes.push(toRacePass(event, cat, shirt, reg));
+    const pass = toRacePass(state, reg);
+    if (pass) {
+      passes.push(pass);
+    }
   });
 
   writeDemoState(state);
