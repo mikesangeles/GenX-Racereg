@@ -158,13 +158,14 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                           ? formatPhp(minFee)
                           : `${formatPhp(minFee)} - ${formatPhp(maxFee)}`}
                       </span>
-                      <span className="text-slate-500">
-                        {" "}
-                        + {formatPhp(ev.admin_fee_php)} web admin fee
-                      </span>
                       {ebActive && (
                         <span className="block text-xs font-semibold text-track-700">
                           Early bird rates active
+                        </span>
+                      )}
+                      {ev.admin_fee_php > 0 && (
+                        <span className="block text-xs text-slate-400">
+                          Web admin fee applies at checkout
                         </span>
                       )}
                     </div>
