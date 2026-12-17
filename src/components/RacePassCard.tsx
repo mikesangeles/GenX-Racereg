@@ -171,20 +171,53 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                 <span className="font-semibold text-slate-900">
                   {formatPhp(pass.race_fee_php)}
                 </span>
+                {pass.promo_free_slot && (
+                  <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                    10+1 Free Slot
+                  </span>
+                )}
               </p>
+              {pass.discount_type && pass.discount_type !== "none" && (
+                <p className="text-emerald-700 tabular-nums">
+                  Discount ({pass.discount_type.toUpperCase()}):{" "}
+                  <span className="font-semibold">
+                    -{formatPhp(pass.discount_amount_php ?? 0)}
+                  </span>
+                  {pass.discount_id_number ? ` (ID #${pass.discount_id_number})` : ""}
+                </p>
+              )}
               <p className="text-slate-700 tabular-nums">
                 Web admin fee:{" "}
                 <span className="font-semibold text-slate-900">
                   {formatPhp(pass.admin_fee_php)}
                 </span>
               </p>
+              {(pass.shipping_fee_php ?? 0) > 0 && (
+                <p className="text-slate-700 tabular-nums">
+                  Shipping fee:{" "}
+                  <span className="font-semibold text-slate-900">
+                    {formatPhp(pass.shipping_fee_php ?? 0)}
+                  </span>
+                </p>
+              )}
               <p className="text-slate-900 font-bold tabular-nums">
                 Total paid via GCash: {formatPhp(pass.total_fee_php)}
               </p>
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs text-slate-500">Digital Waiver &amp; Organizer</p>
+              <p className="text-xs text-slate-500">Claiming, Waiver &amp; Organizer</p>
+              <p className="text-slate-700">
+                Kit Claiming:{" "}
+                <span className="font-semibold text-slate-900">
+                  {pass.claiming_method === "ship" ? "Ship Race Kit" : "Booth Pickup"}
+                </span>
+              </p>
+              {pass.claiming_method === "ship" && pass.shipping_address && (
+                <p className="text-xs text-slate-600">
+                  Delivery: {pass.shipping_address}
+                </p>
+              )}
               <p className="text-slate-700 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Accepted {formatTimestamp(pass.waiver_accepted_at)}</span>

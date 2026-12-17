@@ -4,6 +4,9 @@ export type PricingTier = "early_bird" | "regular";
 export type RunnerGender = "Male" | "Female" | "Prefer not to say";
 export type UserRole = "super_admin" | "organizer";
 
+export type DiscountType = "none" | "senior" | "pwd" | "student";
+export type ClaimingMethod = "pickup" | "shipping";
+
 export interface EntitlementImage {
   label: string;
   image_url: string;
@@ -29,6 +32,12 @@ export interface EventRecord {
   admin_fee_php: number;
   referral_partner_name?: string;
   referral_commission_php?: number;
+  shipping_enabled?: boolean;
+  shipping_fee_php?: number;
+  discount_enabled?: boolean;
+  discount_percent?: number;
+  bulk_promo_enabled?: boolean;
+  bulk_promo_buy_count?: number;
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
@@ -90,6 +99,7 @@ export interface RegistrationRecord {
   category_id: string;
   shirt_size_id: string;
   registration_code: string;
+  group_id?: string | null;
   bib_number: string | null;
   full_name: string;
   email: string;
@@ -102,6 +112,14 @@ export interface RegistrationRecord {
   pricing_tier: PricingTier;
   race_fee_php: number;
   admin_fee_php: number;
+  shipping_fee_php?: number;
+  claiming_method?: ClaimingMethod;
+  shipping_address?: string;
+  discount_type?: DiscountType;
+  discount_id_number?: string;
+  discount_id_url?: string;
+  discount_amount_php?: number;
+  promo_free_slot?: boolean;
   total_fee_php: number;
   gcash_ref_no: string;
   receipt_url: string;
@@ -125,6 +143,7 @@ export interface RegistrationRecord {
 export interface RacePassRecord {
   id: string;
   registration_code: string;
+  group_id?: string | null;
   event_slug: string;
   event_title: string;
   event_date: string;
@@ -144,6 +163,13 @@ export interface RacePassRecord {
   pricing_tier: PricingTier;
   race_fee_php: number;
   admin_fee_php: number;
+  shipping_fee_php?: number;
+  claiming_method?: ClaimingMethod;
+  shipping_address?: string;
+  discount_type?: DiscountType;
+  discount_id_number?: string;
+  discount_amount_php?: number;
+  promo_free_slot?: boolean;
   total_fee_php: number;
   gcash_ref_no: string;
   waiver_accepted_at: string;
@@ -203,6 +229,33 @@ export interface CreateRegistrationPayload {
   waiver_accepted_at: string;
 }
 
+export interface GroupRunnerInput {
+  category_id: string;
+  shirt_size_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  gender: RunnerGender;
+  birthdate: string;
+  club_name: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  discount_type: DiscountType;
+  discount_id_number: string;
+  discount_id_url: string;
+}
+
+export interface CreateGroupRegistrationPayload {
+  event_id: string;
+  runners: GroupRunnerInput[];
+  claiming_method: ClaimingMethod;
+  shipping_address: string;
+  gcash_ref_no: string;
+  receipt_url: string;
+  waiver_accepted: boolean;
+  waiver_accepted_at: string;
+}
+
 export interface UpsertCategoryInput {
   id?: string;
   name: string;
@@ -243,6 +296,12 @@ export interface UpsertEventPayload {
   admin_fee_php: number;
   referral_partner_name?: string;
   referral_commission_php?: number;
+  shipping_enabled?: boolean;
+  shipping_fee_php?: number;
+  discount_enabled?: boolean;
+  discount_percent?: number;
+  bulk_promo_enabled?: boolean;
+  bulk_promo_buy_count?: number;
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;

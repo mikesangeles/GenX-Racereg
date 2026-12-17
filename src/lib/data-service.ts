@@ -13,6 +13,7 @@ import {
   demoMarkKitClaimed,
   demoRejectRegistration,
   demoDeleteEvent,
+  demoSubmitGroupRegistration,
   demoSubmitRegistration,
   demoUpdateEventPlatformFeePaid,
   demoUpdateEventStatus,
@@ -25,6 +26,7 @@ import {
   isSupabaseConfigured
 } from "./supabase/client";
 import type {
+  CreateGroupRegistrationPayload,
   CreateRegistrationPayload,
   EventAvailability,
   EventRecord,
@@ -56,6 +58,12 @@ function hydrateSupabaseEvent(
     ...base,
     referral_partner_name: (base.referral_partner_name ?? "").trim(),
     referral_commission_php: Number(base.referral_commission_php ?? 0) || 0,
+    shipping_enabled: Boolean(base.shipping_enabled),
+    shipping_fee_php: Number(base.shipping_fee_php ?? 0) || 0,
+    discount_enabled: Boolean(base.discount_enabled),
+    discount_percent: Number(base.discount_percent ?? 20),
+    bulk_promo_enabled: Boolean(base.bulk_promo_enabled),
+    bulk_promo_buy_count: Number(base.bulk_promo_buy_count ?? 10) || 10,
     entitlement_images: Array.isArray(base.entitlement_images)
       ? base.entitlement_images.filter(
           (item) => item && typeof item.image_url === "string" && item.image_url.trim()
@@ -294,6 +302,59 @@ export async function submitRegistration(
   return data as RacePassRecord;
 }
 
+export async function uploadDiscountIdImage(
+  file: File,
+  eventSlug: string
+): Promise<string> {
+  const compressed = await compressImageFile(file, 1200, 0.8);
+  const client = getClientOrNull();
+  if (!client) {
+    return compressed.dataUrl;
+  }
+
+  const safeSlug = eventSlug.replace(/[^a-z0-9-]/gi, "-");
+  const filePath = `ids/${safeSlug}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage
+    .from("race-receipts")
+    .upload(filePath, compressed.blob, {
+      contentType: compressed.contentType,
+      upsert: false
+    });
+
+  if (error) {
+    throw new Error(`Could not upload ID photo: ${error.message}`);
+  }
+
+  const { data } = client.storage.from("race-receipts").getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+export async function submitGroupRegistration(
+  payload: CreateGroupRegistrationPayload
+): Promise<RacePassRecord[]> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoSubmitGroupRegistration(payload);
+  }
+
+  const { data, error } = await client.rpc("submit_group_registration", {
+    p_event_id: payload.event_id,
+    p_runners: payload.runners,
+    p_gcash_ref_no: payload.gcash_ref_no,
+    p_receipt_url: payload.receipt_url,
+    p_claiming_method: payload.claiming_method,
+    p_shipping_address: payload.shipping_address,
+    p_waiver_accepted: payload.waiver_accepted,
+    p_waiver_accepted_at: payload.waiver_accepted_at
+  });
+
+  if (error) {
+    throw new Error(error.message || "Could not submit registration.");
+  }
+
+  return Array.isArray(data) ? (data as RacePassRecord[]) : [];
+}
+
 export async function lookupRacePasses(
   query: string,
   eventSlug?: string,
@@ -462,6 +523,18 @@ export async function upsertEventWithConfig(
     referral_commission_php: Math.max(
       0,
       Number(payload.referral_commission_php) || 0
+    ),
+    shipping_enabled: Boolean(payload.shipping_enabled),
+    shipping_fee_php: Math.max(0, Number(payload.shipping_fee_php) || 0),
+    discount_enabled: Boolean(payload.discount_enabled),
+    discount_percent: Math.min(
+      100,
+      Math.max(0, Number(payload.discount_percent ?? 20))
+    ),
+    bulk_promo_enabled: Boolean(payload.bulk_promo_enabled),
+    bulk_promo_buy_count: Math.max(
+      1,
+      Math.floor(Number(payload.bulk_promo_buy_count ?? 10))
     ),
     early_bird_until: payload.early_bird_until,
     waiver_text: payload.waiver_text,

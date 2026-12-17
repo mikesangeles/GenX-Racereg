@@ -133,6 +133,24 @@ export function EventEditorForm({
   const [earlyBirdUntil, setEarlyBirdUntil] = useState(
     toDateTimeLocalInputValue(initialEvent?.early_bird_until ?? null)
   );
+  const [shippingEnabled, setShippingEnabled] = useState(
+    initialEvent?.shipping_enabled ?? false
+  );
+  const [shippingFeePhp, setShippingFeePhp] = useState(
+    initialEvent?.shipping_fee_php ?? 150
+  );
+  const [discountEnabled, setDiscountEnabled] = useState(
+    initialEvent?.discount_enabled ?? false
+  );
+  const [discountPercent, setDiscountPercent] = useState(
+    initialEvent?.discount_percent ?? 20
+  );
+  const [bulkPromoEnabled, setBulkPromoEnabled] = useState(
+    initialEvent?.bulk_promo_enabled ?? false
+  );
+  const [bulkPromoBuyCount, setBulkPromoBuyCount] = useState(
+    initialEvent?.bulk_promo_buy_count ?? 10
+  );
   const [waiverText, setWaiverText] = useState(
     initialEvent?.waiver_text ?? DEFAULT_WAIVER
   );
@@ -270,6 +288,12 @@ export function EventEditorForm({
           Number(referralCommissionPhp) || 0
         ),
         early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
+        shipping_enabled: shippingEnabled,
+        shipping_fee_php: Math.max(0, Number(shippingFeePhp) || 0),
+        discount_enabled: discountEnabled,
+        discount_percent: Math.min(100, Math.max(0, Number(discountPercent) || 0)),
+        bulk_promo_enabled: bulkPromoEnabled,
+        bulk_promo_buy_count: Math.max(1, Number(bulkPromoBuyCount) || 10),
         waiver_text: waiverText.trim() || DEFAULT_WAIVER,
         status,
         categories: categories.map((c, idx) => ({
@@ -655,8 +679,15 @@ export function EventEditorForm({
               type="number"
               min={0}
               required
-              value={adminFeePhp}
-              onChange={(e) => setAdminFeePhp(Number(e.target.value))}
+              placeholder="0"
+              value={adminFeePhp === 0 ? "" : adminFeePhp}
+              onChange={(e) =>
+                setAdminFeePhp(
+                  e.target.value === ""
+                    ? 0
+                    : Math.max(0, Number(e.target.value) || 0)
+                )
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
             />
           </div>
@@ -682,9 +713,15 @@ export function EventEditorForm({
               type="number"
               min={0}
               step="0.5"
-              value={referralCommissionPhp}
-              onChange={(e) => setReferralCommissionPhp(Number(e.target.value))}
-              placeholder="e.g. 3"
+              placeholder="0"
+              value={referralCommissionPhp === 0 ? "" : referralCommissionPhp}
+              onChange={(e) =>
+                setReferralCommissionPhp(
+                  e.target.value === ""
+                    ? 0
+                    : Math.max(0, Number(e.target.value) || 0)
+                )
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
             />
           </div>
@@ -799,14 +836,18 @@ export function EventEditorForm({
                   type="number"
                   min={0}
                   required
-                  value={cat.early_bird_fee_php}
+                  placeholder="0"
+                  value={cat.early_bird_fee_php === 0 ? "" : cat.early_bird_fee_php}
                   onChange={(e) =>
                     setCategories((prev) =>
                       prev.map((item, i) =>
                         i === idx
                           ? {
                               ...item,
-                              early_bird_fee_php: Number(e.target.value)
+                              early_bird_fee_php:
+                                e.target.value === ""
+                                  ? 0
+                                  : Math.max(0, Number(e.target.value) || 0)
                             }
                           : item
                       )
@@ -824,14 +865,18 @@ export function EventEditorForm({
                   type="number"
                   min={0}
                   required
-                  value={cat.regular_fee_php}
+                  placeholder="0"
+                  value={cat.regular_fee_php === 0 ? "" : cat.regular_fee_php}
                   onChange={(e) =>
                     setCategories((prev) =>
                       prev.map((item, i) =>
                         i === idx
                           ? {
                               ...item,
-                              regular_fee_php: Number(e.target.value)
+                              regular_fee_php:
+                                e.target.value === ""
+                                  ? 0
+                                  : Math.max(0, Number(e.target.value) || 0)
                             }
                           : item
                       )
@@ -849,12 +894,19 @@ export function EventEditorForm({
                   type="number"
                   min={1}
                   required
-                  value={cat.slot_cap}
+                  placeholder="100"
+                  value={cat.slot_cap === 0 ? "" : cat.slot_cap}
                   onChange={(e) =>
                     setCategories((prev) =>
                       prev.map((item, i) =>
                         i === idx
-                          ? { ...item, slot_cap: Number(e.target.value) }
+                          ? {
+                              ...item,
+                              slot_cap:
+                                e.target.value === ""
+                                  ? 0
+                                  : Math.max(0, Number(e.target.value) || 0)
+                            }
                           : item
                       )
                     )
@@ -999,12 +1051,19 @@ export function EventEditorForm({
                   type="number"
                   min={0}
                   required
-                  value={s.stock_cap}
+                  placeholder="0"
+                  value={s.stock_cap === 0 ? "" : s.stock_cap}
                   onChange={(e) =>
                     setShirtSizes((prev) =>
                       prev.map((item, i) =>
                         i === idx
-                          ? { ...item, stock_cap: Number(e.target.value) }
+                          ? {
+                              ...item,
+                              stock_cap:
+                                e.target.value === ""
+                                  ? 0
+                                  : Math.max(0, Number(e.target.value) || 0)
+                            }
                           : item
                       )
                     )
@@ -1024,6 +1083,140 @@ export function EventEditorForm({
               </button>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Shipping, Discounts & Bulk Promo */}
+      <div className="pt-4 border-t border-paper-200 space-y-4">
+        <div>
+          <h4 className="font-display font-bold text-base text-slate-900">
+            Shipping, Discounts &amp; Group Promos
+          </h4>
+          <p className="text-xs text-slate-500">
+            Optional perks configured per event. Web admin fee per runner still
+            applies to every registered runner (including free +1 slots).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Race-Kit Shipping */}
+          <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-3">
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-sm font-semibold text-slate-900">
+                Race-Kit Shipping
+              </span>
+              <input
+                type="checkbox"
+                checked={shippingEnabled}
+                onChange={(e) => setShippingEnabled(e.target.checked)}
+                className="w-4 h-4 accent-volt-600"
+              />
+            </label>
+            <p className="text-xs text-slate-600">
+              Let runners choose Booth Pickup (₱0) or Delivery (+flat fee).
+            </p>
+            {shippingEnabled && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Flat Shipping Fee (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="150"
+                  value={shippingFeePhp === 0 ? "" : shippingFeePhp}
+                  onChange={(e) =>
+                    setShippingFeePhp(
+                      e.target.value === ""
+                        ? 0
+                        : Math.max(0, Number(e.target.value) || 0)
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Senior / PWD / Student Discount */}
+          <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-3">
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-sm font-semibold text-slate-900">
+                Senior / PWD / Student
+              </span>
+              <input
+                type="checkbox"
+                checked={discountEnabled}
+                onChange={(e) => setDiscountEnabled(e.target.checked)}
+                className="w-4 h-4 accent-volt-600"
+              />
+            </label>
+            <p className="text-xs text-slate-600">
+              Applies to Race Fee only (requires ID # and ID photo upload).
+            </p>
+            {discountEnabled && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Discount (%)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  placeholder="20"
+                  value={discountPercent === 0 ? "" : discountPercent}
+                  onChange={(e) =>
+                    setDiscountPercent(
+                      e.target.value === ""
+                        ? 0
+                        : Math.min(100, Math.max(0, Number(e.target.value) || 0))
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 10+1 Bulk Promo */}
+          <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-3">
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-sm font-semibold text-slate-900">
+                Bulk Group Promo (10+1)
+              </span>
+              <input
+                type="checkbox"
+                checked={bulkPromoEnabled}
+                onChange={(e) => setBulkPromoEnabled(e.target.checked)}
+                className="w-4 h-4 accent-volt-600"
+              />
+            </label>
+            <p className="text-xs text-slate-600">
+              Lowest race fee(s) waived in group checkout; web admin fee still
+              applies to all runners.
+            </p>
+            {bulkPromoEnabled && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Buy N Get 1 Free (N)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="10"
+                  value={bulkPromoBuyCount === 0 ? "" : bulkPromoBuyCount}
+                  onChange={(e) =>
+                    setBulkPromoBuyCount(
+                      e.target.value === ""
+                        ? 0
+                        : Math.max(1, Number(e.target.value) || 1)
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
