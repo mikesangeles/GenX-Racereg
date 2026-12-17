@@ -749,10 +749,10 @@ create policy "race_receipts_read"
   using (bucket_id = 'race-receipts');
 
 -- 16. Explicit PostgreSQL Data API grants (required on Supabase projects created Oct 2026+)
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
 
-grant execute on function public.is_super_admin() to anon, authenticated;
-grant execute on function public.can_manage_event(uuid) to anon, authenticated;
+grant execute on function public.is_super_admin() to anon, authenticated, service_role;
+grant execute on function public.can_manage_event(uuid) to anon, authenticated, service_role;
 
 grant select on
   public.events,
@@ -768,4 +768,8 @@ grant select, insert, update, delete on
   public.shirt_sizes,
   public.registrations
 to authenticated;
+
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
 
