@@ -1,0 +1,257 @@
+import type {
+  EventBillingRow,
+  EventRecord,
+  PricingTier,
+  RaceCategory,
+  RegistrationRecord
+} from "./types";
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function formatPhp(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return `₱${safe.toLocaleString("en-PH")}`;
+}
+
+export function formatEventDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  }).format(date);
+}
+
+export function formatTimestamp(iso: string | null | undefined): string {
+  if (!iso) {
+    return "N/A";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(date);
+}
+
+export function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function generateRegistrationCode(): string {
+  let code = "GENX-";
+  for (let i = 0; i < 6; i += 1) {
+    const idx = Math.floor(Math.random() * CODE_ALPHABET.length);
+    code += CODE_ALPHABET[idx];
+  }
+  return code;
+}
+
+export function isEarlyBirdActive(earlyBirdUntil?: string | null): boolean {
+  if (!earlyBirdUntil) {
+    return false;
+  }
+  const cutoff = new Date(earlyBirdUntil);
+  if (Number.isNaN(cutoff.getTime())) {
+    return false;
+  }
+  return Date.now() <= cutoff.getTime();
+}
+
+export function getActiveCategoryPrice(
+  category: RaceCategory,
+  earlyBirdUntil?: string | null
+): { feePhp: number; tier: PricingTier } {
+  if (isEarlyBirdActive(earlyBirdUntil)) {
+    return {
+      feePhp: category.early_bird_fee_php,
+      tier: "early_bird"
+    };
+  }
+  return {
+    feePhp: category.regular_fee_php,
+    tier: "regular"
+  };
+}
+
+export function suggestNextBibNumber(
+  category: RaceCategory | undefined,
+  existingRegistrations: RegistrationRecord[]
+): string {
+  const prefix = (category?.bib_prefix || category?.distance_label || "RUN")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  let maxNumber = 0;
+  const matchPrefix = `${prefix}-`;
+  for (const reg of existingRegistrations) {
+    if (!reg.bib_number) continue;
+    const normalized = reg.bib_number.toUpperCase();
+    if (normalized.startsWith(matchPrefix)) {
+      const numericPart = Number.parseInt(normalized.slice(matchPrefix.length), 10);
+      if (!Number.isNaN(numericPart) && numericPart > maxNumber) {
+        maxNumber = numericPart;
+      }
+    }
+  }
+  const next = String(maxNumber + 1).padStart(4, "0");
+  return `${prefix}-${next}`;
+}
+
+function escapeCsvCell(raw: unknown): string {
+  const str = String(raw ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function buildRegistrationsCsv(
+  event: EventRecord,
+  registrations: RegistrationRecord[]
+): string {
+  const headers = [
+    "Event",
+    "Registration Code",
+    "Bib Number",
+    "Status",
+    "Kit Claimed",
+    "Kit Claimed At",
+    "Full Name",
+    "Email",
+    "Mobile Phone",
+    "Gender",
+    "Birthdate",
+    "Club / Team",
+    "Category",
+    "Distance",
+    "Singlet Size",
+    "Pricing Tier",
+    "Race Fee (PHP)",
+    "Web Admin Fee (PHP)",
+    "Total Paid (PHP)",
+    "GCash Ref No",
+    "Waiver Accepted",
+    "Waiver Timestamp",
+    "Emergency Contact",
+    "Emergency Phone",
+    "Rejection Reason",
+    "Registered At",
+    "Approved At"
+  ];
+
+  const rows = registrations.map((r) =>
+    [
+      event.title,
+      r.registration_code,
+      r.bib_number ?? "",
+      r.status,
+      r.kit_claimed ? "Yes" : "No",
+      r.kit_claimed_at ?? "",
+      r.full_name,
+      r.email,
+      r.phone,
+      r.gender,
+      r.birthdate,
+      r.club_name,
+      r.category_name ?? "",
+      r.distance_label ?? "",
+      r.shirt_size_code ?? "",
+      r.pricing_tier,
+      r.race_fee_php,
+      r.admin_fee_php,
+      r.total_fee_php,
+      r.gcash_ref_no,
+      r.waiver_accepted ? "Yes" : "No",
+      r.waiver_accepted_at,
+      r.emergency_contact_name,
+      r.emergency_contact_phone,
+      r.rejection_reason ?? "",
+      r.created_at,
+      r.approved_at ?? ""
+    ]
+      .map(escapeCsvCell)
+      .join(",")
+  );
+
+  return `\uFEFF${[headers.map(escapeCsvCell).join(","), ...rows].join("\r\n")}`;
+}
+
+export function buildOrganizerInvoiceText(
+  event: EventRecord,
+  billing: EventBillingRow
+): string {
+  return [
+    `GEN-X RUNNING | GenX-Racereg Billing Summary`,
+    `Event: ${event.title}`,
+    `Organizer: ${event.organizer_name}`,
+    `Event Date: ${formatEventDate(event.event_date)}`,
+    ``,
+    `Approved Runners: ${billing.approved_count}`,
+    `Web Admin Fee Rate: ${formatPhp(billing.admin_fee_php)} per approved runner`,
+    `Total Web Admin Fee Due: ${formatPhp(billing.total_fee_due_php)}`,
+    `Amount Settled: ${formatPhp(billing.platform_fee_paid_php)}`,
+    `Remaining Balance Due: ${formatPhp(billing.balance_due_php)}`,
+    ``,
+    `Pending Review: ${billing.pending_count} | Kits Claimed: ${billing.claimed_count}`,
+    `Thank you for partnering with GEN-X RUNNING (fb.com/RunStrumVlog).`
+  ].join("\n");
+}
+
+export function extractRegistrationCodeFromQr(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  const directMatch = trimmed.toUpperCase().match(/GENX-[A-Z0-9]{4,10}/);
+  if (directMatch) {
+    return directMatch[0];
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    const passIdx = segments.indexOf("pass");
+    if (passIdx !== -1 && segments[passIdx + 1]) {
+      return segments[passIdx + 1].toUpperCase();
+    }
+    const queryCode = parsed.searchParams.get("code");
+    if (queryCode) {
+      return queryCode.trim().toUpperCase();
+    }
+  } catch {
+    // Plain text input fallback
+  }
+
+  return trimmed.toUpperCase();
+}
+
+export function toDateTimeLocalInputValue(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
+export function fromDateTimeLocalInputValue(val: string): string | null {
+  if (!val.trim()) return null;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString();
+}

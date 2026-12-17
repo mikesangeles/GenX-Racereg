@@ -1,0 +1,239 @@
+export type EventStatus = "draft" | "published" | "closed";
+export type RegistrationStatus = "pending" | "approved" | "rejected";
+export type PricingTier = "early_bird" | "regular";
+export type RunnerGender = "Male" | "Female" | "Prefer not to say";
+export type UserRole = "super_admin" | "organizer";
+
+export interface EventRecord {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  event_date: string;
+  gun_start_note: string;
+  venue: string;
+  city: string;
+  organizer_name: string;
+  organizer_contact: string;
+  poster_url: string;
+  gcash_account_name: string;
+  gcash_number: string;
+  gcash_qr_url: string;
+  admin_fee_php: number;
+  early_bird_until: string | null;
+  waiver_text: string;
+  status: EventStatus;
+  platform_fee_paid_php: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RaceCategory {
+  id: string;
+  event_id: string;
+  name: string;
+  distance_label: string;
+  early_bird_fee_php: number;
+  regular_fee_php: number;
+  slot_cap: number;
+  bib_prefix: string;
+  inclusions: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ShirtSize {
+  id: string;
+  event_id: string;
+  size_code: string;
+  size_label: string;
+  stock_cap: number;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface EventWithConfig extends EventRecord {
+  categories: RaceCategory[];
+  shirt_sizes: ShirtSize[];
+}
+
+export interface CategoryAvailability {
+  id: string;
+  used_slots: number;
+  remaining_slots: number;
+}
+
+export interface ShirtSizeAvailability {
+  id: string;
+  used_stock: number;
+  remaining_stock: number;
+}
+
+export interface EventAvailability {
+  categories: CategoryAvailability[];
+  shirt_sizes: ShirtSizeAvailability[];
+}
+
+export interface RegistrationRecord {
+  id: string;
+  event_id: string;
+  category_id: string;
+  shirt_size_id: string;
+  registration_code: string;
+  bib_number: string | null;
+  full_name: string;
+  email: string;
+  phone: string;
+  gender: RunnerGender;
+  birthdate: string;
+  club_name: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  pricing_tier: PricingTier;
+  race_fee_php: number;
+  admin_fee_php: number;
+  total_fee_php: number;
+  gcash_ref_no: string;
+  receipt_url: string;
+  waiver_accepted: boolean;
+  waiver_accepted_at: string;
+  status: RegistrationStatus;
+  rejection_reason: string | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  kit_claimed: boolean;
+  kit_claimed_at: string | null;
+  kit_claimed_by: string | null;
+  created_at: string;
+  updated_at: string;
+  category_name?: string;
+  distance_label?: string;
+  shirt_size_code?: string;
+  shirt_size_label?: string;
+}
+
+export interface RacePassRecord {
+  id: string;
+  registration_code: string;
+  event_slug: string;
+  event_title: string;
+  event_date: string;
+  gun_start_note: string;
+  venue: string;
+  city: string;
+  organizer_name: string;
+  organizer_contact: string;
+  category_name: string;
+  distance_label: string;
+  shirt_size_code: string;
+  shirt_size_label: string;
+  bib_number: string | null;
+  full_name: string;
+  email: string;
+  phone: string;
+  pricing_tier: PricingTier;
+  race_fee_php: number;
+  admin_fee_php: number;
+  total_fee_php: number;
+  gcash_ref_no: string;
+  waiver_accepted_at: string;
+  status: RegistrationStatus;
+  rejection_reason: string | null;
+  kit_claimed: boolean;
+  kit_claimed_at: string | null;
+  created_at: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  assigned_event_ids: string[];
+}
+
+export interface OrganizerAccount {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  event_ids: string[];
+  created_at: string;
+}
+
+export interface EventBillingRow {
+  event_id: string;
+  pending_count: number;
+  approved_count: number;
+  rejected_count: number;
+  claimed_count: number;
+  admin_fee_php: number;
+  total_fee_due_php: number;
+  platform_fee_paid_php: number;
+  balance_due_php: number;
+  gross_runner_payments_php: number;
+}
+
+export interface CreateRegistrationPayload {
+  event_id: string;
+  category_id: string;
+  shirt_size_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  gender: RunnerGender;
+  birthdate: string;
+  club_name: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  gcash_ref_no: string;
+  receipt_url: string;
+  waiver_accepted: boolean;
+  waiver_accepted_at: string;
+}
+
+export interface UpsertCategoryInput {
+  id?: string;
+  name: string;
+  distance_label: string;
+  early_bird_fee_php: number;
+  regular_fee_php: number;
+  slot_cap: number;
+  bib_prefix: string;
+  inclusions: string;
+  sort_order: number;
+}
+
+export interface UpsertShirtSizeInput {
+  id?: string;
+  size_code: string;
+  size_label: string;
+  stock_cap: number;
+  sort_order: number;
+}
+
+export interface UpsertEventPayload {
+  id?: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  event_date: string;
+  gun_start_note: string;
+  venue: string;
+  city: string;
+  organizer_name: string;
+  organizer_contact: string;
+  poster_url: string;
+  gcash_account_name: string;
+  gcash_number: string;
+  gcash_qr_url: string;
+  admin_fee_php: number;
+  early_bird_until: string | null;
+  waiver_text: string;
+  status: EventStatus;
+  categories: UpsertCategoryInput[];
+  shirt_sizes: UpsertShirtSizeInput[];
+}

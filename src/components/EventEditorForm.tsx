@@ -1,0 +1,879 @@
+"use client";
+
+import { Plus, Trash2, Upload } from "lucide-react";
+import { useState } from "react";
+import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
+import {
+  fromDateTimeLocalInputValue,
+  slugify,
+  toDateTimeLocalInputValue
+} from "@/lib/format";
+import type {
+  EventStatus,
+  EventWithConfig,
+  UpsertCategoryInput,
+  UpsertShirtSizeInput
+} from "@/lib/types";
+
+interface EventEditorFormProps {
+  initialEvent?: EventWithConfig | null;
+  onSaved: (saved: EventWithConfig) => void;
+  onCancel: () => void;
+}
+
+const DEFAULT_WAIVER =
+  "I hereby waive and release the event organizers, GEN-X RUNNING, sponsors, marshals, and local government partners from any liability for injury, illness, or property loss arising from my participation in this race. I confirm I am physically fit to complete my chosen distance and consent to processing of my registration data under RA 10173 (Philippine Data Privacy Act).";
+
+function defaultCategories(): UpsertCategoryInput[] {
+  return [
+    {
+      name: "3K Fun Run",
+      distance_label: "3K",
+      early_bird_fee_php: 550,
+      regular_fee_php: 650,
+      slot_cap: 120,
+      bib_prefix: "3K",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal",
+      sort_order: 1
+    },
+    {
+      name: "5K Challenge",
+      distance_label: "5K",
+      early_bird_fee_php: 750,
+      regular_fee_php: 850,
+      slot_cap: 200,
+      bib_prefix: "5K",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal, Loot Bag",
+      sort_order: 2
+    },
+    {
+      name: "10K Distance",
+      distance_label: "10K",
+      early_bird_fee_php: 950,
+      regular_fee_php: 1100,
+      slot_cap: 150,
+      bib_prefix: "10K",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal, Finisher Shirt",
+      sort_order: 3
+    }
+  ];
+}
+
+function defaultShirts(): UpsertShirtSizeInput[] {
+  return [
+    { size_code: "XS", size_label: "Extra Small (36\" chest)", stock_cap: 30, sort_order: 1 },
+    { size_code: "S", size_label: "Small (38\" chest)", stock_cap: 80, sort_order: 2 },
+    { size_code: "M", size_label: "Medium (40\" chest)", stock_cap: 120, sort_order: 3 },
+    { size_code: "L", size_label: "Large (42\" chest)", stock_cap: 100, sort_order: 4 },
+    { size_code: "XL", size_label: "Extra Large (44\" chest)", stock_cap: 50, sort_order: 5 },
+    { size_code: "2XL", size_label: "2XL (46\" chest)", stock_cap: 20, sort_order: 6 }
+  ];
+}
+
+export function EventEditorForm({
+  initialEvent,
+  onSaved,
+  onCancel
+}: EventEditorFormProps) {
+  const isEditing = Boolean(initialEvent?.id);
+
+  const [title, setTitle] = useState(initialEvent?.title ?? "");
+  const [slug, setSlug] = useState(initialEvent?.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(isEditing);
+  const [status, setStatus] = useState<EventStatus>(
+    initialEvent?.status ?? "published"
+  );
+  const [subtitle, setSubtitle] = useState(initialEvent?.subtitle ?? "");
+  const [description, setDescription] = useState(
+    initialEvent?.description ?? ""
+  );
+  const [eventDate, setEventDate] = useState(
+    toDateTimeLocalInputValue(
+      initialEvent?.event_date ??
+        new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+    )
+  );
+  const [gunStartNote, setGunStartNote] = useState(
+    initialEvent?.gun_start_note ?? "Assembly 4:30 AM, Gun Start 5:30 AM"
+  );
+  const [venue, setVenue] = useState(initialEvent?.venue ?? "");
+  const [city, setCity] = useState(initialEvent?.city ?? "");
+  const [organizerName, setOrganizerName] = useState(
+    initialEvent?.organizer_name ?? ""
+  );
+  const [organizerContact, setOrganizerContact] = useState(
+    initialEvent?.organizer_contact ?? ""
+  );
+  const [posterUrl, setPosterUrl] = useState(
+    initialEvent?.poster_url ?? "/images/event-tagaytay-sunrise.jpg"
+  );
+
+  const [gcashAccountName, setGcashAccountName] = useState(
+    initialEvent?.gcash_account_name ?? ""
+  );
+  const [gcashNumber, setGcashNumber] = useState(
+    initialEvent?.gcash_number ?? ""
+  );
+  const [gcashQrUrl, setGcashQrUrl] = useState(
+    initialEvent?.gcash_qr_url ?? ""
+  );
+  const [adminFeePhp, setAdminFeePhp] = useState(
+    initialEvent?.admin_fee_php ?? 20
+  );
+  const [earlyBirdUntil, setEarlyBirdUntil] = useState(
+    toDateTimeLocalInputValue(initialEvent?.early_bird_until ?? null)
+  );
+  const [waiverText, setWaiverText] = useState(
+    initialEvent?.waiver_text ?? DEFAULT_WAIVER
+  );
+
+  const [categories, setCategories] = useState<UpsertCategoryInput[]>(
+    initialEvent?.categories.map((c, idx) => ({
+      id: c.id,
+      name: c.name,
+      distance_label: c.distance_label,
+      early_bird_fee_php: c.early_bird_fee_php,
+      regular_fee_php: c.regular_fee_php,
+      slot_cap: c.slot_cap,
+      bib_prefix: c.bib_prefix,
+      inclusions: c.inclusions,
+      sort_order: idx + 1
+    })) ?? defaultCategories()
+  );
+
+  const [shirtSizes, setShirtSizes] = useState<UpsertShirtSizeInput[]>(
+    initialEvent?.shirt_sizes.map((s, idx) => ({
+      id: s.id,
+      size_code: s.size_code,
+      size_label: s.size_label,
+      stock_cap: s.stock_cap,
+      sort_order: idx + 1
+    })) ?? defaultShirts()
+  );
+
+  const [uploadingAsset, setUploadingAsset] = useState<"" | "poster" | "qr">("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleTitleChange = (val: string) => {
+    setTitle(val);
+    if (!slugTouched) {
+      setSlug(slugify(val));
+    }
+  };
+
+  const handleAssetUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    folder: "posters" | "gcash-qr"
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    setUploadingAsset(folder === "posters" ? "poster" : "qr");
+    try {
+      const url = await uploadEventAsset(file, folder);
+      if (folder === "posters") {
+        setPosterUrl(url);
+      } else {
+        setGcashQrUrl(url);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Image upload failed.");
+    } finally {
+      setUploadingAsset("");
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+
+    const cleanSlug = slugify(slug);
+    if (!cleanSlug) {
+      setError("Please enter a valid lowercase URL slug.");
+      return;
+    }
+    if (categories.length === 0) {
+      setError("Add at least one race distance category.");
+      return;
+    }
+    if (shirtSizes.length === 0) {
+      setError("Add at least one singlet/shirt size.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await upsertEventWithConfig({
+        id: initialEvent?.id,
+        slug: cleanSlug,
+        title: title.trim(),
+        subtitle: subtitle.trim(),
+        description: description.trim(),
+        event_date:
+          fromDateTimeLocalInputValue(eventDate) || new Date().toISOString(),
+        gun_start_note: gunStartNote.trim(),
+        venue: venue.trim(),
+        city: city.trim(),
+        organizer_name: organizerName.trim(),
+        organizer_contact: organizerContact.trim(),
+        poster_url: posterUrl.trim(),
+        gcash_account_name: gcashAccountName.trim(),
+        gcash_number: gcashNumber.trim(),
+        gcash_qr_url: gcashQrUrl.trim(),
+        admin_fee_php: Math.max(0, Number(adminFeePhp) || 0),
+        early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
+        waiver_text: waiverText.trim() || DEFAULT_WAIVER,
+        status,
+        categories: categories.map((c, idx) => ({
+          ...c,
+          sort_order: idx + 1
+        })),
+        shirt_sizes: shirtSizes.map((s, idx) => ({
+          ...s,
+          sort_order: idx + 1
+        }))
+      });
+      onSaved(saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save event.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-7 space-y-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-paper-200">
+        <div>
+          <h2 className="font-display font-bold text-3xl text-slate-900">
+            {isEditing ? `Edit Event: ${initialEvent?.title}` : "Create New Race Event (5-Minute Concierge Setup)"}
+          </h2>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Creates the public page at <span className="font-semibold">/r/{slug || "event-slug"}</span> with live caps and direct GCash checkout.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+        >
+          Cancel
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Event Title *
+          </label>
+          <input
+            type="text"
+            required
+            value={title}
+            onChange={(e) => handleTitleChange(e.target.value)}
+            placeholder="e.g. Subic Bay Coastal Run 2026"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Public Event Slug (/r/[slug]) *
+          </label>
+          <input
+            type="text"
+            required
+            value={slug}
+            onChange={(e) => {
+              setSlugTouched(true);
+              setSlug(e.target.value.toLowerCase());
+            }}
+            placeholder="subic-bay-coastal-run-2026"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Event Status *
+          </label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as EventStatus)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+          >
+            <option value="published">Published (Accepting registrations)</option>
+            <option value="draft">Draft (Hidden from public list)</option>
+            <option value="closed">Closed (Registration stopped)</option>
+          </select>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Tagline / Subtitle
+          </label>
+          <input
+            type="text"
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            placeholder="Short 1-line event highlight"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Description &amp; Race Details
+          </label>
+          <textarea
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Race Date &amp; Time *
+          </label>
+          <input
+            type="datetime-local"
+            required
+            value={eventDate}
+            onChange={(e) => setEventDate(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Early Bird Cutoff (optional)
+          </label>
+          <input
+            type="datetime-local"
+            value={earlyBirdUntil}
+            onChange={(e) => setEarlyBirdUntil(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Venue / Starting Area *
+          </label>
+          <input
+            type="text"
+            required
+            value={venue}
+            onChange={(e) => setVenue(e.target.value)}
+            placeholder="e.g. Vermosa Sports Hub"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            City / Province *
+          </label>
+          <input
+            type="text"
+            required
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="e.g. Imus, Cavite"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Gun Start Schedule Note
+          </label>
+          <input
+            type="text"
+            value={gunStartNote}
+            onChange={(e) => setGunStartNote(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Organizer Name *
+          </label>
+          <input
+            type="text"
+            required
+            value={organizerName}
+            onChange={(e) => setOrganizerName(e.target.value)}
+            placeholder="Cavite Running Club"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Organizer Contact (FB / Mobile)
+          </label>
+          <input
+            type="text"
+            value={organizerContact}
+            onChange={(e) => setOrganizerContact(e.target.value)}
+            placeholder="fb.com/Page · 0917..."
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <div className="sm:col-span-2 space-y-2">
+          <label className="block text-sm font-medium text-slate-700">
+            Event Poster Image URL or Upload
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={posterUrl}
+              onChange={(e) => setPosterUrl(e.target.value)}
+              placeholder="/images/event-tagaytay-sunrise.jpg"
+              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold cursor-pointer shrink-0">
+              <Upload className="w-4 h-4" />
+              {uploadingAsset === "poster" ? "Uploading..." : "Upload poster"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleAssetUpload(e, "posters")}
+                className="sr-only"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-4">
+        <h3 className="font-display font-bold text-2xl text-slate-900">
+          Direct-to-Organizer GCash &amp; Web Admin Fee
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Organizer GCash Account Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={gcashAccountName}
+              onChange={(e) => setGcashAccountName(e.target.value)}
+              placeholder="Juan Dela Cruz"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Organizer GCash Number *
+            </label>
+            <input
+              type="text"
+              required
+              value={gcashNumber}
+              onChange={(e) => setGcashNumber(e.target.value)}
+              placeholder="0917 000 0000"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Web Admin Fee per Runner (₱) *
+            </label>
+            <input
+              type="number"
+              min={0}
+              required
+              value={adminFeePhp}
+              onChange={(e) => setAdminFeePhp(Number(e.target.value))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
+            />
+          </div>
+
+          <div className="sm:col-span-3 space-y-2">
+            <label className="block text-sm font-medium text-slate-700">
+              Organizer GCash QR Image URL or Upload (optional, auto-generates if blank in Demo)
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={gcashQrUrl}
+                onChange={(e) => setGcashQrUrl(e.target.value)}
+                placeholder="https://... or upload GCash InstaPay QR"
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+              <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold cursor-pointer shrink-0">
+                <Upload className="w-4 h-4" />
+                {uploadingAsset === "qr" ? "Uploading..." : "Upload GCash QR"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleAssetUpload(e, "gcash-qr")}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display font-bold text-2xl text-slate-900">
+            Race Categories &amp; Slot Caps
+          </h3>
+          <button
+            type="button"
+            onClick={() =>
+              setCategories((prev) => [
+                ...prev,
+                {
+                  name: "New Distance",
+                  distance_label: "10K",
+                  early_bird_fee_php: 800,
+                  regular_fee_php: 950,
+                  slot_cap: 100,
+                  bib_prefix: "10K",
+                  inclusions: "Event Singlet, Race Bib, Finisher Medal",
+                  sort_order: prev.length + 1
+                }
+              ])
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150"
+          >
+            <Plus className="w-4 h-4" />
+            Add category
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {categories.map((cat, idx) => (
+            <div
+              key={cat.id ?? `new-cat-${idx}`}
+              className="rounded-xl bg-paper-50 border border-paper-200 p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
+            >
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Category Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={cat.name}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, name: e.target.value } : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Distance
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={cat.distance_label}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, distance_label: e.target.value }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Early Bird (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={cat.early_bird_fee_php}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? {
+                              ...item,
+                              early_bird_fee_php: Number(e.target.value)
+                            }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Regular (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={cat.regular_fee_php}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? {
+                              ...item,
+                              regular_fee_php: Number(e.target.value)
+                            }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Slot Cap
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={cat.slot_cap}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, slot_cap: Number(e.target.value) }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Bib Prefix
+                </label>
+                <input
+                  type="text"
+                  value={cat.bib_prefix}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, bib_prefix: e.target.value }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Race Kit Inclusions
+                </label>
+                <input
+                  type="text"
+                  value={cat.inclusions}
+                  onChange={(e) =>
+                    setCategories((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, inclusions: e.target.value }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCategories((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  aria-label="Remove category"
+                  className="p-2 rounded-lg text-rose-700 hover:bg-rose-100 transition-colors duration-150"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display font-bold text-2xl text-slate-900">
+            Singlet / Shirt Size Stock Caps
+          </h3>
+          <button
+            type="button"
+            onClick={() =>
+              setShirtSizes((prev) => [
+                ...prev,
+                {
+                  size_code: "3XL",
+                  size_label: "3XL (48\" chest)",
+                  stock_cap: 15,
+                  sort_order: prev.length + 1
+                }
+              ])
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150"
+          >
+            <Plus className="w-4 h-4" />
+            Add size
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {shirtSizes.map((s, idx) => (
+            <div
+              key={s.id ?? `new-shirt-${idx}`}
+              className="rounded-xl bg-paper-50 border border-paper-200 p-3 flex items-end gap-2"
+            >
+              <div className="w-20">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={s.size_code}
+                  onChange={(e) =>
+                    setShirtSizes((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, size_code: e.target.value }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Label
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={s.size_label}
+                  onChange={(e) =>
+                    setShirtSizes((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, size_label: e.target.value }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div className="w-20">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Cap
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={s.stock_cap}
+                  onChange={(e) =>
+                    setShirtSizes((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, stock_cap: Number(e.target.value) }
+                          : item
+                      )
+                    )
+                  }
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setShirtSizes((prev) => prev.filter((_, i) => i !== idx))
+                }
+                aria-label="Remove shirt size"
+                className="p-2 rounded-lg text-rose-700 hover:bg-rose-100 transition-colors duration-150"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-2">
+        <label className="block text-sm font-medium text-slate-700">
+          Digital Waiver Text
+        </label>
+        <textarea
+          rows={3}
+          value={waiverText}
+          onChange={(e) => setWaiverText(e.target.value)}
+          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      {error && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-5 py-2.5 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving || Boolean(uploadingAsset)}
+          className="px-6 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150 disabled:opacity-60"
+        >
+          {saving ? "Saving event..." : isEditing ? "Save event changes" : "Publish race page"}
+        </button>
+      </div>
+    </form>
+  );
+}
