@@ -54,6 +54,8 @@ function hydrateSupabaseEvent(
   const base = eventRow as unknown as EventRecord;
   return {
     ...base,
+    referral_partner_name: (base.referral_partner_name ?? "").trim(),
+    referral_commission_php: Number(base.referral_commission_php ?? 0) || 0,
     entitlement_images: Array.isArray(base.entitlement_images)
       ? base.entitlement_images.filter(
           (item) => item && typeof item.image_url === "string" && item.image_url.trim()
@@ -456,6 +458,11 @@ export async function upsertEventWithConfig(
     gcash_number: payload.gcash_number,
     gcash_qr_url: payload.gcash_qr_url,
     admin_fee_php: payload.admin_fee_php,
+    referral_partner_name: (payload.referral_partner_name ?? "").trim(),
+    referral_commission_php: Math.max(
+      0,
+      Number(payload.referral_commission_php) || 0
+    ),
     early_bird_until: payload.early_bird_until,
     waiver_text: payload.waiver_text,
     status: payload.status

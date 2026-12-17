@@ -1162,6 +1162,11 @@ export function demoUpsertEventWithConfig(
         payload.gcash_qr_url ||
         makeDemoGcashQrSvg(payload.gcash_account_name, payload.gcash_number),
       admin_fee_php: payload.admin_fee_php,
+      referral_partner_name: (payload.referral_partner_name ?? "").trim(),
+      referral_commission_php: Math.max(
+        0,
+        Number(payload.referral_commission_php) || 0
+      ),
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
       status: payload.status,
@@ -1191,6 +1196,11 @@ export function demoUpsertEventWithConfig(
         payload.gcash_qr_url ||
         makeDemoGcashQrSvg(payload.gcash_account_name, payload.gcash_number),
       admin_fee_php: payload.admin_fee_php,
+      referral_partner_name: (payload.referral_partner_name ?? "").trim(),
+      referral_commission_php: Math.max(
+        0,
+        Number(payload.referral_commission_php) || 0
+      ),
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
       status: payload.status,

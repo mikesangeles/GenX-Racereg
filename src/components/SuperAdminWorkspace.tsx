@@ -458,6 +458,25 @@ export function SuperAdminWorkspace({
                           <p className="text-xs text-slate-600">
                             Balance: {formatPhp(bill.balance_due_php)}
                           </p>
+                          {(ev.referral_partner_name ||
+                            (ev.referral_commission_php ?? 0) > 0) && (
+                            <p className="text-xs font-semibold text-track-700 mt-1 pt-1 border-t border-paper-200">
+                              Partner ({ev.referral_partner_name || "Referral"}):{" "}
+                              {formatPhp(
+                                bill.approved_count *
+                                  (ev.referral_commission_php ?? 0)
+                              )}{" "}
+                              ({formatPhp(ev.referral_commission_php ?? 0)}/runner) · Net:{" "}
+                              {formatPhp(
+                                Math.max(
+                                  0,
+                                  bill.total_fee_due_php -
+                                    bill.approved_count *
+                                      (ev.referral_commission_php ?? 0)
+                                )
+                              )}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1.5">
