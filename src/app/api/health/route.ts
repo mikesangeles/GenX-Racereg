@@ -64,10 +64,11 @@ export async function GET() {
       });
     }
 
-    const { count, error } = await supabase
+    const { count, error, status } = await supabase
       .from("events")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "published");
+      .select("id", { count: "exact" })
+      .eq("status", "published")
+      .limit(1);
 
     if (error) {
       return NextResponse.json({
@@ -79,7 +80,9 @@ export async function GET() {
         db: {
           ok: false,
           published_events: 0,
-          error: error.message
+          status,
+          code: error.code ?? null,
+          error: error.message || `Database error (HTTP ${status})`
         }
       });
     }
@@ -93,6 +96,8 @@ export async function GET() {
       db: {
         ok: true,
         published_events: count ?? 0,
+        status,
+        code: null,
         error: null
       }
     });
