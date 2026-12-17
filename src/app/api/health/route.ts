@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getGmailConfig } from "@/lib/email";
 import {
   getSupabasePublicConfig,
   sanitizeEnvValue
@@ -11,6 +12,7 @@ export async function GET() {
   const config = getSupabasePublicConfig();
   const serviceRolePresent =
     sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY).length > 0;
+  const emailConfigured = getGmailConfig().configured;
 
   let urlHost: string | null = null;
   if (config.urlValid) {
@@ -26,7 +28,8 @@ export async function GET() {
     url_valid: config.urlValid,
     url_host: urlHost,
     anon_key_present: config.anonKeyPresent,
-    service_role_present: serviceRolePresent
+    service_role_present: serviceRolePresent,
+    email_configured: emailConfigured
   };
 
   if (!config.configured) {
