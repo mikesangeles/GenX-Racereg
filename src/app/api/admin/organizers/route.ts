@@ -105,6 +105,7 @@ export async function POST(req: Request) {
     email?: string;
     password?: string;
     event_ids?: string[];
+    must_change_password?: boolean;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -116,6 +117,7 @@ export async function POST(req: Request) {
   const email = (body.email ?? "").trim().toLowerCase();
   const password = body.password ?? "";
   const eventIds = Array.isArray(body.event_ids) ? body.event_ids : [];
+  const mustChangePassword = body.must_change_password !== false;
 
   if (!fullName || !email || password.length < 8) {
     return NextResponse.json(
@@ -131,7 +133,8 @@ export async function POST(req: Request) {
       email_confirm: true,
       user_metadata: {
         full_name: fullName,
-        role: "organizer"
+        role: "organizer",
+        must_change_password: mustChangePassword
       }
     });
 

@@ -36,6 +36,7 @@ export function OrganizerManager({
   const [selectedEventIds, setSelectedEventIds] = useState<string[]>(
     events[0] ? [events[0].id] : []
   );
+  const [mustChangePassword, setMustChangePassword] = useState(true);
 
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +66,8 @@ export function OrganizerManager({
         full_name: fullName,
         email,
         password,
-        event_ids: selectedEventIds
+        event_ids: selectedEventIds,
+        must_change_password: mustChangePassword
       });
       const portalUrl =
         typeof window !== "undefined" ? `${window.location.origin}/admin` : "/admin";
@@ -233,6 +235,18 @@ export function OrganizerManager({
             ))}
           </div>
         </div>
+
+        <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-paper-50 border border-paper-200 cursor-pointer text-xs text-slate-700">
+          <input
+            type="checkbox"
+            checked={mustChangePassword}
+            onChange={(e) => setMustChangePassword(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
+          />
+          <span>
+            Prompt organizer to set a new password on first login (uncheck if sharing one login across booth devices)
+          </span>
+        </label>
 
         {error && (
           <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-900">

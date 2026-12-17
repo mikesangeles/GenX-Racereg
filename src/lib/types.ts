@@ -158,6 +158,7 @@ export interface UserProfile {
   full_name: string;
   role: UserRole;
   assigned_event_ids: string[];
+  must_change_password?: boolean;
 }
 
 export interface OrganizerAccount {
