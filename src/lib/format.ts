@@ -1,6 +1,7 @@
 import type {
   EventBillingRow,
   EventRecord,
+  EventWithConfig,
   PricingTier,
   RaceCategory,
   RegistrationRecord
@@ -205,6 +206,111 @@ export function buildRegistrationsCsv(
   );
 
   return `\uFEFF${[headers.map(escapeCsvCell).join(","), ...rows].join("\r\n")}`;
+}
+
+export function buildEventEarningsCsv(
+  entries: Array<{ event: EventWithConfig; billing: EventBillingRow }>
+): string {
+  const headers = [
+    "Event Title",
+    "Slug",
+    "Status",
+    "Event Date",
+    "Organizer",
+    "Approved Runners",
+    "Pending Runners",
+    "Rejected Runners",
+    "Kits Claimed",
+    "Web Admin Fee / Runner (PHP)",
+    "Gross Admin Fee Earnings (PHP)",
+    "Referral Partner",
+    "Partner Commission / Runner (PHP)",
+    "Partner Commission Due (PHP)",
+    "Net GenX Earnings (PHP)",
+    "Settled / Paid (PHP)",
+    "Balance Due (PHP)",
+    "Gross Runner Payments Collected (PHP)"
+  ];
+
+  let sumApproved = 0;
+  let sumPending = 0;
+  let sumRejected = 0;
+  let sumClaimed = 0;
+  let sumGrossAdmin = 0;
+  let sumPartnerDue = 0;
+  let sumNetGenx = 0;
+  let sumPaid = 0;
+  let sumBalance = 0;
+  let sumGrossRunner = 0;
+
+  const rows = entries.map(({ event, billing }) => {
+    const commissionRate = event.referral_commission_php ?? 0;
+    const partnerDue = billing.approved_count * commissionRate;
+    const netGenx = Math.max(0, billing.total_fee_due_php - partnerDue);
+
+    sumApproved += billing.approved_count;
+    sumPending += billing.pending_count;
+    sumRejected += billing.rejected_count;
+    sumClaimed += billing.claimed_count;
+    sumGrossAdmin += billing.total_fee_due_php;
+    sumPartnerDue += partnerDue;
+    sumNetGenx += netGenx;
+    sumPaid += billing.platform_fee_paid_php;
+    sumBalance += billing.balance_due_php;
+    sumGrossRunner += billing.gross_runner_payments_php;
+
+    return [
+      event.title,
+      event.slug,
+      event.status,
+      formatEventDate(event.event_date),
+      event.organizer_name,
+      billing.approved_count,
+      billing.pending_count,
+      billing.rejected_count,
+      billing.claimed_count,
+      billing.admin_fee_php,
+      billing.total_fee_due_php,
+      event.referral_partner_name ?? "",
+      commissionRate,
+      partnerDue,
+      netGenx,
+      billing.platform_fee_paid_php,
+      billing.balance_due_php,
+      billing.gross_runner_payments_php
+    ]
+      .map(escapeCsvCell)
+      .join(",");
+  });
+
+  const totalRow = [
+    "TOTAL",
+    "",
+    "",
+    "",
+    "",
+    sumApproved,
+    sumPending,
+    sumRejected,
+    sumClaimed,
+    "",
+    sumGrossAdmin,
+    "",
+    "",
+    sumPartnerDue,
+    sumNetGenx,
+    sumPaid,
+    sumBalance,
+    sumGrossRunner
+  ]
+    .map(escapeCsvCell)
+    .join(",");
+
+  return `\uFEFF${[
+    headers.map(escapeCsvCell).join(","),
+    ...rows,
+    totalRow
+  ].join("\r\n")}`;
 }
 
 export function buildOrganizerInvoiceText(
