@@ -1,7 +1,15 @@
 "use client";
 
 import jsQR from "jsqr";
-import { Camera, CameraOff, ImageUp, QrCode, Search } from "lucide-react";
+import {
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  ImageUp,
+  QrCode,
+  RotateCcw,
+  Search
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractRegistrationCodeFromQr } from "@/lib/format";
 
@@ -12,6 +20,37 @@ interface BarcodeDetectorLike {
 interface QrScannerProps {
   onCodeDetected: (code: string) => void;
   placeholder?: string;
+}
+
+function playScanChime() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [880, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.07 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.07);
+      osc.stop(now + idx * 0.07 + 0.15);
+    });
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 400);
+  } catch {
+    // Ignore if audio context is unavailable or blocked
+  }
 }
 
 function decodeCanvasQr(
@@ -41,6 +80,7 @@ export function QrScanner({
   });
 
   const [scanning, setScanning] = useState(false);
+  const [lockedCode, setLockedCode] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState("");
   const [scanStatus, setScanStatus] = useState("");
   const [manualCode, setManualCode] = useState("");
@@ -72,16 +112,27 @@ export function QrScanner({
         return true;
       }
       lastDetectedRef.current = { code, at: now };
-      setScanStatus(`Detected: ${code}`);
+      playScanChime();
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try {
+          navigator.vibrate(80);
+        } catch {
+          // Ignore vibrate errors
+        }
+      }
+      setLockedCode(code);
+      setScanStatus(`Locked ✓ ${code}`);
+      stopCamera();
       onCodeDetected(code);
       return true;
     },
-    [onCodeDetected]
+    [onCodeDetected, stopCamera]
   );
 
   const startCamera = useCallback(async () => {
     setCameraError("");
     setScanStatus("");
+    setLockedCode(null);
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices ||
@@ -306,6 +357,41 @@ export function QrScanner({
           {scanning ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl border-2 border-track-400 shadow-[0_0_0_9999px_rgba(4,21,30,0.45)]" />
+            </div>
+          ) : lockedCode ? (
+            <div className="p-6 text-center max-w-sm space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300 mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  QR Locked &amp; Scanned
+                </p>
+                <p className="font-display font-extrabold text-2xl text-white tabular-nums mt-0.5">
+                  {lockedCode}
+                </p>
+              </div>
+              <p className="text-xs text-slate-300">
+                Verify runner details in Runner Kit Verification, then scan the next pass.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-abyss font-bold text-sm transition-colors duration-150"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Scan Next Runner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-white font-semibold text-sm transition-colors duration-150"
+                >
+                  <ImageUp className="w-4 h-4" />
+                  Scan QR Photo
+                </button>
+              </div>
             </div>
           ) : (
             <div className="p-6 text-center max-w-sm space-y-3">
