@@ -5,6 +5,7 @@ import {
   sendRegistrationEmail,
   type EmailNotificationType
 } from "@/lib/email";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -59,25 +60,75 @@ export async function POST(req: Request) {
   }
 
   if (type === "approved" || type === "rejected") {
+    const authHeader = req.headers.get("authorization") || "";
+    const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+
     const {
       data: { user }
-    } = await supabase.auth.getUser();
+    } = bearerToken
+      ? await supabase.auth.getUser(bearerToken)
+      : await supabase.auth.getUser();
+
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized. Please sign in again." },
+        { status: 401 }
+      );
     }
 
-    // Verify this authenticated user can manage the registration via RLS
-    const { data: allowedRow } = await supabase
-      .from("registrations")
-      .select("id")
-      .eq("registration_code", registrationCode)
-      .maybeSingle();
+    const adminClient = createAdminSupabaseClient();
+    if (adminClient) {
+      const [{ data: profile }, { data: regRow }] = await Promise.all([
+        adminClient
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle(),
+        adminClient
+          .from("registrations")
+          .select("id, event_id")
+          .eq("registration_code", registrationCode)
+          .maybeSingle()
+      ]);
 
-    if (!allowedRow) {
-      return NextResponse.json(
-        { error: "Forbidden or registration not found." },
-        { status: 403 }
-      );
+      if (!regRow) {
+        return NextResponse.json(
+          { error: "Registration not found." },
+          { status: 404 }
+        );
+      }
+
+      const isSuperAdmin = profile?.role === "super_admin";
+      if (!isSuperAdmin) {
+        const { data: linkRow } = await adminClient
+          .from("event_organizers")
+          .select("id")
+          .eq("event_id", regRow.event_id)
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (!linkRow) {
+          return NextResponse.json(
+            { error: "Forbidden for this event." },
+            { status: 403 }
+          );
+        }
+      }
+    } else {
+      const { data: allowedRow } = await supabase
+        .from("registrations")
+        .select("id")
+        .eq("registration_code", registrationCode)
+        .maybeSingle();
+
+      if (!allowedRow) {
+        return NextResponse.json(
+          { error: "Forbidden or registration not found." },
+          { status: 403 }
+        );
+      }
     }
   }
 

@@ -32,6 +32,7 @@ import {
   formatTimestamp,
   suggestNextBibNumber
 } from "@/lib/format";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type {
   EventAvailability,
   EventWithConfig,
@@ -73,6 +74,10 @@ export function OrganizerWorkspace({
   });
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState("");
+  const [emailNotice, setEmailNotice] = useState<{
+    kind: "success" | "warning";
+    text: string;
+  } | null>(null);
   const [copiedSlug, setCopiedSlug] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -220,8 +225,67 @@ export function OrganizerWorkspace({
     setActionError("");
   };
 
+  const sendStaffEmailNotification = useCallback(
+    async (
+      type: "approved" | "rejected",
+      registrationCode: string,
+      runnerEmail: string
+    ) => {
+      try {
+        const supabase = createBrowserSupabaseClient();
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json"
+        };
+        if (supabase) {
+          const {
+            data: { session }
+          } = await supabase.auth.getSession();
+          if (session?.access_token) {
+            headers.Authorization = `Bearer ${session.access_token}`;
+          }
+        }
+
+        const res = await fetch("/api/email", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            type,
+            registrationCode,
+            eventSlug: activeEvent?.slug
+          })
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          sent?: boolean;
+          skipped?: boolean;
+          error?: string;
+        };
+
+        if (!res.ok) {
+          setEmailNotice({
+            kind: "warning",
+            text: `Saved status, but email failed: ${json.error || `HTTP ${res.status}`}`
+          });
+        } else if (json.sent) {
+          setEmailNotice({
+            kind: "success",
+            text: `${
+              type === "approved" ? "Approval" : "Rejection"
+            } email sent to ${runnerEmail}.`
+          });
+        }
+      } catch {
+        setEmailNotice({
+          kind: "warning",
+          text: "Saved status, but could not reach the email service."
+        });
+      }
+    },
+    [activeEvent?.slug]
+  );
+
   const handleApprove = async (reg: RegistrationRecord, customBib?: string) => {
     setActionError("");
+    setEmailNotice(null);
     setProcessingId(reg.id);
     try {
       const cat = activeEvent?.categories.find((c) => c.id === reg.category_id);
@@ -235,17 +299,11 @@ export function OrganizerWorkspace({
       if (inspectReg?.id === updated.id) {
         setInspectReg(updated);
       }
-      fetch("/api/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "approved",
-          registrationCode: updated.registration_code,
-          eventSlug: activeEvent?.slug
-        })
-      }).catch(() => {
-        // Non-blocking email notification
-      });
+      await sendStaffEmailNotification(
+        "approved",
+        updated.registration_code,
+        updated.email
+      );
       onDataChanged?.();
     } catch (err) {
       setActionError(
@@ -258,6 +316,7 @@ export function OrganizerWorkspace({
 
   const handleReject = async (reg: RegistrationRecord) => {
     setActionError("");
+    setEmailNotice(null);
     setProcessingId(reg.id);
     try {
       const updated = await rejectRegistration(
@@ -274,17 +333,11 @@ export function OrganizerWorkspace({
         const avail = await getEventAvailability(activeEvent.id);
         setAvailability(avail);
       }
-      fetch("/api/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "rejected",
-          registrationCode: updated.registration_code,
-          eventSlug: activeEvent?.slug
-        })
-      }).catch(() => {
-        // Non-blocking email notification
-      });
+      await sendStaffEmailNotification(
+        "rejected",
+        updated.registration_code,
+        updated.email
+      );
       onDataChanged?.();
     } catch (err) {
       setActionError(
@@ -535,6 +588,18 @@ export function OrganizerWorkspace({
       {actionError && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
           {actionError}
+        </div>
+      )}
+
+      {emailNotice && (
+        <div
+          className={`rounded-xl border p-3.5 text-sm font-medium ${
+            emailNotice.kind === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-amber-50 border-amber-200 text-amber-900"
+          }`}
+        >
+          {emailNotice.text}
         </div>
       )}
 
