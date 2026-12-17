@@ -240,3 +240,81 @@ export async function sendRegistrationEmail(
 
   return { sent: true };
 }
+
+export async function sendPasswordResetEmail(
+  toEmail: string,
+  tokenHash: string,
+  requestOrigin?: string
+): Promise<{ sent: boolean; skipped?: boolean; reason?: string }> {
+  const cfg = getGmailConfig();
+  if (!cfg.configured) {
+    return {
+      sent: false,
+      skipped: true,
+      reason: "GMAIL_USER or GMAIL_APP_PASSWORD not configured."
+    };
+  }
+
+  const siteUrl = getBaseSiteUrl(requestOrigin);
+  const resetUrl = `${siteUrl}/admin?token_hash=${encodeURIComponent(
+    tokenHash
+  )}&type=recovery`;
+
+  const subject = "[GenX-Racereg] Reset Your Portal Password";
+  const html = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#F5F8FA;padding:24px 12px;color:#0F172A;">
+    <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #D5E2EA;border-radius:16px;overflow:hidden;">
+      <div style="background:#04151E;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:13px;font-weight:700;color:#7CEEF2;">GenX-Racereg by GEN-X RUNNING</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">Reset Your Admin / Organizer Password</div>
+      </div>
+      <div style="padding:24px;">
+        <p style="font-size:14px;line-height:1.5;color:#334155;margin:0 0 18px;">
+          We received a request to reset the portal password for <strong>${escapeHtml(
+            toEmail
+          )}</strong>. Click the button below to choose a new password.
+        </p>
+        <div style="text-align:center;margin:22px 0;">
+          <a href="${escapeHtml(
+            resetUrl
+          )}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#04151E;color:#4AE3E8;font-size:14px;font-weight:700;text-decoration:none;">Reset Portal Password</a>
+        </div>
+        <p style="font-size:12px;color:#64748B;line-height:1.5;margin:14px 0 0;">
+          If the button does not work, copy and paste this link into your browser:<br/>
+          <span style="word-break:break-all;color:#0F172A;">${escapeHtml(
+            resetUrl
+          )}</span>
+        </p>
+      </div>
+    </div>
+  </div>`;
+
+  const text = [
+    "GenX-Racereg by GEN-X RUNNING",
+    "",
+    `Reset your portal password for ${toEmail}:`,
+    resetUrl,
+    "",
+    "If you did not request this, you can safely ignore this email."
+  ].join("\n");
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    }
+  });
+
+  await transporter.sendMail({
+    from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+    to: toEmail,
+    subject,
+    text,
+    html
+  });
+
+  return { sent: true };
+}

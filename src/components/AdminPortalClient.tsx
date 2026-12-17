@@ -129,7 +129,86 @@ export function AdminPortalClient() {
       await loadSupabaseSession(silent);
     };
 
-    syncSession(false);
+    const handleInitialAuth = async () => {
+      if (!supabase || typeof window === "undefined") {
+        await syncSession(false);
+        return;
+      }
+
+      const url = new URL(window.location.href);
+      const tokenHash = url.searchParams.get("token_hash");
+      const typeParam = url.searchParams.get("type");
+      const codeParam = url.searchParams.get("code");
+      const isRecoveryFlag =
+        url.searchParams.get("recovery") === "1" || typeParam === "recovery";
+      const hashParams = new URLSearchParams(
+        window.location.hash.replace(/^#/, "")
+      );
+      const errorDesc =
+        url.searchParams.get("error_description") ||
+        hashParams.get("error_description");
+
+      if (errorDesc) {
+        setAuthError(errorDesc);
+        window.history.replaceState(null, "", "/admin");
+        await syncSession(false);
+        return;
+      }
+
+      if (tokenHash && typeParam === "recovery") {
+        const { error: verifyErr } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: "recovery"
+        });
+        window.history.replaceState(null, "", "/admin");
+        if (!active) return;
+        if (verifyErr) {
+          setAuthError(
+            `Reset link is invalid or expired (${verifyErr.message}). Please request a new reset link.`
+          );
+          await syncSession(false);
+          return;
+        }
+        await syncSession(false);
+        if (!active) return;
+        setIsFirstLoginPrompt(false);
+        setNewPassword("");
+        setConfirmPassword("");
+        setPasswordError("");
+        setPasswordSuccess("");
+        setPasswordModalOpen(true);
+        return;
+      }
+
+      if (codeParam) {
+        const { error: exErr } =
+          await supabase.auth.exchangeCodeForSession(codeParam);
+        window.history.replaceState(null, "", "/admin");
+        if (!active) return;
+        if (exErr) {
+          setAuthError(
+            `Reset link could not be verified (${exErr.message}). Please request a new reset link.`
+          );
+          await syncSession(false);
+          return;
+        }
+        await syncSession(false);
+        if (!active) return;
+        if (isRecoveryFlag) {
+          setIsFirstLoginPrompt(false);
+          setNewPassword("");
+          setConfirmPassword("");
+          setPasswordError("");
+          setPasswordSuccess("");
+          setPasswordModalOpen(true);
+        }
+        return;
+      }
+
+      await syncSession(false);
+    };
+
+    handleInitialAuth();
 
     if (!supabase) {
       return () => {
@@ -214,9 +293,32 @@ export function AdminPortalClient() {
     setResetNotice("");
     setSendingReset(true);
     try {
+      const apiRes = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail })
+      });
+      const apiJson = (await apiRes.json().catch(() => ({}))) as {
+        sent?: boolean;
+        fallback?: boolean;
+        error?: string;
+      };
+
+      if (!apiRes.ok) {
+        setAuthError(apiJson.error || "Could not send password reset email.");
+        return;
+      }
+
+      if (apiJson.sent) {
+        setResetNotice(
+          `Password reset link sent to ${cleanEmail}. Check your inbox (and Spam) and click the link to set a new password.`
+        );
+        return;
+      }
+
       const redirectTo =
         typeof window !== "undefined"
-          ? `${window.location.origin}/admin`
+          ? `${window.location.origin}/admin?recovery=1`
           : undefined;
       const { error } = await supabase.auth.resetPasswordForEmail(
         cleanEmail,
