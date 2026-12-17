@@ -1,0 +1,763 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  demoApproveRegistration,
+  demoCreateOrganizerAccount,
+  demoGetEventAvailability,
+  demoGetEventBySlug,
+  demoListAllEvents,
+  demoListEventRegistrations,
+  demoListOrganizers,
+  demoListPublishedEvents,
+  demoLookupRacePasses,
+  demoMarkKitClaimed,
+  demoRejectRegistration,
+  demoSubmitRegistration,
+  demoUpdateEventPlatformFeePaid,
+  demoUpdateOrganizerAssignments,
+  demoUpsertEventWithConfig
+} from "./demo-store";
+import { compressImageFile } from "./image-compress";
+import {
+  createBrowserSupabaseClient,
+  isSupabaseConfigured
+} from "./supabase/client";
+import type {
+  CreateRegistrationPayload,
+  EventAvailability,
+  EventRecord,
+  EventWithConfig,
+  OrganizerAccount,
+  RaceCategory,
+  RacePassRecord,
+  RegistrationRecord,
+  ShirtSize,
+  UpsertEventPayload,
+  UserProfile
+} from "./types";
+
+function getClientOrNull(): SupabaseClient | null {
+  return createBrowserSupabaseClient();
+}
+
+function hydrateSupabaseEvent(
+  eventRow: Record<string, unknown>,
+  categories: RaceCategory[],
+  shirts: ShirtSize[]
+): EventWithConfig {
+  const base = eventRow as unknown as EventRecord;
+  return {
+    ...base,
+    categories: categories
+      .filter((c) => c.event_id === base.id)
+      .sort((a, b) => a.sort_order - b.sort_order),
+    shirt_sizes: shirts
+      .filter((s) => s.event_id === base.id)
+      .sort((a, b) => a.sort_order - b.sort_order)
+  };
+}
+
+export async function listPublishedEvents(
+  serverClient?: SupabaseClient | null
+): Promise<EventWithConfig[]> {
+  const client = serverClient ?? getClientOrNull();
+  if (!client) {
+    return demoListPublishedEvents();
+  }
+
+  const { data: events, error } = await client
+    .from("events")
+    .select("*")
+    .eq("status", "published")
+    .order("event_date", { ascending: true });
+
+  if (error || !events || events.length === 0) {
+    return [];
+  }
+
+  const eventIds = events.map((e) => e.id as string);
+  const [{ data: categories }, { data: shirts }] = await Promise.all([
+    client
+      .from("race_categories")
+      .select("*")
+      .in("event_id", eventIds)
+      .order("sort_order", { ascending: true }),
+    client
+      .from("shirt_sizes")
+      .select("*")
+      .in("event_id", eventIds)
+      .order("sort_order", { ascending: true })
+  ]);
+
+  return events.map((ev) =>
+    hydrateSupabaseEvent(
+      ev as Record<string, unknown>,
+      (categories ?? []) as RaceCategory[],
+      (shirts ?? []) as ShirtSize[]
+    )
+  );
+}
+
+export async function getEventBySlug(
+  slug: string,
+  serverClient?: SupabaseClient | null
+): Promise<EventWithConfig | null> {
+  const client = serverClient ?? getClientOrNull();
+  if (!client) {
+    return demoGetEventBySlug(slug);
+  }
+
+  const { data: event, error } = await client
+    .from("events")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error || !event) {
+    return null;
+  }
+
+  const [{ data: categories }, { data: shirts }] = await Promise.all([
+    client
+      .from("race_categories")
+      .select("*")
+      .eq("event_id", event.id)
+      .order("sort_order", { ascending: true }),
+    client
+      .from("shirt_sizes")
+      .select("*")
+      .eq("event_id", event.id)
+      .order("sort_order", { ascending: true })
+  ]);
+
+  return hydrateSupabaseEvent(
+    event as Record<string, unknown>,
+    (categories ?? []) as RaceCategory[],
+    (shirts ?? []) as ShirtSize[]
+  );
+}
+
+export async function getEventAvailability(
+  eventId: string,
+  serverClient?: SupabaseClient | null
+): Promise<EventAvailability> {
+  const client = serverClient ?? getClientOrNull();
+  if (!client) {
+    return demoGetEventAvailability(eventId);
+  }
+
+  const { data, error } = await client.rpc("get_event_availability", {
+    p_event_id: eventId
+  });
+  if (error || !data) {
+    return { categories: [], shirt_sizes: [] };
+  }
+  return data as EventAvailability;
+}
+
+export async function uploadReceiptImage(
+  file: File,
+  eventSlug: string
+): Promise<string> {
+  const compressed = await compressImageFile(file, 1400, 0.82);
+  const client = getClientOrNull();
+  if (!client) {
+    return compressed.dataUrl;
+  }
+
+  const safeSlug = eventSlug.replace(/[^a-z0-9-]/gi, "-");
+  const filePath = `receipts/${safeSlug}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage
+    .from("race-receipts")
+    .upload(filePath, compressed.blob, {
+      contentType: compressed.contentType,
+      upsert: false
+    });
+
+  if (error) {
+    throw new Error(`Could not upload receipt screenshot: ${error.message}`);
+  }
+
+  const { data } = client.storage.from("race-receipts").getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+export async function uploadEventAsset(
+  file: File,
+  folder: "posters" | "gcash-qr"
+): Promise<string> {
+  const compressed = await compressImageFile(file, 1600, 0.86);
+  const client = getClientOrNull();
+  if (!client) {
+    return compressed.dataUrl;
+  }
+
+  const filePath = `${folder}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage
+    .from("event-assets")
+    .upload(filePath, compressed.blob, {
+      contentType: compressed.contentType,
+      upsert: false
+    });
+
+  if (error) {
+    throw new Error(`Could not upload event image: ${error.message}`);
+  }
+
+  const { data } = client.storage.from("event-assets").getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+export async function submitRegistration(
+  payload: CreateRegistrationPayload
+): Promise<RacePassRecord> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoSubmitRegistration(payload);
+  }
+
+  const { data, error } = await client.rpc("submit_race_registration", {
+    p_event_id: payload.event_id,
+    p_category_id: payload.category_id,
+    p_shirt_size_id: payload.shirt_size_id,
+    p_full_name: payload.full_name,
+    p_email: payload.email,
+    p_phone: payload.phone,
+    p_gender: payload.gender,
+    p_birthdate: payload.birthdate,
+    p_club_name: payload.club_name,
+    p_emergency_contact_name: payload.emergency_contact_name,
+    p_emergency_contact_phone: payload.emergency_contact_phone,
+    p_gcash_ref_no: payload.gcash_ref_no,
+    p_receipt_url: payload.receipt_url,
+    p_waiver_accepted: payload.waiver_accepted,
+    p_waiver_accepted_at: payload.waiver_accepted_at
+  });
+
+  if (error) {
+    throw new Error(error.message || "Could not submit registration.");
+  }
+
+  return data as RacePassRecord;
+}
+
+export async function lookupRacePasses(
+  query: string,
+  eventSlug?: string,
+  serverClient?: SupabaseClient | null
+): Promise<RacePassRecord[]> {
+  const client = serverClient ?? getClientOrNull();
+  if (!client) {
+    return demoLookupRacePasses(query, eventSlug);
+  }
+
+  const { data, error } = await client.rpc("lookup_race_pass", {
+    p_query: query,
+    p_event_slug: eventSlug ?? null
+  });
+
+  if (error) {
+    throw new Error(error.message || "Could not look up race pass.");
+  }
+
+  return Array.isArray(data) ? (data as RacePassRecord[]) : [];
+}
+
+export async function getRacePassByCode(
+  code: string,
+  eventSlug?: string,
+  serverClient?: SupabaseClient | null
+): Promise<RacePassRecord | null> {
+  const matches = await lookupRacePasses(code, eventSlug, serverClient);
+  const normalized = code.trim().toUpperCase();
+  return (
+    matches.find((m) => m.registration_code.toUpperCase() === normalized) ??
+    matches[0] ??
+    null
+  );
+}
+
+export async function getCurrentAdminProfile(): Promise<UserProfile | null> {
+  const client = getClientOrNull();
+  if (!client) return null;
+
+  const {
+    data: { user }
+  } = await client.auth.getUser();
+  if (!user) return null;
+
+  const [{ data: profile }, { data: assignments }] = await Promise.all([
+    client.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    client
+      .from("event_organizers")
+      .select("event_id")
+      .eq("user_id", user.id)
+  ]);
+
+  if (!profile) {
+    return null;
+  }
+
+  return {
+    id: profile.id as string,
+    email: profile.email as string,
+    full_name: (profile.full_name as string) || (profile.email as string),
+    role: profile.role === "super_admin" ? "super_admin" : "organizer",
+    assigned_event_ids: (assignments ?? []).map(
+      (a) => a.event_id as string
+    )
+  };
+}
+
+export async function listAllEventsForAdmin(): Promise<EventWithConfig[]> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoListAllEvents();
+  }
+
+  const { data: events, error } = await client
+    .from("events")
+    .select("*")
+    .order("event_date", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!events || events.length === 0) return [];
+
+  const eventIds = events.map((e) => e.id as string);
+  const [{ data: categories }, { data: shirts }] = await Promise.all([
+    client
+      .from("race_categories")
+      .select("*")
+      .in("event_id", eventIds)
+      .order("sort_order", { ascending: true }),
+    client
+      .from("shirt_sizes")
+      .select("*")
+      .in("event_id", eventIds)
+      .order("sort_order", { ascending: true })
+  ]);
+
+  return events.map((ev) =>
+    hydrateSupabaseEvent(
+      ev as Record<string, unknown>,
+      (categories ?? []) as RaceCategory[],
+      (shirts ?? []) as ShirtSize[]
+    )
+  );
+}
+
+export async function upsertEventWithConfig(
+  payload: UpsertEventPayload
+): Promise<EventWithConfig> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoUpsertEventWithConfig(payload);
+  }
+
+  const eventFields = {
+    slug: payload.slug,
+    title: payload.title,
+    subtitle: payload.subtitle,
+    description: payload.description,
+    event_date: payload.event_date,
+    gun_start_note: payload.gun_start_note,
+    venue: payload.venue,
+    city: payload.city,
+    organizer_name: payload.organizer_name,
+    organizer_contact: payload.organizer_contact,
+    poster_url: payload.poster_url,
+    gcash_account_name: payload.gcash_account_name,
+    gcash_number: payload.gcash_number,
+    gcash_qr_url: payload.gcash_qr_url,
+    admin_fee_php: payload.admin_fee_php,
+    early_bird_until: payload.early_bird_until,
+    waiver_text: payload.waiver_text,
+    status: payload.status
+  };
+
+  let eventId = payload.id;
+  if (eventId) {
+    const { error } = await client
+      .from("events")
+      .update(eventFields)
+      .eq("id", eventId);
+    if (error) throw new Error(error.message);
+  } else {
+    const { data, error } = await client
+      .from("events")
+      .insert(eventFields)
+      .select("id")
+      .single();
+    if (error || !data) {
+      throw new Error(error?.message || "Failed to create event.");
+    }
+    eventId = data.id as string;
+  }
+
+  const { data: existingCats } = await client
+    .from("race_categories")
+    .select("id")
+    .eq("event_id", eventId);
+
+  const incomingCatIds = new Set(
+    payload.categories.map((c) => c.id).filter(Boolean) as string[]
+  );
+  const catsToDelete = (existingCats ?? [])
+    .map((c) => c.id as string)
+    .filter((id) => !incomingCatIds.has(id));
+
+  if (catsToDelete.length > 0) {
+    const { error: delCatErr } = await client
+      .from("race_categories")
+      .delete()
+      .in("id", catsToDelete);
+    if (delCatErr) {
+      throw new Error(
+        "Cannot delete a category that already has registered runners."
+      );
+    }
+  }
+
+  for (let i = 0; i < payload.categories.length; i += 1) {
+    const c = payload.categories[i];
+    const row = {
+      event_id: eventId,
+      name: c.name,
+      distance_label: c.distance_label,
+      early_bird_fee_php: c.early_bird_fee_php,
+      regular_fee_php: c.regular_fee_php,
+      slot_cap: c.slot_cap,
+      bib_prefix: c.bib_prefix,
+      inclusions: c.inclusions,
+      sort_order: i + 1
+    };
+    if (c.id) {
+      const { error } = await client
+        .from("race_categories")
+        .update(row)
+        .eq("id", c.id);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await client.from("race_categories").insert(row);
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  const { data: existingShirts } = await client
+    .from("shirt_sizes")
+    .select("id")
+    .eq("event_id", eventId);
+
+  const incomingShirtIds = new Set(
+    payload.shirt_sizes.map((s) => s.id).filter(Boolean) as string[]
+  );
+  const shirtsToDelete = (existingShirts ?? [])
+    .map((s) => s.id as string)
+    .filter((id) => !incomingShirtIds.has(id));
+
+  if (shirtsToDelete.length > 0) {
+    const { error: delShirtErr } = await client
+      .from("shirt_sizes")
+      .delete()
+      .in("id", shirtsToDelete);
+    if (delShirtErr) {
+      throw new Error(
+        "Cannot delete a shirt size that already has registered runners."
+      );
+    }
+  }
+
+  for (let i = 0; i < payload.shirt_sizes.length; i += 1) {
+    const s = payload.shirt_sizes[i];
+    const row = {
+      event_id: eventId,
+      size_code: s.size_code,
+      size_label: s.size_label,
+      stock_cap: s.stock_cap,
+      sort_order: i + 1
+    };
+    if (s.id) {
+      const { error } = await client
+        .from("shirt_sizes")
+        .update(row)
+        .eq("id", s.id);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await client.from("shirt_sizes").insert(row);
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  const refreshed = await getEventBySlug(payload.slug);
+  if (!refreshed) {
+    throw new Error("Event saved, but could not reload event configuration.");
+  }
+  return refreshed;
+}
+
+export async function listEventRegistrations(
+  eventId?: string
+): Promise<RegistrationRecord[]> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoListEventRegistrations(eventId);
+  }
+
+  let query = client
+    .from("registrations")
+    .select(
+      "*, race_categories(name, distance_label), shirt_sizes(size_code, size_label)"
+    )
+    .order("created_at", { ascending: false });
+
+  if (eventId) {
+    query = query.eq("event_id", eventId);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []).map((row) => {
+    const cat = row.race_categories as
+      | { name?: string; distance_label?: string }
+      | null;
+    const shirt = row.shirt_sizes as
+      | { size_code?: string; size_label?: string }
+      | null;
+    const record = row as unknown as RegistrationRecord;
+    return {
+      ...record,
+      category_name: cat?.name ?? "Category",
+      distance_label: cat?.distance_label ?? "",
+      shirt_size_code: shirt?.size_code ?? "",
+      shirt_size_label: shirt?.size_label ?? ""
+    };
+  });
+}
+
+export async function approveRegistration(
+  registrationId: string,
+  bibNumber: string,
+  staffUserId?: string
+): Promise<RegistrationRecord> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoApproveRegistration(registrationId, bibNumber);
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data, error } = await client
+    .from("registrations")
+    .update({
+      status: "approved",
+      bib_number: bibNumber.trim() || null,
+      rejection_reason: null,
+      approved_at: nowIso,
+      approved_by: staffUserId ?? null
+    })
+    .eq("id", registrationId)
+    .select(
+      "*, race_categories(name, distance_label), shirt_sizes(size_code, size_label)"
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Failed to approve registration.");
+  }
+
+  const cat = data.race_categories as
+    | { name?: string; distance_label?: string }
+    | null;
+  const shirt = data.shirt_sizes as
+    | { size_code?: string; size_label?: string }
+    | null;
+  return {
+    ...(data as unknown as RegistrationRecord),
+    category_name: cat?.name ?? "Category",
+    distance_label: cat?.distance_label ?? "",
+    shirt_size_code: shirt?.size_code ?? "",
+    shirt_size_label: shirt?.size_label ?? ""
+  };
+}
+
+export async function rejectRegistration(
+  registrationId: string,
+  reason: string
+): Promise<RegistrationRecord> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoRejectRegistration(registrationId, reason);
+  }
+
+  const { data, error } = await client
+    .from("registrations")
+    .update({
+      status: "rejected",
+      rejection_reason:
+        reason.trim() || "GCash payment could not be verified.",
+      approved_at: null,
+      kit_claimed: false,
+      kit_claimed_at: null
+    })
+    .eq("id", registrationId)
+    .select(
+      "*, race_categories(name, distance_label), shirt_sizes(size_code, size_label)"
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Failed to reject registration.");
+  }
+
+  const cat = data.race_categories as
+    | { name?: string; distance_label?: string }
+    | null;
+  const shirt = data.shirt_sizes as
+    | { size_code?: string; size_label?: string }
+    | null;
+  return {
+    ...(data as unknown as RegistrationRecord),
+    category_name: cat?.name ?? "Category",
+    distance_label: cat?.distance_label ?? "",
+    shirt_size_code: shirt?.size_code ?? "",
+    shirt_size_label: shirt?.size_label ?? ""
+  };
+}
+
+export async function markKitClaimed(
+  registrationId: string,
+  staffUserId?: string
+): Promise<RegistrationRecord> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoMarkKitClaimed(registrationId);
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data, error } = await client
+    .from("registrations")
+    .update({
+      kit_claimed: true,
+      kit_claimed_at: nowIso,
+      kit_claimed_by: staffUserId ?? null
+    })
+    .eq("id", registrationId)
+    .eq("status", "approved")
+    .select(
+      "*, race_categories(name, distance_label), shirt_sizes(size_code, size_label)"
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(
+      error?.message || "Only approved registrations can claim a race kit."
+    );
+  }
+
+  const cat = data.race_categories as
+    | { name?: string; distance_label?: string }
+    | null;
+  const shirt = data.shirt_sizes as
+    | { size_code?: string; size_label?: string }
+    | null;
+  return {
+    ...(data as unknown as RegistrationRecord),
+    category_name: cat?.name ?? "Category",
+    distance_label: cat?.distance_label ?? "",
+    shirt_size_code: shirt?.size_code ?? "",
+    shirt_size_label: shirt?.size_label ?? ""
+  };
+}
+
+export async function updateEventPlatformFeePaid(
+  eventId: string,
+  paidPhp: number
+): Promise<EventRecord> {
+  const client = getClientOrNull();
+  if (!client) {
+    return demoUpdateEventPlatformFeePaid(eventId, paidPhp);
+  }
+
+  const { data, error } = await client
+    .from("events")
+    .update({ platform_fee_paid_php: Math.max(0, Math.round(paidPhp)) })
+    .eq("id", eventId)
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Could not update settled fee.");
+  }
+
+  return data as EventRecord;
+}
+
+export async function listOrganizers(): Promise<OrganizerAccount[]> {
+  if (!isSupabaseConfigured()) {
+    return demoListOrganizers();
+  }
+
+  const res = await fetch("/api/admin/organizers", {
+    method: "GET",
+    cache: "no-store"
+  });
+  const json = (await res.json()) as {
+    organizers?: OrganizerAccount[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not load organizers.");
+  }
+  return json.organizers ?? [];
+}
+
+export async function createOrganizerAccount(input: {
+  full_name: string;
+  email: string;
+  password: string;
+  event_ids: string[];
+}): Promise<OrganizerAccount> {
+  if (!isSupabaseConfigured()) {
+    return demoCreateOrganizerAccount(input);
+  }
+
+  const res = await fetch("/api/admin/organizers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input)
+  });
+  const json = (await res.json()) as {
+    organizer?: OrganizerAccount;
+    error?: string;
+  };
+  if (!res.ok || !json.organizer) {
+    throw new Error(json.error || "Could not create organizer login.");
+  }
+  return json.organizer;
+}
+
+export async function updateOrganizerAssignments(
+  userId: string,
+  eventIds: string[]
+): Promise<OrganizerAccount> {
+  if (!isSupabaseConfigured()) {
+    return demoUpdateOrganizerAssignments(userId, eventIds);
+  }
+
+  const res = await fetch("/api/admin/organizers", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId, event_ids: eventIds })
+  });
+  const json = (await res.json()) as {
+    organizer?: OrganizerAccount;
+    error?: string;
+  };
+  if (!res.ok || !json.organizer) {
+    throw new Error(json.error || "Could not update organizer assignments.");
+  }
+  return json.organizer;
+}

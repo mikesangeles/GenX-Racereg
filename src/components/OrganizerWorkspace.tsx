@@ -1,0 +1,1115 @@
+"use client";
+
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  PackageCheck,
+  QrCode,
+  Search,
+  Users,
+  X,
+  XCircle
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  approveRegistration,
+  getEventAvailability,
+  listEventRegistrations,
+  markKitClaimed,
+  rejectRegistration
+} from "@/lib/data-service";
+import {
+  buildRegistrationsCsv,
+  formatEventDate,
+  formatPhp,
+  formatTimestamp,
+  suggestNextBibNumber
+} from "@/lib/format";
+import type {
+  EventAvailability,
+  EventWithConfig,
+  RegistrationRecord
+} from "@/lib/types";
+import { QrScanner } from "./QrScanner";
+
+interface OrganizerWorkspaceProps {
+  events: EventWithConfig[];
+  initialEventId?: string;
+  staffUserId?: string;
+  onDataChanged?: () => void;
+}
+
+const QUICK_REJECTION_REASONS = [
+  "GCash reference number does not match statement",
+  "Receipt screenshot is blurry or cropped",
+  "Incorrect payment amount sent",
+  "Duplicate GCash reference number"
+];
+
+export function OrganizerWorkspace({
+  events,
+  initialEventId,
+  staffUserId,
+  onDataChanged
+}: OrganizerWorkspaceProps) {
+  const [selectedEventId, setSelectedEventId] = useState<string>(
+    initialEventId || events[0]?.id || ""
+  );
+  const [tab, setTab] = useState<"registrations" | "scanner" | "stock">(
+    "registrations"
+  );
+
+  const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
+  const [availability, setAvailability] = useState<EventAvailability>({
+    categories: [],
+    shirt_sizes: []
+  });
+  const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState("");
+  const [copiedSlug, setCopiedSlug] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "approved" | "rejected" | "claimed"
+  >("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [shirtFilter, setShirtFilter] = useState("all");
+
+  const [inspectReg, setInspectReg] = useState<RegistrationRecord | null>(
+    null
+  );
+  const [bibInput, setBibInput] = useState("");
+  const [rejectReason, setRejectReason] = useState("");
+  const [processingId, setProcessingId] = useState("");
+
+  const [scannedReg, setScannedReg] = useState<RegistrationRecord | null>(null);
+  const [scanNotice, setScanNotice] = useState("");
+  const [claimingId, setClaimingId] = useState("");
+
+  useEffect(() => {
+    if (initialEventId && events.some((e) => e.id === initialEventId)) {
+      setSelectedEventId(initialEventId);
+    } else if (!selectedEventId && events[0]) {
+      setSelectedEventId(events[0].id);
+    }
+  }, [initialEventId, events, selectedEventId]);
+
+  const activeEvent = useMemo(
+    () => events.find((e) => e.id === selectedEventId) ?? events[0] ?? null,
+    [events, selectedEventId]
+  );
+
+  const loadEventData = useCallback(async () => {
+    if (!activeEvent) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setActionError("");
+    try {
+      const [regs, avail] = await Promise.all([
+        listEventRegistrations(activeEvent.id),
+        getEventAvailability(activeEvent.id)
+      ]);
+      setRegistrations(regs);
+      setAvailability(avail);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed loading registrations."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [activeEvent]);
+
+  useEffect(() => {
+    loadEventData();
+    setScannedReg(null);
+    setScanNotice("");
+  }, [loadEventData]);
+
+  const gcashRefCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of registrations) {
+      if (r.status === "rejected") continue;
+      const key = r.gcash_ref_no.trim().toUpperCase();
+      if (!key) continue;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [registrations]);
+
+  const stats = useMemo(() => {
+    const pending = registrations.filter((r) => r.status === "pending").length;
+    const approved = registrations.filter((r) => r.status === "approved").length;
+    const claimed = registrations.filter((r) => r.kit_claimed).length;
+    const adminFee = activeEvent?.admin_fee_php ?? 20;
+    const feeDue = approved * adminFee;
+    return { pending, approved, claimed, adminFee, feeDue };
+  }, [registrations, activeEvent]);
+
+  const filteredRegistrations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return registrations.filter((r) => {
+      if (statusFilter === "claimed") {
+        if (!r.kit_claimed) return false;
+      } else if (statusFilter !== "all" && r.status !== statusFilter) {
+        return false;
+      }
+      if (categoryFilter !== "all" && r.category_id !== categoryFilter) {
+        return false;
+      }
+      if (shirtFilter !== "all" && r.shirt_size_id !== shirtFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        r.full_name.toLowerCase().includes(q) ||
+        r.registration_code.toLowerCase().includes(q) ||
+        r.gcash_ref_no.toLowerCase().includes(q) ||
+        r.email.toLowerCase().includes(q) ||
+        (r.bib_number ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [
+    registrations,
+    searchQuery,
+    statusFilter,
+    categoryFilter,
+    shirtFilter
+  ]);
+
+  const openInspector = (reg: RegistrationRecord) => {
+    setInspectReg(reg);
+    const cat = activeEvent?.categories.find((c) => c.id === reg.category_id);
+    setBibInput(
+      reg.bib_number || suggestNextBibNumber(cat, registrations)
+    );
+    setRejectReason(reg.rejection_reason || "");
+    setActionError("");
+  };
+
+  const handleApprove = async (reg: RegistrationRecord, customBib?: string) => {
+    setActionError("");
+    setProcessingId(reg.id);
+    try {
+      const cat = activeEvent?.categories.find((c) => c.id === reg.category_id);
+      const nextBib =
+        (customBib ?? reg.bib_number) ||
+        suggestNextBibNumber(cat, registrations);
+      const updated = await approveRegistration(reg.id, nextBib, staffUserId);
+      setRegistrations((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      if (inspectReg?.id === updated.id) {
+        setInspectReg(updated);
+      }
+      onDataChanged?.();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not approve registration."
+      );
+    } finally {
+      setProcessingId("");
+    }
+  };
+
+  const handleReject = async (reg: RegistrationRecord) => {
+    setActionError("");
+    setProcessingId(reg.id);
+    try {
+      const updated = await rejectRegistration(
+        reg.id,
+        rejectReason.trim() || "GCash payment could not be verified."
+      );
+      setRegistrations((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      if (inspectReg?.id === updated.id) {
+        setInspectReg(updated);
+      }
+      if (activeEvent) {
+        const avail = await getEventAvailability(activeEvent.id);
+        setAvailability(avail);
+      }
+      onDataChanged?.();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not reject registration."
+      );
+    } finally {
+      setProcessingId("");
+    }
+  };
+
+  const handleClaimKit = async (reg: RegistrationRecord) => {
+    setActionError("");
+    setClaimingId(reg.id);
+    try {
+      const updated = await markKitClaimed(reg.id, staffUserId);
+      setRegistrations((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      if (inspectReg?.id === updated.id) {
+        setInspectReg(updated);
+      }
+      if (scannedReg?.id === updated.id) {
+        setScannedReg(updated);
+        setScanNotice(
+          `Kit marked as Claimed ✓ for ${updated.full_name} (${updated.shirt_size_code}).`
+        );
+      }
+      onDataChanged?.();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not mark kit claimed."
+      );
+    } finally {
+      setClaimingId("");
+    }
+  };
+
+  const handleQrDetected = useCallback(
+    (code: string) => {
+      setActionError("");
+      setScanNotice("");
+      const normalized = code.trim().toUpperCase();
+      const match = registrations.find(
+        (r) =>
+          r.registration_code.toUpperCase() === normalized ||
+          (r.bib_number && r.bib_number.toUpperCase() === normalized)
+      );
+      if (!match) {
+        setScannedReg(null);
+        setScanNotice(
+          `Code "${normalized}" was not found under ${activeEvent?.title || "this event"}.`
+        );
+        return;
+      }
+      setScannedReg(match);
+    },
+    [registrations, activeEvent]
+  );
+
+  const handleExportCsv = () => {
+    if (!activeEvent) return;
+    const csv = buildRegistrationsCsv(activeEvent, registrations);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeEvent.slug}-registrations-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const copyRegistrationLink = async () => {
+    if (!activeEvent) return;
+    const url = `${window.location.origin}/r/${activeEvent.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedSlug(true);
+      setTimeout(() => setCopiedSlug(false), 2000);
+    } catch {
+      // Ignore
+    }
+  };
+
+  if (!activeEvent) {
+    return (
+      <div className="rounded-2xl bg-white border border-paper-200 p-8 text-center text-sm text-slate-600">
+        No race events are assigned to your organizer account yet. Ask GEN-X RUNNING to link your event.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl bg-white border border-paper-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          {events.length > 1 ? (
+            <select
+              value={activeEvent.id}
+              onChange={(e) => setSelectedEventId(e.target.value)}
+              aria-label="Select race event"
+              className="px-3.5 py-2 rounded-xl border border-slate-300 text-base font-bold text-slate-900 bg-white"
+            >
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h2 className="font-display font-bold text-3xl text-slate-900">
+              {activeEvent.title}
+            </h2>
+          )}
+          <p className="text-sm text-slate-600">
+            {formatEventDate(activeEvent.event_date)} · {activeEvent.venue},{" "}
+            {activeEvent.city}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={copyRegistrationLink}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+          >
+            {copiedSlug ? (
+              <Check className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+            {copiedSlug ? "Link copied" : `Copy /r/${activeEvent.slug}`}
+          </button>
+
+          <Link
+            href={`/r/${activeEvent.slug}`}
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
+          >
+            View race page
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl bg-white border border-paper-200 p-4">
+          <p className="text-xs font-medium text-slate-500">Pending Review</p>
+          <p className="font-display font-extrabold text-3xl text-amber-600 tabular-nums mt-1">
+            {stats.pending}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-white border border-paper-200 p-4">
+          <p className="text-xs font-medium text-slate-500">Approved Runners</p>
+          <p className="font-display font-extrabold text-3xl text-emerald-700 tabular-nums mt-1">
+            {stats.approved}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-white border border-paper-200 p-4">
+          <p className="text-xs font-medium text-slate-500">Kits Claimed</p>
+          <p className="font-display font-extrabold text-3xl text-track-700 tabular-nums mt-1">
+            {stats.claimed} / {stats.approved}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-abyss text-white p-4">
+          <p className="text-xs text-slate-300">
+            Web Admin Fee Due ({stats.approved} × {formatPhp(stats.adminFee)})
+          </p>
+          <p className="font-display font-extrabold text-3xl text-track-300 tabular-nums mt-1">
+            {formatPhp(stats.feeDue)}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Organizer tools"
+          className="inline-flex p-1 rounded-xl bg-white border border-paper-200"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "registrations"}
+            onClick={() => setTab("registrations")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              tab === "registrations"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Registrations
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "scanner"}
+            onClick={() => setTab("scanner")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              tab === "scanner"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <QrCode className="w-4 h-4" />
+            QR Kit Scanner
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "stock"}
+            onClick={() => setTab("stock")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              tab === "stock"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <PackageCheck className="w-4 h-4" />
+            Slots &amp; Shirt Stock
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors duration-150"
+        >
+          <Download className="w-4 h-4" />
+          1-Click CSV Export
+        </button>
+      </div>
+
+      {actionError && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
+          {actionError}
+        </div>
+      )}
+
+      {tab === "registrations" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-white border border-paper-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search runner, code, bib, GCash ref"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as typeof statusFilter)
+              }
+              aria-label="Filter by status"
+              className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+            >
+              <option value="all">All statuses ({registrations.length})</option>
+              <option value="pending">Pending ({stats.pending})</option>
+              <option value="approved">Approved ({stats.approved})</option>
+              <option value="claimed">Kit Claimed ({stats.claimed})</option>
+              <option value="rejected">Rejected</option>
+            </select>
+
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter by distance"
+              className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+            >
+              <option value="all">All distances</option>
+              {activeEvent.categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={shirtFilter}
+              onChange={(e) => setShirtFilter(e.target.value)}
+              aria-label="Filter by shirt size"
+              className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+            >
+              <option value="all">All singlet sizes</option>
+              {activeEvent.shirt_sizes.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.size_code}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="rounded-2xl bg-white border border-paper-200 p-8 text-center text-sm text-slate-600">
+              Loading registrations...
+            </div>
+          ) : filteredRegistrations.length === 0 ? (
+            <div className="rounded-2xl bg-white border border-paper-200 p-8 text-center text-sm text-slate-600">
+              No registrations match your current filters.
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-paper-50 border-b border-paper-200 text-xs text-slate-600">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Runner</th>
+                      <th className="py-3 px-4 font-semibold">Distance &amp; Size</th>
+                      <th className="py-3 px-4 font-semibold">GCash Ref # &amp; Total</th>
+                      <th className="py-3 px-4 font-semibold">Bib / Status</th>
+                      <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-paper-200">
+                    {filteredRegistrations.map((reg) => {
+                      const isDupRef =
+                        reg.status !== "rejected" &&
+                        (gcashRefCounts.get(
+                          reg.gcash_ref_no.trim().toUpperCase()
+                        ) ?? 0) > 1;
+                      return (
+                        <tr key={reg.id} className="hover:bg-paper-50/70">
+                          <td className="py-3 px-4">
+                            <p className="font-bold text-slate-900">
+                              {reg.full_name}
+                            </p>
+                            <p className="text-xs text-slate-500 tabular-nums">
+                              {reg.registration_code} · {reg.phone}
+                            </p>
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-semibold text-slate-900">
+                              {reg.category_name}
+                            </p>
+                            <p className="text-xs text-slate-600">
+                              Singlet: <span className="font-bold">{reg.shirt_size_code}</span>
+                            </p>
+                          </td>
+                          <td className="py-3 px-4 tabular-nums">
+                            <p className="font-bold text-slate-900">
+                              {reg.gcash_ref_no}
+                            </p>
+                            <p className="text-xs text-slate-600">
+                              {formatPhp(reg.total_fee_php)}
+                            </p>
+                            {isDupRef && (
+                              <p className="text-xs font-bold text-rose-700 flex items-center gap-1 mt-0.5">
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                Duplicate GCash Ref #
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="text-xs font-bold text-slate-900 tabular-nums">
+                              {reg.bib_number || "No bib yet"}
+                            </p>
+                            <p
+                              className={`text-xs font-semibold mt-0.5 ${
+                                reg.kit_claimed
+                                  ? "text-track-700"
+                                  : reg.status === "approved"
+                                  ? "text-emerald-700"
+                                  : reg.status === "rejected"
+                                  ? "text-rose-700"
+                                  : "text-amber-700"
+                              }`}
+                            >
+                              {reg.kit_claimed
+                                ? "Kit Claimed ✓"
+                                : reg.status === "approved"
+                                ? "Approved"
+                                : reg.status === "rejected"
+                                ? "Rejected"
+                                : "Pending Review"}
+                            </p>
+                          </td>
+                          <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openInspector(reg)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold transition-colors duration-150"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Inspect
+                            </button>
+                            {reg.status === "pending" && (
+                              <button
+                                type="button"
+                                disabled={processingId === reg.id}
+                                onClick={() => handleApprove(reg)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                              >
+                                Approve
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="md:hidden divide-y divide-paper-200">
+                {filteredRegistrations.map((reg) => {
+                  const isDupRef =
+                    reg.status !== "rejected" &&
+                    (gcashRefCounts.get(
+                      reg.gcash_ref_no.trim().toUpperCase()
+                    ) ?? 0) > 1;
+                  return (
+                    <div key={reg.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {reg.full_name}
+                          </p>
+                          <p className="text-xs text-slate-500 tabular-nums">
+                            {reg.registration_code} · {reg.category_name} · Singlet{" "}
+                            <span className="font-bold text-slate-800">
+                              {reg.shirt_size_code}
+                            </span>
+                          </p>
+                        </div>
+                        <span
+                          className={`text-xs font-bold ${
+                            reg.kit_claimed
+                              ? "text-track-700"
+                              : reg.status === "approved"
+                              ? "text-emerald-700"
+                              : reg.status === "rejected"
+                              ? "text-rose-700"
+                              : "text-amber-700"
+                          }`}
+                        >
+                          {reg.kit_claimed
+                            ? "Kit Claimed ✓"
+                            : reg.status === "approved"
+                            ? "Approved"
+                            : reg.status === "rejected"
+                            ? "Rejected"
+                            : "Pending"}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-600 flex flex-wrap justify-between gap-2 tabular-nums">
+                        <span>Ref: {reg.gcash_ref_no}</span>
+                        <span className="font-bold text-slate-900">
+                          {formatPhp(reg.total_fee_php)}
+                        </span>
+                      </div>
+
+                      {isDupRef && (
+                        <p className="text-xs font-bold text-rose-700 flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          Duplicate GCash Ref # detected
+                        </p>
+                      )}
+
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => openInspector(reg)}
+                          className="flex-1 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-900 text-xs font-semibold"
+                        >
+                          Inspect Receipt
+                        </button>
+                        {reg.status === "pending" && (
+                          <button
+                            type="button"
+                            disabled={processingId === reg.id}
+                            onClick={() => handleApprove(reg)}
+                            className="flex-1 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                          >
+                            1-Click Approve
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "scanner" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
+            <div>
+              <h3 className="font-display font-bold text-2xl text-slate-900">
+                Race-Kit Claiming QR Scanner
+              </h3>
+              <p className="text-sm text-slate-600">
+                Scan the runner&apos;s QR Race Pass or enter their GENX code to verify payment and singlet size.
+              </p>
+            </div>
+            <QrScanner onCodeDetected={handleQrDetected} />
+          </div>
+
+          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
+            <h3 className="font-display font-bold text-2xl text-slate-900">
+              Runner Kit Verification
+            </h3>
+
+            {scanNotice && (
+              <div
+                className={`rounded-xl p-4 text-sm font-medium ${
+                  scanNotice.includes("Claimed ✓")
+                    ? "bg-emerald-50 border border-emerald-200 text-emerald-900"
+                    : "bg-amber-50 border border-amber-200 text-amber-900"
+                }`}
+              >
+                {scanNotice}
+              </div>
+            )}
+
+            {!scannedReg ? (
+              <div className="rounded-xl bg-paper-50 border border-paper-200 p-8 text-center text-sm text-slate-500">
+                Scan a QR pass or try sample code{" "}
+                <button
+                  type="button"
+                  onClick={() => handleQrDetected("GENX-9P3R8V")}
+                  className="font-bold text-track-700 underline"
+                >
+                  GENX-9P3R8V
+                </button>
+                .
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="rounded-xl bg-abyss text-white p-5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs text-slate-300">Runner Name</p>
+                    <p className="font-display font-bold text-3xl text-white">
+                      {scannedReg.full_name}
+                    </p>
+                    <p className="text-sm text-track-300 mt-0.5 tabular-nums">
+                      {scannedReg.registration_code} · Bib{" "}
+                      {scannedReg.bib_number || "Unassigned"}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xs text-slate-300">Singlet Size</p>
+                    <p className="font-display font-extrabold text-5xl text-track-400 leading-none">
+                      {scannedReg.shirt_size_code}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="p-3 rounded-xl bg-paper-50 border border-paper-200">
+                    <p className="text-xs text-slate-500">Distance Category</p>
+                    <p className="font-bold text-slate-900">
+                      {scannedReg.category_name}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-paper-50 border border-paper-200">
+                    <p className="text-xs text-slate-500">Payment Status</p>
+                    <p className="font-bold text-slate-900 capitalize">
+                      {scannedReg.status}
+                    </p>
+                  </div>
+                </div>
+
+                {scannedReg.kit_claimed ? (
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-950 flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <div>
+                      <p className="font-bold">Already Claimed ✓</p>
+                      <p className="text-xs">
+                        Released on {formatTimestamp(scannedReg.kit_claimed_at)}.
+                      </p>
+                    </div>
+                  </div>
+                ) : scannedReg.status === "approved" ? (
+                  <button
+                    type="button"
+                    disabled={claimingId === scannedReg.id}
+                    onClick={() => handleClaimKit(scannedReg)}
+                    className="w-full py-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base transition-colors duration-150 disabled:opacity-50"
+                  >
+                    {claimingId === scannedReg.id
+                      ? "Marking claimed..."
+                      : `Confirm Kit Claimed ✓ (${scannedReg.shirt_size_code} Singlet)`}
+                  </button>
+                ) : (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-2.5 text-sm text-amber-950">
+                    <p className="font-bold">
+                      Cannot claim kit yet (status: {scannedReg.status})
+                    </p>
+                    <p>
+                      Verify the runner&apos;s GCash payment before handing over their race kit.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openInspector(scannedReg)}
+                      className="px-4 py-2 rounded-lg bg-abyss text-white text-xs font-semibold"
+                    >
+                      Inspect Receipt Now
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "stock" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
+            <h3 className="font-display font-bold text-2xl text-slate-900">
+              Category Slot Caps
+            </h3>
+            <div className="space-y-3">
+              {activeEvent.categories.map((cat) => {
+                const avail = availability.categories.find(
+                  (c) => c.id === cat.id
+                );
+                const used = avail?.used_slots ?? 0;
+                const remaining =
+                  avail?.remaining_slots ?? Math.max(0, cat.slot_cap - used);
+                const pct = Math.min(100, Math.round((used / cat.slot_cap) * 100));
+
+                return (
+                  <div key={cat.id} className="space-y-1.5">
+                    <div className="flex justify-between text-sm tabular-nums">
+                      <span className="font-semibold text-slate-900">
+                        {cat.name}
+                      </span>
+                      <span
+                        className={
+                          remaining <= 0
+                            ? "font-bold text-rose-700"
+                            : "text-slate-600"
+                        }
+                      >
+                        {used} / {cat.slot_cap} used ({remaining} left)
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-paper-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          remaining <= 0 ? "bg-rose-600" : "bg-track-600"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
+            <h3 className="font-display font-bold text-2xl text-slate-900">
+              Singlet / Shirt Stock Limits
+            </h3>
+            <div className="space-y-3">
+              {activeEvent.shirt_sizes.map((shirt) => {
+                const avail = availability.shirt_sizes.find(
+                  (s) => s.id === shirt.id
+                );
+                const used = avail?.used_stock ?? 0;
+                const remaining =
+                  avail?.remaining_stock ?? Math.max(0, shirt.stock_cap - used);
+                const pct =
+                  shirt.stock_cap > 0
+                    ? Math.min(100, Math.round((used / shirt.stock_cap) * 100))
+                    : 100;
+
+                return (
+                  <div key={shirt.id} className="space-y-1.5">
+                    <div className="flex justify-between text-sm tabular-nums">
+                      <span className="font-semibold text-slate-900">
+                        {shirt.size_code} · {shirt.size_label}
+                      </span>
+                      <span
+                        className={
+                          remaining <= 0
+                            ? "font-bold text-rose-700"
+                            : "text-slate-600"
+                        }
+                      >
+                        {used} / {shirt.stock_cap} ({remaining} left)
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-paper-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          remaining <= 0 ? "bg-rose-600" : "bg-abyss"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {inspectReg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Inspect GCash payment receipt"
+          className="fixed inset-0 z-50 bg-abyss/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-paper-200">
+            <div className="sticky top-0 bg-white border-b border-paper-200 px-5 py-4 flex items-center justify-between gap-4 z-10">
+              <div>
+                <h3 className="font-display font-bold text-2xl text-slate-900">
+                  {inspectReg.full_name}
+                </h3>
+                <p className="text-xs text-slate-500 tabular-nums">
+                  {inspectReg.registration_code} · Registered{" "}
+                  {formatTimestamp(inspectReg.created_at)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectReg(null)}
+                aria-label="Close receipt modal"
+                className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-paper-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+              <div className="rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col items-center">
+                {inspectReg.receipt_url ? (
+                  <img
+                    src={inspectReg.receipt_url}
+                    alt={`GCash receipt for ${inspectReg.full_name}`}
+                    className="w-full max-h-[420px] object-contain rounded-lg bg-white"
+                  />
+                ) : (
+                  <div className="py-20 text-sm text-slate-500">
+                    No receipt screenshot attached
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-4">
+                <div className="rounded-xl bg-gcash-soft border border-blue-200 p-4 space-y-1 tabular-nums">
+                  <p className="text-xs text-gcash-dark font-semibold">
+                    Submitted GCash Reference &amp; Total
+                  </p>
+                  <p className="text-xl font-extrabold text-slate-900">
+                    {inspectReg.gcash_ref_no}
+                  </p>
+                  <p className="text-sm text-slate-700">
+                    Expected total:{" "}
+                    <span className="font-bold text-slate-900">
+                      {formatPhp(inspectReg.total_fee_php)}
+                    </span>{" "}
+                    ({formatPhp(inspectReg.race_fee_php)} +{" "}
+                    {formatPhp(inspectReg.admin_fee_php)} admin fee)
+                  </p>
+                </div>
+
+                <div className="text-sm space-y-1.5 text-slate-700">
+                  <p>
+                    Category:{" "}
+                    <span className="font-semibold text-slate-900">
+                      {inspectReg.category_name}
+                    </span>
+                  </p>
+                  <p>
+                    Singlet Size:{" "}
+                    <span className="font-semibold text-slate-900">
+                      {inspectReg.shirt_size_code}
+                    </span>
+                  </p>
+                  <p>
+                    Contact:{" "}
+                    <span className="font-semibold text-slate-900">
+                      {inspectReg.phone} · {inspectReg.email}
+                    </span>
+                  </p>
+                  <p>
+                    Waiver accepted:{" "}
+                    <span className="font-semibold text-emerald-700">
+                      {formatTimestamp(inspectReg.waiver_accepted_at)}
+                    </span>
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Assign Race Bib #
+                  </label>
+                  <input
+                    type="text"
+                    value={bibInput}
+                    onChange={(e) => setBibInput(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold tabular-nums"
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={processingId === inspectReg.id}
+                    onClick={() => handleApprove(inspectReg, bibInput)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Approve &amp; Assign Bib
+                  </button>
+                  {inspectReg.status === "approved" && !inspectReg.kit_claimed && (
+                    <button
+                      type="button"
+                      disabled={claimingId === inspectReg.id}
+                      onClick={() => handleClaimKit(inspectReg)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                    >
+                      Mark Kit Claimed ✓
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-paper-200 space-y-2">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Rejection Reason (if invalid or duplicate)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_REJECTION_REASONS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRejectReason(preset)}
+                        className="px-2.5 py-1 rounded-lg bg-paper-100 hover:bg-paper-200 text-xs text-slate-700"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Reason shown on runner's Race Pass"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={processingId === inspectReg.id}
+                    onClick={() => handleReject(inspectReg)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    Reject Registration
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

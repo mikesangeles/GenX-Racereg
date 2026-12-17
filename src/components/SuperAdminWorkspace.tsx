@@ -1,0 +1,517 @@
+"use client";
+
+import {
+  Check,
+  Copy,
+  Edit3,
+  ExternalLink,
+  PlusCircle,
+  Receipt,
+  Users
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  listAllEventsForAdmin,
+  listEventRegistrations,
+  listOrganizers,
+  updateEventPlatformFeePaid
+} from "@/lib/data-service";
+import {
+  buildOrganizerInvoiceText,
+  formatEventDate,
+  formatPhp
+} from "@/lib/format";
+import type {
+  EventBillingRow,
+  EventWithConfig,
+  OrganizerAccount,
+  RegistrationRecord
+} from "@/lib/types";
+import { EventEditorForm } from "./EventEditorForm";
+import { OrganizerManager } from "./OrganizerManager";
+import { OrganizerWorkspace } from "./OrganizerWorkspace";
+
+interface SuperAdminWorkspaceProps {
+  isDemoMode: boolean;
+  staffUserId?: string;
+}
+
+export function SuperAdminWorkspace({
+  isDemoMode,
+  staffUserId
+}: SuperAdminWorkspaceProps) {
+  const [section, setSection] = useState<
+    "billing" | "editor" | "organizers" | "registrations"
+  >("billing");
+
+  const [events, setEvents] = useState<EventWithConfig[]>([]);
+  const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
+  const [organizers, setOrganizers] = useState<OrganizerAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [editingEvent, setEditingEvent] = useState<EventWithConfig | null>(
+    null
+  );
+  const [manageEventId, setManageEventId] = useState<string>("");
+  const [settledDrafts, setSettledDrafts] = useState<Record<string, number>>(
+    {}
+  );
+  const [savingFeeId, setSavingFeeId] = useState("");
+  const [copiedId, setCopiedId] = useState("");
+
+  const refreshAll = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [evList, regList, orgList] = await Promise.all([
+        listAllEventsForAdmin(),
+        listEventRegistrations(),
+        listOrganizers().catch(() => [])
+      ]);
+      setEvents(evList);
+      setRegistrations(regList);
+      setOrganizers(orgList);
+      if (!manageEventId && evList[0]) {
+        setManageEventId(evList[0].id);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load platform data."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [manageEventId]);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  const billingByEvent = useMemo(() => {
+    const map = new Map<string, EventBillingRow>();
+    for (const ev of events) {
+      const evRegs = registrations.filter((r) => r.event_id === ev.id);
+      const pending = evRegs.filter((r) => r.status === "pending").length;
+      const approvedRegs = evRegs.filter((r) => r.status === "approved");
+      const approved = approvedRegs.length;
+      const rejected = evRegs.filter((r) => r.status === "rejected").length;
+      const claimed = evRegs.filter((r) => r.kit_claimed).length;
+      const totalDue = approved * ev.admin_fee_php;
+      const paid = ev.platform_fee_paid_php ?? 0;
+      const grossRunnerPayments = approvedRegs.reduce(
+        (sum, r) => sum + r.total_fee_php,
+        0
+      );
+
+      map.set(ev.id, {
+        event_id: ev.id,
+        pending_count: pending,
+        approved_count: approved,
+        rejected_count: rejected,
+        claimed_count: claimed,
+        admin_fee_php: ev.admin_fee_php,
+        total_fee_due_php: totalDue,
+        platform_fee_paid_php: paid,
+        balance_due_php: Math.max(0, totalDue - paid),
+        gross_runner_payments_php: grossRunnerPayments
+      });
+    }
+    return map;
+  }, [events, registrations]);
+
+  const totals = useMemo(() => {
+    let approvedRunners = 0;
+    let pendingReviews = 0;
+    let totalDuePhp = 0;
+    let totalPaidPhp = 0;
+
+    for (const row of billingByEvent.values()) {
+      approvedRunners += row.approved_count;
+      pendingReviews += row.pending_count;
+      totalDuePhp += row.total_fee_due_php;
+      totalPaidPhp += row.platform_fee_paid_php;
+    }
+
+    return {
+      eventsCount: events.length,
+      approvedRunners,
+      pendingReviews,
+      totalDuePhp,
+      totalPaidPhp,
+      balanceDuePhp: Math.max(0, totalDuePhp - totalPaidPhp)
+    };
+  }, [billingByEvent, events.length]);
+
+  const handleSaveFeePaid = async (eventId: string) => {
+    const val = settledDrafts[eventId];
+    if (val === undefined) return;
+    setSavingFeeId(eventId);
+    setError("");
+    try {
+      await updateEventPlatformFeePaid(eventId, val);
+      await refreshAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not save settled fee."
+      );
+    } finally {
+      setSavingFeeId("");
+    }
+  };
+
+  const copyInvoice = async (ev: EventWithConfig, billing: EventBillingRow) => {
+    const text = buildOrganizerInvoiceText(ev, billing);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(`inv-${ev.id}`);
+      setTimeout(() => setCopiedId(""), 2200);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const copyShareUrl = async (ev: EventWithConfig) => {
+    const url = `${window.location.origin}/r/${ev.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(`link-${ev.id}`);
+      setTimeout(() => setCopiedId(""), 2200);
+    } catch {
+      // Ignore
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Super Admin sections"
+          className="inline-flex flex-wrap p-1 rounded-xl bg-white border border-paper-200 gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "billing"}
+            onClick={() => setSection("billing")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              section === "billing"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            Billing &amp; Events
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "editor"}
+            onClick={() => {
+              setEditingEvent(null);
+              setSection("editor");
+            }}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              section === "editor"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <PlusCircle className="w-4 h-4" />
+            New Event (5-Min Setup)
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "organizers"}
+            onClick={() => setSection("organizers")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              section === "organizers"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Organizer Logins
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "registrations"}
+            onClick={() => setSection("registrations")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              section === "registrations"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Manage Runners
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
+          {error}
+        </div>
+      )}
+
+      {section === "billing" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-2xl bg-white border border-paper-200 p-4">
+              <p className="text-xs font-medium text-slate-500">Total Events</p>
+              <p className="font-display font-extrabold text-3xl text-slate-900 tabular-nums mt-1">
+                {totals.eventsCount}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white border border-paper-200 p-4">
+              <p className="text-xs font-medium text-slate-500">
+                Approved Runners
+              </p>
+              <p className="font-display font-extrabold text-3xl text-emerald-700 tabular-nums mt-1">
+                {totals.approvedRunners}
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                {totals.pendingReviews} pending review
+              </p>
+            </div>
+            <div className="rounded-2xl bg-abyss text-white p-4">
+              <p className="text-xs text-slate-300">
+                Total Web Admin Fees Earned
+              </p>
+              <p className="font-display font-extrabold text-3xl text-track-300 tabular-nums mt-1">
+                {formatPhp(totals.totalDuePhp)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white border border-paper-200 p-4">
+              <p className="text-xs font-medium text-slate-500">
+                Unsettled Balance Due
+              </p>
+              <p className="font-display font-extrabold text-3xl text-slate-900 tabular-nums mt-1">
+                {formatPhp(totals.balanceDuePhp)}
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                Settled: {formatPhp(totals.totalPaidPhp)}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-bold text-2xl text-slate-900">
+                  Event Billing Ledger (Approved Runners × Web Admin Fee)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Track organizer invoices cleanly with zero upfront setup fee.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingEvent(null);
+                  setSection("editor");
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-bold transition-colors duration-150"
+              >
+                <PlusCircle className="w-4 h-4" />
+                Create race event
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="p-8 text-center text-sm text-slate-600">
+                Loading events and billing totals...
+              </div>
+            ) : (
+              <div className="divide-y divide-paper-200">
+                {events.map((ev) => {
+                  const bill = billingByEvent.get(ev.id) ?? {
+                    event_id: ev.id,
+                    pending_count: 0,
+                    approved_count: 0,
+                    rejected_count: 0,
+                    claimed_count: 0,
+                    admin_fee_php: ev.admin_fee_php,
+                    total_fee_due_php: 0,
+                    platform_fee_paid_php: ev.platform_fee_paid_php ?? 0,
+                    balance_due_php: 0,
+                    gross_runner_payments_php: 0
+                  };
+                  const currentPaidDraft =
+                    settledDrafts[ev.id] ?? bill.platform_fee_paid_php;
+
+                  return (
+                    <div
+                      key={ev.id}
+                      className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-lg font-bold text-slate-900">
+                            {ev.title}
+                          </h3>
+                          <span className="text-xs font-semibold text-slate-500 capitalize">
+                            ({ev.status})
+                          </span>
+                        </div>
+                        <p className="text-sm text-slate-600">
+                          {ev.organizer_name} · {formatEventDate(ev.event_date)} ·{" "}
+                          {ev.city}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                          <Link
+                            href={`/r/${ev.slug}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 font-semibold text-track-700 hover:text-abyss"
+                          >
+                            /r/{ev.slug}
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => copyShareUrl(ev)}
+                            className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-900"
+                          >
+                            {copiedId === `link-${ev.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            {copiedId === `link-${ev.id}`
+                              ? "URL copied"
+                              : "Copy share link"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-4 tabular-nums">
+                        <div className="rounded-xl bg-paper-50 border border-paper-200 px-3.5 py-2.5 text-sm">
+                          <p className="text-xs text-slate-500">
+                            {bill.approved_count} approved ×{" "}
+                            {formatPhp(bill.admin_fee_php)}
+                          </p>
+                          <p className="font-bold text-slate-900">
+                            Fee Due: {formatPhp(bill.total_fee_due_php)}
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            Balance: {formatPhp(bill.balance_due_php)}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-xs text-slate-500">
+                            Settled ₱
+                            <input
+                              type="number"
+                              min={0}
+                              value={currentPaidDraft}
+                              onChange={(e) =>
+                                setSettledDrafts((prev) => ({
+                                  ...prev,
+                                  [ev.id]: Number(e.target.value)
+                                }))
+                              }
+                              className="block w-24 mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-900"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={savingFeeId === ev.id}
+                            onClick={() => handleSaveFeePaid(ev.id)}
+                            className="mt-4 px-3 py-1.5 rounded-lg bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold disabled:opacity-50"
+                          >
+                            {savingFeeId === ev.id ? "..." : "Save"}
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => copyInvoice(ev, bill)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold transition-colors duration-150"
+                          >
+                            {copiedId === `inv-${ev.id}` ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            {copiedId === `inv-${ev.id}`
+                              ? "Invoice copied"
+                              : "Copy Invoice"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingEvent(ev);
+                              setSection("editor");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold transition-colors duration-150"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setManageEventId(ev.id);
+                              setSection("registrations");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150"
+                          >
+                            Runners ({bill.pending_count} pending)
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {section === "editor" && (
+        <EventEditorForm
+          initialEvent={editingEvent}
+          onSaved={async () => {
+            await refreshAll();
+            setEditingEvent(null);
+            setSection("billing");
+          }}
+          onCancel={() => {
+            setEditingEvent(null);
+            setSection("billing");
+          }}
+        />
+      )}
+
+      {section === "organizers" && (
+        <OrganizerManager
+          events={events}
+          organizers={organizers}
+          isDemoMode={isDemoMode}
+          onChanged={refreshAll}
+        />
+      )}
+
+      {section === "registrations" && (
+        <OrganizerWorkspace
+          events={events}
+          initialEventId={manageEventId}
+          staffUserId={staffUserId}
+          onDataChanged={refreshAll}
+        />
+      )}
+    </div>
+  );
+}

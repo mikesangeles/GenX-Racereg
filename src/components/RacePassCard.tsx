@@ -1,0 +1,233 @@
+"use client";
+
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  MapPin,
+  Printer,
+  ShieldCheck,
+  XCircle
+} from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  formatEventDate,
+  formatPhp,
+  formatTimestamp
+} from "@/lib/format";
+import type { RacePassRecord } from "@/lib/types";
+import { QrCodeCanvas } from "./QrCodeCanvas";
+
+interface RacePassCardProps {
+  pass: RacePassRecord;
+  showEventLink?: boolean;
+}
+
+export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) {
+  const [copied, setCopied] = useState(false);
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const passPath = `/r/${pass.event_slug}/pass/${pass.registration_code}`;
+  const fullPassUrl = origin ? `${origin}${passPath}` : pass.registration_code;
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(fullPassUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  let statusBannerClass = "bg-amber-50 border-amber-200 text-amber-900";
+  let statusTitle = "Pending GCash Verification";
+  let statusSub =
+    "Organizer is checking your GCash receipt. Bookmark this page or check back anytime.";
+  let StatusIcon = Clock;
+
+  if (pass.kit_claimed) {
+    statusBannerClass = "bg-emerald-50 border-emerald-200 text-emerald-950";
+    statusTitle = "Approved · Race Kit Claimed ✓";
+    statusSub = `Claimed on ${formatTimestamp(pass.kit_claimed_at)}. See you at the starting line!`;
+    StatusIcon = CheckCircle2;
+  } else if (pass.status === "approved") {
+    statusBannerClass = "bg-emerald-50 border-emerald-200 text-emerald-950";
+    statusTitle = "Approved · Ready for Race-Kit Claiming";
+    statusSub =
+      "Present this QR code to the claiming booth to collect your race bib and singlet.";
+    StatusIcon = CheckCircle2;
+  } else if (pass.status === "rejected") {
+    statusBannerClass = "bg-rose-50 border-rose-200 text-rose-950";
+    statusTitle = "Payment Not Verified";
+    statusSub =
+      pass.rejection_reason ||
+      "Please contact the race organizer with your GCash receipt.";
+    StatusIcon = XCircle;
+  }
+
+  return (
+    <article className="print-pass-sheet rounded-2xl bg-white border border-paper-200 shadow-sm overflow-hidden">
+      <div className="bg-abyss text-white px-5 py-5 sm:px-7 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/brand/genx-running-logo.jpg"
+            alt="GEN-X RUNNING"
+            className="w-11 h-11 rounded-full object-cover ring-1 ring-track-400/60 shrink-0"
+          />
+          <div>
+            <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-white">
+              {pass.event_title}
+            </h2>
+            <p className="text-sm text-track-300 flex items-center gap-1.5 mt-0.5">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              {pass.venue}, {pass.city}
+            </p>
+          </div>
+        </div>
+        <div className="text-left sm:text-right shrink-0">
+          <p className="text-xs text-slate-400">Registration Code</p>
+          <p className="font-display font-extrabold text-2xl text-track-300 tabular-nums tracking-wide">
+            {pass.registration_code}
+          </p>
+        </div>
+      </div>
+
+      <div className={`px-5 py-3.5 sm:px-7 border-b flex items-start gap-3 ${statusBannerClass}`}>
+        <StatusIcon className="w-5 h-5 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-bold">{statusTitle}</p>
+          <p className="text-sm opacity-90">{statusSub}</p>
+        </div>
+      </div>
+
+      <div className="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6 items-start">
+        <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-paper-50 border border-paper-200">
+          <QrCodeCanvas
+            value={fullPassUrl}
+            size={196}
+            downloadName={`${pass.registration_code}-race-pass.png`}
+          />
+          <p className="text-xs text-slate-500 text-center mt-2">
+            Scan at Race-Kit Claiming Booth
+          </p>
+        </div>
+
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pb-5 border-b border-paper-200">
+            <div>
+              <p className="text-xs text-slate-500">Runner</p>
+              <p className="text-base font-bold text-slate-900 mt-0.5">
+                {pass.full_name}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Category</p>
+              <p className="text-base font-bold text-slate-900 mt-0.5">
+                {pass.category_name}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Singlet Size</p>
+              <p className="font-display font-extrabold text-2xl text-track-700 leading-none mt-1">
+                {pass.shirt_size_code}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Race Bib #</p>
+              <p className="text-base font-bold text-slate-900 tabular-nums mt-0.5">
+                {pass.bib_number || "Assigned on approval"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Race Date</p>
+              <p className="text-sm font-semibold text-slate-900 mt-0.5">
+                {formatEventDate(pass.event_date)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">GCash Ref #</p>
+              <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                {pass.gcash_ref_no}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="space-y-1">
+              <p className="text-xs text-slate-500">Payment Breakdown</p>
+              <p className="text-slate-700 tabular-nums">
+                Race fee ({pass.pricing_tier === "early_bird" ? "Early Bird" : "Regular"}):{" "}
+                <span className="font-semibold text-slate-900">
+                  {formatPhp(pass.race_fee_php)}
+                </span>
+              </p>
+              <p className="text-slate-700 tabular-nums">
+                Web admin fee:{" "}
+                <span className="font-semibold text-slate-900">
+                  {formatPhp(pass.admin_fee_php)}
+                </span>
+              </p>
+              <p className="text-slate-900 font-bold tabular-nums">
+                Total paid via GCash: {formatPhp(pass.total_fee_php)}
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs text-slate-500">Digital Waiver &amp; Organizer</p>
+              <p className="text-slate-700 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Accepted {formatTimestamp(pass.waiver_accepted_at)}</span>
+              </p>
+              <p className="text-slate-700">
+                Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
+              </p>
+              {pass.organizer_contact && (
+                <p className="text-slate-600">{pass.organizer_contact}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="no-print pt-2 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
+            >
+              {copied ? <Check className="w-4 h-4 text-track-300" /> : <Copy className="w-4 h-4" />}
+              {copied ? "Pass link copied" : "Copy pass link"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+            >
+              <Printer className="w-4 h-4" />
+              Print / Save PDF
+            </button>
+
+            {showEventLink && (
+              <Link
+                href={`/r/${pass.event_slug}`}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-track-700 hover:text-petroleum-900 transition-colors duration-150"
+              >
+                Event page
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
