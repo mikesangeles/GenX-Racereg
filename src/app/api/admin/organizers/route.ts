@@ -143,12 +143,19 @@ export async function POST(req: Request) {
   }
 
   const userId = created.user.id;
-  await adminClient.from("profiles").upsert({
+  const { error: upsertErr } = await adminClient.from("profiles").upsert({
     id: userId,
     email,
     full_name: fullName,
     role: "organizer"
   });
+
+  if (upsertErr) {
+    return NextResponse.json(
+      { error: upsertErr.message },
+      { status: 500 }
+    );
+  }
 
   if (eventIds.length > 0) {
     const rows = eventIds.map((eventId) => ({
