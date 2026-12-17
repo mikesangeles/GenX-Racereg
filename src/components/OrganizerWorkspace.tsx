@@ -397,6 +397,8 @@ export function OrganizerWorkspace({
     }
   };
 
+  const verificationPanelRef = useRef<HTMLDivElement | null>(null);
+
   const handleQrDetected = useCallback(
     (code: string) => {
       setActionError("");
@@ -412,9 +414,17 @@ export function OrganizerWorkspace({
         setScanNotice(
           `Code "${normalized}" was not found under ${activeEvent?.title || "this event"}.`
         );
-        return;
+      } else {
+        setScannedReg(match);
       }
-      setScannedReg(match);
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        requestAnimationFrame(() => {
+          verificationPanelRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest"
+          });
+        });
+      }
     },
     [registrations, activeEvent]
   );
@@ -892,7 +902,10 @@ export function OrganizerWorkspace({
             <QrScanner onCodeDetected={handleQrDetected} />
           </div>
 
-          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
+          <div
+            ref={verificationPanelRef}
+            className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4"
+          >
             <h3 className="font-display font-bold text-2xl text-slate-900">
               Runner Kit Verification
             </h3>

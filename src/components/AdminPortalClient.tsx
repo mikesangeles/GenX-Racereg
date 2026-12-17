@@ -1,7 +1,7 @@
 "use client";
 
 import { LogIn, LogOut, RotateCcw, Shield } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getCurrentAdminProfile,
   listAllEventsForAdmin,
@@ -25,6 +25,7 @@ export function AdminPortalClient() {
 
   const [loading, setLoading] = useState(configured);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const profileRef = useRef<UserProfile | null>(null);
   const [events, setEvents] = useState<EventWithConfig[]>([]);
 
   const [demoRole, setDemoRole] = useState<"super_admin" | "organizer">(
@@ -39,11 +40,14 @@ export function AdminPortalClient() {
   const [authError, setAuthError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
-  const loadSupabaseSession = useCallback(async () => {
-    setLoading(true);
+  const loadSupabaseSession = useCallback(async (silent = false) => {
+    if (!silent && !profileRef.current) {
+      setLoading(true);
+    }
     setAuthError("");
     try {
       const p = await getCurrentAdminProfile();
+      profileRef.current = p;
       setProfile(p);
       if (p) {
         const allEvents = await listAllEventsForAdmin();
@@ -56,9 +60,11 @@ export function AdminPortalClient() {
         setEvents([]);
       }
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : "Could not load portal profile."
-      );
+      if (!silent) {
+        setAuthError(
+          err instanceof Error ? err.message : "Could not load portal profile."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -88,12 +94,12 @@ export function AdminPortalClient() {
     let active = true;
     const supabase = createBrowserSupabaseClient();
 
-    const syncSession = async () => {
+    const syncSession = async (silent = false) => {
       if (!active) return;
-      await loadSupabaseSession();
+      await loadSupabaseSession(silent);
     };
 
-    syncSession();
+    syncSession(false);
 
     if (!supabase) {
       return () => {
@@ -103,15 +109,23 @@ export function AdminPortalClient() {
 
     const {
       data: { subscription }
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (
-        event === "INITIAL_SESSION" ||
-        event === "SIGNED_IN" ||
-        event === "TOKEN_REFRESHED"
-      ) {
-        syncSession();
+      if (event === "TOKEN_REFRESHED") {
+        // Token refresh happens automatically in supabase-js; no UI reload needed.
+        return;
+      }
+      if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+        if (
+          profileRef.current &&
+          session?.user?.id === profileRef.current.id
+        ) {
+          // Same user regained tab focus; keep active tab, scanner, and modals intact.
+          return;
+        }
+        syncSession(Boolean(profileRef.current));
       } else if (event === "SIGNED_OUT") {
+        profileRef.current = null;
         setProfile(null);
         setEvents([]);
         setLoading(false);
@@ -364,7 +378,7 @@ export function AdminPortalClient() {
         <OrganizerWorkspace
           events={events}
           staffUserId={profile.id}
-          onDataChanged={loadSupabaseSession}
+          onDataChanged={() => loadSupabaseSession(true)}
         />
       )}
     </div>
