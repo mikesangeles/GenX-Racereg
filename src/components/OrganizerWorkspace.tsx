@@ -235,6 +235,17 @@ export function OrganizerWorkspace({
       if (inspectReg?.id === updated.id) {
         setInspectReg(updated);
       }
+      fetch("/api/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "approved",
+          registrationCode: updated.registration_code,
+          eventSlug: activeEvent?.slug
+        })
+      }).catch(() => {
+        // Non-blocking email notification
+      });
       onDataChanged?.();
     } catch (err) {
       setActionError(
@@ -263,6 +274,17 @@ export function OrganizerWorkspace({
         const avail = await getEventAvailability(activeEvent.id);
         setAvailability(avail);
       }
+      fetch("/api/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "rejected",
+          registrationCode: updated.registration_code,
+          eventSlug: activeEvent?.slug
+        })
+      }).catch(() => {
+        // Non-blocking email notification
+      });
       onDataChanged?.();
     } catch (err) {
       setActionError(

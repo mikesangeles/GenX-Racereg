@@ -271,6 +271,17 @@ export function EventRegistrationClient({
           `/r/${event.slug}/pass/${pass.registration_code}`
         );
       }
+      fetch("/api/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "submitted",
+          registrationCode: pass.registration_code,
+          eventSlug: event.slug
+        })
+      }).catch(() => {
+        // Non-blocking email notification
+      });
       const refreshedAvail = await getEventAvailability(event.id);
       setAvailability(refreshedAvail);
       window.scrollTo({ top: 0, behavior: "smooth" });

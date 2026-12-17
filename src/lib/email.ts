@@ -1,0 +1,234 @@
+import nodemailer from "nodemailer";
+import { formatEventDate, formatPhp } from "./format";
+import { sanitizeEnvValue } from "./supabase/client";
+import type { RacePassRecord } from "./types";
+
+export type EmailNotificationType = "submitted" | "approved" | "rejected";
+
+export function getGmailConfig() {
+  const user = sanitizeEnvValue(process.env.GMAIL_USER);
+  const pass = sanitizeEnvValue(process.env.GMAIL_APP_PASSWORD).replace(
+    /\s+/g,
+    ""
+  );
+  const fromName =
+    sanitizeEnvValue(process.env.EMAIL_FROM_NAME) ||
+    "GenX-Racereg by GEN-X RUNNING";
+
+  return {
+    user,
+    pass,
+    fromName,
+    configured: Boolean(user && pass)
+  };
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getBaseSiteUrl(fallbackOrigin?: string): string {
+  const configured = sanitizeEnvValue(process.env.NEXT_PUBLIC_SITE_URL);
+  if (configured && configured.startsWith("http")) {
+    return configured.replace(/\/+$/, "");
+  }
+  if (fallbackOrigin && fallbackOrigin.startsWith("http")) {
+    return fallbackOrigin.replace(/\/+$/, "");
+  }
+  return "https://genx-racereg.vercel.app";
+}
+
+function buildEmailContent(
+  type: EmailNotificationType,
+  pass: RacePassRecord,
+  siteUrl: string
+): { subject: string; html: string; text: string } {
+  const passUrl = `${siteUrl}/r/${pass.event_slug}/pass/${pass.registration_code}`;
+  const eventDateText = formatEventDate(pass.event_date);
+
+  let subject = "";
+  let badgeLabel = "";
+  let badgeBg = "#FEF3C7";
+  let badgeColor = "#92400E";
+  let headline = "";
+  let intro = "";
+  let extraBlockHtml = "";
+  let extraBlockText = "";
+
+  if (type === "submitted") {
+    subject = `[${pass.event_title}] Registration Received (${pass.registration_code})`;
+    badgeLabel = "Pending GCash Verification";
+    badgeBg = "#FEF3C7";
+    badgeColor = "#92400E";
+    headline = `We received your registration, ${pass.full_name}!`;
+    intro = `Your slot and singlet (${pass.shirt_size_code}) are reserved while ${pass.organizer_name} verifies your GCash Ref # ${pass.gcash_ref_no}.`;
+  } else if (type === "approved") {
+    subject = `[${pass.event_title}] Confirmed! Bib # ${pass.bib_number || pass.registration_code}`;
+    badgeLabel = "Payment Verified · Approved";
+    badgeBg = "#DCFCE7";
+    badgeColor = "#166534";
+    headline = `You're officially in, ${pass.full_name}!`;
+    intro = `Your GCash payment has been verified by ${pass.organizer_name}. Present your QR Race Pass at the Race-Kit Claiming booth.`;
+    extraBlockHtml = `
+      <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#04151E;color:#FFFFFF;">
+        <div style="font-size:12px;color:#7CEEF2;">Official Race Bib Number</div>
+        <div style="font-size:26px;font-weight:800;letter-spacing:0.5px;margin-top:2px;">${escapeHtml(
+          pass.bib_number || "Assigned at booth"
+        )}</div>
+      </div>
+    `;
+    extraBlockText = `Official Race Bib #: ${pass.bib_number || "Assigned at booth"}\n`;
+  } else {
+    subject = `[${pass.event_title}] Action Needed: GCash Payment Not Verified (${pass.registration_code})`;
+    badgeLabel = "Payment Not Verified";
+    badgeBg = "#FFE4E6";
+    badgeColor = "#9F1239";
+    headline = `Payment verification issue for ${pass.registration_code}`;
+    intro = `The race organizer could not verify your GCash payment yet. Please review the note below and contact the organizer.`;
+    const reason =
+      pass.rejection_reason ||
+      "GCash payment could not be verified. Please reach out with your receipt screenshot.";
+    extraBlockHtml = `
+      <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#FFF1F2;border:1px solid #FECDD3;color:#881337;">
+        <div style="font-size:12px;font-weight:700;">Organizer Note</div>
+        <div style="font-size:14px;margin-top:4px;">${escapeHtml(reason)}</div>
+      </div>
+    `;
+    extraBlockText = `Organizer Note: ${reason}\n`;
+  }
+
+  const html = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#F5F8FA;padding:24px 12px;color:#0F172A;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #D5E2EA;border-radius:16px;overflow:hidden;">
+      <div style="background:#04151E;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:13px;font-weight:700;color:#7CEEF2;">GenX-Racereg by GEN-X RUNNING</div>
+        <div style="font-size:22px;font-weight:800;margin-top:4px;">${escapeHtml(
+          pass.event_title
+        )}</div>
+        <div style="font-size:13px;color:#CBD5E1;margin-top:4px;">${escapeHtml(
+          eventDateText
+        )} · ${escapeHtml(pass.venue)}, ${escapeHtml(pass.city)}</div>
+      </div>
+      <div style="padding:24px;">
+        <span style="display:inline-block;padding:5px 10px;border-radius:8px;background:${badgeBg};color:${badgeColor};font-size:12px;font-weight:700;">${escapeHtml(
+    badgeLabel
+  )}</span>
+        <h1 style="font-size:20px;font-weight:800;margin:14px 0 8px;color:#04151E;">${escapeHtml(
+          headline
+        )}</h1>
+        <p style="font-size:14px;line-height:1.5;color:#334155;margin:0 0 16px;">${escapeHtml(
+          intro
+        )}</p>
+        ${extraBlockHtml}
+        <table style="width:100%;border-collapse:collapse;font-size:14px;margin:12px 0 20px;">
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;color:#64748B;">Registration Code</td>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-weight:700;text-align:right;color:#04151E;">${escapeHtml(
+              pass.registration_code
+            )}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;color:#64748B;">Category</td>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-weight:700;text-align:right;color:#04151E;">${escapeHtml(
+              pass.category_name
+            )}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;color:#64748B;">Singlet Size</td>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-weight:700;text-align:right;color:#04151E;">${escapeHtml(
+              pass.shirt_size_code
+            )}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;color:#64748B;">GCash Ref #</td>
+            <td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-weight:700;text-align:right;color:#04151E;">${escapeHtml(
+              pass.gcash_ref_no
+            )}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;color:#64748B;">Total Paid</td>
+            <td style="padding:8px 0;font-weight:700;text-align:right;color:#04151E;">${escapeHtml(
+              formatPhp(pass.total_fee_php)
+            )}</td>
+          </tr>
+        </table>
+        <div style="text-align:center;margin:22px 0 12px;">
+          <a href="${escapeHtml(
+            passUrl
+          )}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#04151E;color:#4AE3E8;font-size:14px;font-weight:700;text-decoration:none;">Open QR Race Pass</a>
+        </div>
+        <p style="font-size:12px;color:#64748B;text-align:center;margin:14px 0 0;">
+          Organizer: ${escapeHtml(pass.organizer_name)}${
+    pass.organizer_contact ? ` · ${escapeHtml(pass.organizer_contact)}` : ""
+  }
+        </p>
+      </div>
+    </div>
+  </div>`;
+
+  const text = [
+    `GenX-Racereg by GEN-X RUNNING`,
+    `${pass.event_title} (${eventDateText})`,
+    `${pass.venue}, ${pass.city}`,
+    ``,
+    `Status: ${badgeLabel}`,
+    headline,
+    intro,
+    extraBlockText,
+    `Registration Code: ${pass.registration_code}`,
+    `Category: ${pass.category_name}`,
+    `Singlet Size: ${pass.shirt_size_code}`,
+    `GCash Ref #: ${pass.gcash_ref_no}`,
+    `Total Paid: ${formatPhp(pass.total_fee_php)}`,
+    ``,
+    `View QR Race Pass: ${passUrl}`,
+    `Organizer: ${pass.organizer_name}${
+      pass.organizer_contact ? ` (${pass.organizer_contact})` : ""
+    }`
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export async function sendRegistrationEmail(
+  type: EmailNotificationType,
+  pass: RacePassRecord,
+  fallbackOrigin?: string
+): Promise<{ sent: boolean; skipped?: boolean; reason?: string }> {
+  const cfg = getGmailConfig();
+  if (!cfg.configured) {
+    return {
+      sent: false,
+      skipped: true,
+      reason: "GMAIL_USER or GMAIL_APP_PASSWORD not configured."
+    };
+  }
+
+  const siteUrl = getBaseSiteUrl(fallbackOrigin);
+  const { subject, html, text } = buildEmailContent(type, pass, siteUrl);
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    }
+  });
+
+  await transporter.sendMail({
+    from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+    to: pass.email,
+    subject,
+    text,
+    html
+  });
+
+  return { sent: true };
+}
