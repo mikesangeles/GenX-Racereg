@@ -1,17 +1,26 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabasePublicConfig, sanitizeEnvValue } from "./client";
 
 export function createAdminSupabaseClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const config = getSupabasePublicConfig();
+  const serviceKey = sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
-  if (!url || !serviceKey) {
+  if (!config.urlValid || !serviceKey) {
     return null;
   }
 
-  return createClient(url, serviceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false
-    }
-  });
+  try {
+    return createClient(config.url, serviceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
+      }
+    });
+  } catch (err) {
+    console.error(
+      "[GenX-Racereg] Failed to initialize admin Supabase client:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
+    return null;
+  }
 }
