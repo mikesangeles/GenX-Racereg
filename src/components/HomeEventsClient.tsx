@@ -97,7 +97,8 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             );
             const minFee = prices.length ? Math.min(...prices) : 0;
             const maxFee = prices.length ? Math.max(...prices) : 0;
-            const ebActive = isEarlyBirdActive(ev.early_bird_until);
+            const isClosed = ev.status === "closed";
+            const ebActive = !isClosed && isEarlyBirdActive(ev.early_bird_until);
 
             return (
               <Link
@@ -109,9 +110,16 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                   <img
                     src={ev.poster_url || "/images/event-tagaytay-sunrise.jpg"}
                     alt={ev.title}
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    className={`w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 ${
+                      isClosed ? "opacity-80" : ""
+                    }`}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-abyss/90 via-abyss/20 to-transparent" />
+                  {isClosed && (
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-amber-400 text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
+                      Registration Closed
+                    </span>
+                  )}
                   <div className="absolute bottom-4 left-4 right-4 text-white">
                     <h3 className="font-display font-bold text-2xl sm:text-3xl tracking-tight leading-tight">
                       {ev.title}
@@ -132,6 +140,11 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                       <Calendar className="w-4 h-4 text-track-700 shrink-0" />
                       {formatEventDate(ev.event_date)}
                     </p>
+                    {isClosed && (
+                      <p className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-amber-900">
+                        Registration is already closed. Race Pass lookup remains open.
+                      </p>
+                    )}
                   </div>
 
                   <div className="pt-3 border-t border-paper-200 flex items-center justify-between gap-3">
@@ -152,7 +165,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                       )}
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-bold text-abyss group-hover:text-track-700 transition-colors duration-150 shrink-0">
-                      Register
+                      {isClosed ? "View Race Pass" : "Register"}
                       <ArrowRight className="w-4 h-4" />
                     </span>
                   </div>

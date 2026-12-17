@@ -943,7 +943,7 @@ function toRacePass(
 export function demoListPublishedEvents(): EventWithConfig[] {
   const state = readDemoState();
   return state.events
-    .filter((e) => e.status === "published")
+    .filter((e) => e.status === "published" || e.status === "closed")
     .sort((a, b) => a.event_date.localeCompare(b.event_date))
     .map((e) => attachEventConfig(state, e));
 }
@@ -1435,5 +1435,35 @@ export function demoUpdateOrganizerAssignments(
 export function demoDeleteOrganizerAccount(userId: string): void {
   const state = readDemoState();
   state.organizers = state.organizers.filter((o) => o.id !== userId);
+  writeDemoState(state);
+}
+
+export function demoUpdateEventStatus(
+  eventId: string,
+  status: EventRecord["status"]
+): void {
+  const state = readDemoState();
+  const idx = state.events.findIndex((e) => e.id === eventId);
+  if (idx === -1) throw new Error("Event not found.");
+  state.events[idx] = {
+    ...state.events[idx],
+    status,
+    updated_at: new Date().toISOString()
+  };
+  writeDemoState(state);
+}
+
+export function demoDeleteEvent(eventId: string): void {
+  const state = readDemoState();
+  state.events = state.events.filter((e) => e.id !== eventId);
+  state.categories = state.categories.filter((c) => c.event_id !== eventId);
+  state.shirt_sizes = state.shirt_sizes.filter((s) => s.event_id !== eventId);
+  state.registrations = state.registrations.filter(
+    (r) => r.event_id !== eventId
+  );
+  state.organizers = state.organizers.map((o) => ({
+    ...o,
+    event_ids: o.event_ids.filter((id) => id !== eventId)
+  }));
   writeDemoState(state);
 }

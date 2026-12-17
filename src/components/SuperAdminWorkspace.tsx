@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Archive,
   Check,
   Copy,
   Edit3,
@@ -8,15 +9,19 @@ import {
   PlusCircle,
   Receipt,
   RefreshCw,
+  RotateCcw,
+  Trash2,
   Users
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  deleteEventById,
   listAllEventsForAdmin,
   listEventRegistrations,
   listOrganizers,
-  updateEventPlatformFeePaid
+  updateEventPlatformFeePaid,
+  updateEventStatus
 } from "@/lib/data-service";
 import {
   buildOrganizerInvoiceText,
@@ -60,6 +65,9 @@ export function SuperAdminWorkspace({
     {}
   );
   const [savingFeeId, setSavingFeeId] = useState("");
+  const [archivingEventId, setArchivingEventId] = useState("");
+  const [confirmDeleteEventId, setConfirmDeleteEventId] = useState("");
+  const [deletingEventId, setDeletingEventId] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const requestIdRef = useRef(0);
 
@@ -163,6 +171,38 @@ export function SuperAdminWorkspace({
       );
     } finally {
       setSavingFeeId("");
+    }
+  };
+
+  const handleToggleArchive = async (ev: EventWithConfig) => {
+    setArchivingEventId(ev.id);
+    setError("");
+    try {
+      const nextStatus = ev.status === "archived" ? "published" : "archived";
+      await updateEventStatus(ev.id, nextStatus);
+      await refreshAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update race status."
+      );
+    } finally {
+      setArchivingEventId("");
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    setDeletingEventId(eventId);
+    setError("");
+    try {
+      await deleteEventById(eventId);
+      setConfirmDeleteEventId("");
+      await refreshAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not delete race."
+      );
+    } finally {
+      setDeletingEventId("");
     }
   };
 
@@ -484,6 +524,68 @@ export function SuperAdminWorkspace({
                           >
                             Runners ({bill.pending_count} pending)
                           </button>
+
+                          <button
+                            type="button"
+                            disabled={
+                              archivingEventId === ev.id ||
+                              deletingEventId === ev.id
+                            }
+                            onClick={() => handleToggleArchive(ev)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-paper-50 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                          >
+                            {ev.status === "archived" ? (
+                              <>
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                {archivingEventId === ev.id
+                                  ? "Restoring..."
+                                  : "Republish"}
+                              </>
+                            ) : (
+                              <>
+                                <Archive className="w-3.5 h-3.5" />
+                                {archivingEventId === ev.id
+                                  ? "Archiving..."
+                                  : "Archive"}
+                              </>
+                            )}
+                          </button>
+
+                          {confirmDeleteEventId === ev.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={deletingEventId === ev.id}
+                                onClick={() => handleDeleteEvent(ev.id)}
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                              >
+                                {deletingEventId === ev.id
+                                  ? "Deleting..."
+                                  : "Confirm Delete"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingEventId === ev.id}
+                                onClick={() => setConfirmDeleteEventId("")}
+                                className="px-3 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-paper-50 text-xs font-semibold"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={
+                                archivingEventId === ev.id ||
+                                deletingEventId === ev.id
+                              }
+                              onClick={() => setConfirmDeleteEventId(ev.id)}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
