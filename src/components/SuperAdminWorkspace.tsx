@@ -4,6 +4,7 @@ import {
   Archive,
   Check,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   PlusCircle,
@@ -24,6 +25,7 @@ import {
   updateEventStatus
 } from "@/lib/data-service";
 import {
+  buildEventEarningsCsv,
   buildOrganizerInvoiceText,
   formatEventDate,
   formatPhp
@@ -69,6 +71,7 @@ export function SuperAdminWorkspace({
   const [confirmDeleteEventId, setConfirmDeleteEventId] = useState("");
   const [deletingEventId, setDeletingEventId] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [excludePastEvents, setExcludePastEvents] = useState(false);
   const requestIdRef = useRef(0);
 
   const refreshAll = useCallback(async () => {
@@ -134,13 +137,26 @@ export function SuperAdminWorkspace({
     return map;
   }, [events, registrations]);
 
+  const visibleEvents = useMemo(() => {
+    if (!excludePastEvents) return events;
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    return events.filter((ev) => {
+      if (ev.status === "archived" || ev.status === "closed") return false;
+      const eventTime = new Date(ev.event_date).getTime();
+      if (!Number.isNaN(eventTime) && eventTime < cutoff) return false;
+      return true;
+    });
+  }, [events, excludePastEvents]);
+
   const totals = useMemo(() => {
     let approvedRunners = 0;
     let pendingReviews = 0;
     let totalDuePhp = 0;
     let totalPaidPhp = 0;
 
-    for (const row of billingByEvent.values()) {
+    for (const ev of visibleEvents) {
+      const row = billingByEvent.get(ev.id);
+      if (!row) continue;
       approvedRunners += row.approved_count;
       pendingReviews += row.pending_count;
       totalDuePhp += row.total_fee_due_php;
@@ -148,14 +164,43 @@ export function SuperAdminWorkspace({
     }
 
     return {
-      eventsCount: events.length,
+      eventsCount: visibleEvents.length,
       approvedRunners,
       pendingReviews,
       totalDuePhp,
       totalPaidPhp,
       balanceDuePhp: Math.max(0, totalDuePhp - totalPaidPhp)
     };
-  }, [billingByEvent, events.length]);
+  }, [billingByEvent, visibleEvents]);
+
+  const handleDownloadEarningsCsv = () => {
+    const entries = visibleEvents.map((ev) => ({
+      event: ev,
+      billing: billingByEvent.get(ev.id) ?? {
+        event_id: ev.id,
+        pending_count: 0,
+        approved_count: 0,
+        rejected_count: 0,
+        claimed_count: 0,
+        admin_fee_php: ev.admin_fee_php,
+        total_fee_due_php: 0,
+        platform_fee_paid_php: ev.platform_fee_paid_php ?? 0,
+        balance_due_php: 0,
+        gross_runner_payments_php: 0
+      }
+    }));
+    const csv = buildEventEarningsCsv(entries);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `genx-racereg-earnings-${
+      excludePastEvents ? "ongoing" : "all"
+    }-${stamp}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSaveFeePaid = async (eventId: string) => {
     const val = settledDrafts[eventId];
@@ -358,7 +403,7 @@ export function SuperAdminWorkspace({
           </div>
 
           <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display font-bold text-2xl text-slate-900">
                   Event Billing Ledger (Approved Runners × Web Admin Fee)
@@ -367,26 +412,50 @@ export function SuperAdminWorkspace({
                   Track organizer invoices cleanly with zero upfront setup fee.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingEvent(null);
-                  setSection("editor");
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-bold transition-colors duration-150"
-              >
-                <PlusCircle className="w-4 h-4" />
-                Create race event
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-paper-200 bg-paper-50 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={excludePastEvents}
+                    onChange={(e) => setExcludePastEvents(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-track-700"
+                  />
+                  Exclude past events (ongoing only)
+                </label>
+                <button
+                  type="button"
+                  disabled={loading || visibleEvents.length === 0}
+                  onClick={handleDownloadEarningsCsv}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold transition-colors duration-150 disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" />
+                  Download Earnings CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingEvent(null);
+                    setSection("editor");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-bold transition-colors duration-150"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  Create race event
+                </button>
+              </div>
             </div>
 
             {loading ? (
               <div className="p-8 text-center text-sm text-slate-600">
                 Loading events and billing totals...
               </div>
+            ) : visibleEvents.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-600">
+                No ongoing events match the current filter. Uncheck &quot;Exclude past events&quot; to view all events.
+              </div>
             ) : (
               <div className="divide-y divide-paper-200">
-                {events.map((ev) => {
+                {visibleEvents.map((ev) => {
                   const bill = billingByEvent.get(ev.id) ?? {
                     event_id: ev.id,
                     pending_count: 0,
