@@ -54,7 +54,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
         />
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center space-y-6">
           <h1 className="font-display font-extrabold text-5xl sm:text-7xl tracking-tight leading-[0.94] text-white max-w-4xl mx-auto">
-            Philippine fun run registration without form chaos.
+            Sign up in minutes. Claim kits in seconds.
           </h1>
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
             Branded race pages, direct GCash payments with zero gateway cuts, live singlet stock limits, and QR race-kit claiming for community runs.
