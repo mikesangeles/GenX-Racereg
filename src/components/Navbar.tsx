@@ -44,7 +44,7 @@ export function Navbar() {
           className="flex items-center gap-3 group shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-track-400 rounded-lg"
         >
           <img
-            src="/brand/genx-running-logo.jpg"
+            src="/brand/genx-racereg-logo.jpg"
             alt="GEN-X RUNNING"
             className="w-9 h-9 rounded-full object-cover ring-1 ring-track-400/60"
           />

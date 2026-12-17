@@ -1,5 +1,5 @@
 # GenX-Racereg for Race Organizers
-**By GEN-X RUNNING** ([fb.com/RunStrumVlog](https://fb.com/RunStrumVlog)) · Live Platform: [gen-x-racereg.vercel.app](https://gen-x-racereg.vercel.app)
+**By GEN-X RUNNING** ([fb.com/RunStrumVlog](https://fb.com/RunStrumVlog)) · Live Platform: [genx-racereg.vercel.app](https://genx-racereg.vercel.app)
 
 Upgrade your fun run from Google Forms and messy Messenger screenshots to a dedicated, mobile-first registration page with **₱0 upfront setup** and **0% payment gateway fees**.
 

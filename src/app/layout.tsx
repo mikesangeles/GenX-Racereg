@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description:
     "Mobile-first Philippine fun run registration with direct GCash payments, live singlet stock limits, digital waiver, and instant QR Race Pass.",
   icons: {
-    icon: "/brand/genx-running-logo.jpg"
+    icon: "/brand/genx-racereg-logo.jpg"
   }
 };
 
