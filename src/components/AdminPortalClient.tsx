@@ -1,6 +1,15 @@
 "use client";
 
-import { KeyRound, LogIn, LogOut, RotateCcw, Shield, X } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  LogIn,
+  LogOut,
+  RotateCcw,
+  Shield,
+  X
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getCurrentAdminProfile,
@@ -37,6 +46,10 @@ export function AdminPortalClient() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
+  const [resetNotice, setResetNotice] = useState("");
   const [authError, setAuthError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
@@ -44,6 +57,7 @@ export function AdminPortalClient() {
   const [isFirstLoginPrompt, setIsFirstLoginPrompt] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
@@ -131,6 +145,17 @@ export function AdminPortalClient() {
         // Token refresh happens automatically in supabase-js; no UI reload needed.
         return;
       }
+      if (event === "PASSWORD_RECOVERY") {
+        syncSession(Boolean(profileRef.current)).then(() => {
+          setIsFirstLoginPrompt(false);
+          setNewPassword("");
+          setConfirmPassword("");
+          setPasswordError("");
+          setPasswordSuccess("");
+          setPasswordModalOpen(true);
+        });
+        return;
+      }
       if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
         if (
           profileRef.current &&
@@ -159,6 +184,7 @@ export function AdminPortalClient() {
     const supabase = createBrowserSupabaseClient();
     if (!supabase) return;
     setAuthError("");
+    setResetNotice("");
     setSigningIn(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({
@@ -172,6 +198,39 @@ export function AdminPortalClient() {
       await loadSupabaseSession();
     } finally {
       setSigningIn(false);
+    }
+  };
+
+  const handleSendResetEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setAuthError("Enter your email address first.");
+      return;
+    }
+    setAuthError("");
+    setResetNotice("");
+    setSendingReset(true);
+    try {
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/admin`
+          : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        cleanEmail,
+        redirectTo ? { redirectTo } : undefined
+      );
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+      setResetNotice(
+        `Password reset link sent to ${cleanEmail}. Check your inbox (and Spam) and click the link to set a new password.`
+      );
+    } finally {
+      setSendingReset(false);
     }
   };
 
@@ -294,7 +353,7 @@ export function AdminPortalClient() {
     return (
       <div className="max-w-md w-full mx-auto px-4 py-14">
         <form
-          onSubmit={handleSignIn}
+          onSubmit={forgotMode ? handleSendResetEmail : handleSignIn}
           className="rounded-2xl bg-white border border-paper-200 p-6 sm:p-8 shadow-sm space-y-5"
         >
           <div className="flex items-center gap-3">
@@ -305,7 +364,7 @@ export function AdminPortalClient() {
             />
             <div>
               <h1 className="font-display font-bold text-3xl text-slate-900">
-                Organizer &amp; Admin Sign In
+                {forgotMode ? "Reset Password" : "Organizer & Admin Sign In"}
               </h1>
               <p className="text-xs text-slate-500">
                 GenX-Racereg by GEN-X RUNNING
@@ -327,18 +386,47 @@ export function AdminPortalClient() {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-            />
-          </div>
+          {!forgotMode && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-slate-700">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode(true);
+                    setAuthError("");
+                    setResetNotice("");
+                  }}
+                  className="text-xs font-semibold text-track-700 hover:text-abyss"
+                >
+                  Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
 
           {authError && (
             <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-900">
@@ -346,14 +434,43 @@ export function AdminPortalClient() {
             </div>
           )}
 
+          {resetNotice && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-900">
+              {resetNotice}
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={signingIn}
+            disabled={forgotMode ? sendingReset : signingIn}
             className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-60"
           >
-            <LogIn className="w-4 h-4" />
-            {signingIn ? "Signing in..." : "Sign in to portal"}
+            {forgotMode ? (
+              <>
+                <KeyRound className="w-4 h-4" />
+                {sendingReset ? "Sending reset link..." : "Send Password Reset Link"}
+              </>
+            ) : (
+              <>
+                <LogIn className="w-4 h-4" />
+                {signingIn ? "Signing in..." : "Sign in to portal"}
+              </>
+            )}
           </button>
+
+          {forgotMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setForgotMode(false);
+                setAuthError("");
+                setResetNotice("");
+              }}
+              className="w-full text-center text-xs font-semibold text-slate-600 hover:text-slate-900"
+            >
+              Back to Sign In
+            </button>
+          )}
         </form>
       </div>
     );
@@ -504,15 +621,31 @@ export function AdminPortalClient() {
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 New Password (8+ characters)
               </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter new password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-              />
+              <div className="relative">
+                <input
+                  type={showNewPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={
+                    showNewPassword ? "Hide new password" : "Show new password"
+                  }
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <div>
@@ -520,7 +653,7 @@ export function AdminPortalClient() {
                 Confirm New Password
               </label>
               <input
-                type="password"
+                type={showNewPassword ? "text" : "password"}
                 required
                 minLength={8}
                 value={confirmPassword}

@@ -193,7 +193,12 @@ export async function PATCH(req: Request) {
   if (!auth.ok) return auth.error;
 
   const client = auth.supabase;
-  let body: { user_id?: string; event_ids?: string[] };
+  let body: {
+    user_id?: string;
+    event_ids?: string[];
+    new_password?: string;
+    must_change_password?: boolean;
+  };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -201,10 +206,31 @@ export async function PATCH(req: Request) {
   }
 
   const userId = (body.user_id ?? "").trim();
-  const eventIds = Array.isArray(body.event_ids) ? body.event_ids : [];
   if (!userId) {
     return NextResponse.json({ error: "user_id is required." }, { status: 400 });
   }
+
+  if (typeof body.new_password === "string") {
+    const nextPassword = body.new_password;
+    if (nextPassword.length < 8) {
+      return NextResponse.json(
+        { error: "New password must be at least 8 characters." },
+        { status: 400 }
+      );
+    }
+    const { error: resetErr } = await client.auth.admin.updateUserById(userId, {
+      password: nextPassword,
+      user_metadata: {
+        must_change_password: body.must_change_password !== false
+      }
+    });
+    if (resetErr) {
+      return NextResponse.json({ error: resetErr.message }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  const eventIds = Array.isArray(body.event_ids) ? body.event_ids : [];
 
   const { error: delErr } = await client
     .from("event_organizers")

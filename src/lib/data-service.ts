@@ -862,3 +862,27 @@ export async function deleteOrganizerAccount(userId: string): Promise<void> {
     throw new Error(json.error || "Could not remove organizer login.");
   }
 }
+
+export async function resetOrganizerPassword(
+  userId: string,
+  newPassword: string,
+  mustChangePassword = true
+): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    return;
+  }
+
+  const res = await fetch("/api/admin/organizers", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      user_id: userId,
+      new_password: newPassword,
+      must_change_password: mustChangePassword
+    })
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not reset organizer password.");
+  }
+}
