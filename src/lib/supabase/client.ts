@@ -52,6 +52,9 @@ export function isSupabaseConfigured(): boolean {
   return getSupabasePublicConfig().configured;
 }
 
+const noStoreFetch: typeof fetch = (input, init) =>
+  fetch(input, { ...init, cache: "no-store" });
+
 let browserClient: SupabaseClient | null = null;
 
 export function createBrowserSupabaseClient(): SupabaseClient | null {
@@ -66,7 +69,11 @@ export function createBrowserSupabaseClient(): SupabaseClient | null {
 
   if (!browserClient) {
     try {
-      browserClient = createBrowserClient(url, anonKey);
+      browserClient = createBrowserClient(url, anonKey, {
+        global: {
+          fetch: noStoreFetch
+        }
+      });
     } catch (err) {
       console.error(
         "[GenX-Racereg] Failed to initialize browser Supabase client:",

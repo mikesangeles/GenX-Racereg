@@ -21,12 +21,24 @@ export function RacePassRouteClient({
   const [pass, setPass] = useState<RacePassRecord | null>(initialPass);
   const [loading, setLoading] = useState(!initialPass);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
 
   const loadPass = async () => {
     setRefreshing(true);
+    setRefreshError("");
     try {
       const fresh = await getRacePassByCode(code, slug);
-      setPass(fresh);
+      if (fresh) {
+        setPass(fresh);
+      } else if (!pass) {
+        setPass(null);
+      }
+    } catch (err) {
+      setRefreshError(
+        err instanceof Error
+          ? err.message
+          : "Could not refresh latest pass status."
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -34,9 +46,11 @@ export function RacePassRouteClient({
   };
 
   useEffect(() => {
-    loadPass();
+    if (!initialPass) {
+      loadPass();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, code]);
+  }, [slug, code, initialPass]);
 
   if (loading) {
     return (
@@ -96,6 +110,12 @@ export function RacePassRouteClient({
           Refresh status
         </button>
       </div>
+
+      {refreshError && (
+        <div className="no-print rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900">
+          {refreshError}
+        </div>
+      )}
 
       <RacePassCard pass={pass} />
     </div>

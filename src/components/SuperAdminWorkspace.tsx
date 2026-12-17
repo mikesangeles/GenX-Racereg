@@ -7,10 +7,11 @@ import {
   ExternalLink,
   PlusCircle,
   Receipt,
+  RefreshCw,
   Users
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   listAllEventsForAdmin,
   listEventRegistrations,
@@ -60,8 +61,10 @@ export function SuperAdminWorkspace({
   );
   const [savingFeeId, setSavingFeeId] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const requestIdRef = useRef(0);
 
   const refreshAll = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError("");
     try {
@@ -70,20 +73,22 @@ export function SuperAdminWorkspace({
         listEventRegistrations(),
         listOrganizers().catch(() => [])
       ]);
+      if (requestId !== requestIdRef.current) return;
       setEvents(evList);
       setRegistrations(regList);
       setOrganizers(orgList);
-      if (!manageEventId && evList[0]) {
-        setManageEventId(evList[0].id);
-      }
+      setManageEventId((prev) => prev || evList[0]?.id || "");
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(
         err instanceof Error ? err.message : "Could not load platform data."
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [manageEventId]);
+  }, []);
 
   useEffect(() => {
     refreshAll();
@@ -253,6 +258,16 @@ export function SuperAdminWorkspace({
             Manage Runners
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => refreshAll()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-paper-200 hover:border-slate-300 text-sm font-semibold text-slate-800 transition-colors duration-150 disabled:opacity-60"
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
       </div>
 
       {error && (

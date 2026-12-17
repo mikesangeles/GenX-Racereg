@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "./client";
 
+const noStoreFetch: typeof fetch = (input, init) =>
+  fetch(input, { ...init, cache: "no-store" });
+
 export async function createServerSupabaseClient(): Promise<SupabaseClient | null> {
   const config = getSupabasePublicConfig();
 
@@ -19,6 +22,9 @@ export async function createServerSupabaseClient(): Promise<SupabaseClient | nul
     const cookieStore = await cookies();
 
     return createServerClient(config.url, config.anonKey, {
+      global: {
+        fetch: noStoreFetch
+      },
       cookies: {
         getAll() {
           return cookieStore.getAll();
