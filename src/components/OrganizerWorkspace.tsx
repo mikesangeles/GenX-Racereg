@@ -94,13 +94,30 @@ export function OrganizerWorkspace({
   const [claimingId, setClaimingId] = useState("");
   const requestIdRef = useRef(0);
 
+  const prevInitialEventIdRef = useRef<string | undefined>(initialEventId);
+
   useEffect(() => {
-    if (initialEventId && events.some((e) => e.id === initialEventId)) {
+    if (
+      initialEventId &&
+      initialEventId !== prevInitialEventIdRef.current &&
+      events.some((e) => e.id === initialEventId)
+    ) {
+      prevInitialEventIdRef.current = initialEventId;
       setSelectedEventId(initialEventId);
-    } else if (!selectedEventId && events[0]) {
-      setSelectedEventId(events[0].id);
+      return;
     }
-  }, [initialEventId, events, selectedEventId]);
+    prevInitialEventIdRef.current = initialEventId;
+
+    setSelectedEventId((prev) => {
+      if (prev && events.some((e) => e.id === prev)) {
+        return prev;
+      }
+      if (initialEventId && events.some((e) => e.id === initialEventId)) {
+        return initialEventId;
+      }
+      return events[0]?.id ?? "";
+    });
+  }, [initialEventId, events]);
 
   const activeEvent = useMemo(
     () => events.find((e) => e.id === selectedEventId) ?? events[0] ?? null,
