@@ -747,3 +747,25 @@ create policy "race_receipts_read"
   on storage.objects for select
   to anon, authenticated
   using (bucket_id = 'race-receipts');
+
+-- 16. Explicit PostgreSQL Data API grants (required on Supabase projects created Oct 2026+)
+grant usage on schema public to anon, authenticated;
+
+grant execute on function public.is_super_admin() to anon, authenticated;
+grant execute on function public.can_manage_event(uuid) to anon, authenticated;
+
+grant select on
+  public.events,
+  public.race_categories,
+  public.shirt_sizes
+to anon;
+
+grant select, insert, update, delete on
+  public.profiles,
+  public.events,
+  public.event_organizers,
+  public.race_categories,
+  public.shirt_sizes,
+  public.registrations
+to authenticated;
+

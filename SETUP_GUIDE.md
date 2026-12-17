@@ -5,8 +5,9 @@ Follow these steps to connect **GenX-Racereg** to a live Supabase Free Tier proj
 ## 1. Create Your Supabase Project
 
 1. Go to [supabase.com](https://supabase.com) and create a new free-tier project (region: Singapore `ap-southeast-1` is fastest for Philippine runners).
-2. Open **SQL Editor** in Supabase and run the complete schema migration:
-   - File: `supabase/migrations/20261217000001_init_genx_racereg.sql`
+2. Open **SQL Editor** in Supabase and run the schema migration:
+   - File: `supabase/migrations/20261217000001_init_genx_racereg.sql` *(includes table/function grants)*
+   - If you already ran an earlier version of `20261217000001`, also run `supabase/migrations/20261217000002_grants_fix.sql`.
 3. (Optional) To preload sample Cavite & Metro Manila demo races into Supabase, run:
    - File: `supabase/seed.sql`
 
