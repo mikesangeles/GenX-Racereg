@@ -379,7 +379,8 @@ export async function getCurrentAdminProfile(): Promise<UserProfile | null> {
     role: profile.role === "super_admin" ? "super_admin" : "organizer",
     assigned_event_ids: (assignments ?? []).map(
       (a) => a.event_id as string
-    )
+    ),
+    must_change_password: user.user_metadata?.must_change_password === true
   };
 }
 
@@ -801,6 +802,7 @@ export async function createOrganizerAccount(input: {
   email: string;
   password: string;
   event_ids: string[];
+  must_change_password?: boolean;
 }): Promise<OrganizerAccount> {
   if (!isSupabaseConfigured()) {
     return demoCreateOrganizerAccount(input);

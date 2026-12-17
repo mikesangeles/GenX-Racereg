@@ -1,6 +1,6 @@
 "use client";
 
-import { LogIn, LogOut, RotateCcw, Shield } from "lucide-react";
+import { KeyRound, LogIn, LogOut, RotateCcw, Shield, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getCurrentAdminProfile,
@@ -40,6 +40,15 @@ export function AdminPortalClient() {
   const [authError, setAuthError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [isFirstLoginPrompt, setIsFirstLoginPrompt] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const promptedFirstLoginRef = useRef(false);
+
   const loadSupabaseSession = useCallback(async (silent = false) => {
     if (!silent && !profileRef.current) {
       setLoading(true);
@@ -49,6 +58,13 @@ export function AdminPortalClient() {
       const p = await getCurrentAdminProfile();
       profileRef.current = p;
       setProfile(p);
+      if (p?.must_change_password && !promptedFirstLoginRef.current) {
+        promptedFirstLoginRef.current = true;
+        setIsFirstLoginPrompt(true);
+        setPasswordError("");
+        setPasswordSuccess("");
+        setPasswordModalOpen(true);
+      }
       if (p) {
         const allEvents = await listAllEventsForAdmin();
         setEvents(
@@ -343,6 +359,60 @@ export function AdminPortalClient() {
     );
   }
 
+  const openPasswordModal = (firstLogin = false) => {
+    setIsFirstLoginPrompt(firstLogin);
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordError("");
+    setPasswordSuccess("");
+    setPasswordModalOpen(true);
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      return;
+    }
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) return;
+
+    setPasswordSaving(true);
+    try {
+      const { error: updateErr } = await supabase.auth.updateUser({
+        password: newPassword,
+        data: { must_change_password: false }
+      });
+      if (updateErr) {
+        setPasswordError(updateErr.message);
+        return;
+      }
+      if (profileRef.current) {
+        profileRef.current = {
+          ...profileRef.current,
+          must_change_password: false
+        };
+        setProfile(profileRef.current);
+      }
+      setIsFirstLoginPrompt(false);
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordSuccess("Password updated successfully.");
+      setTimeout(() => {
+        setPasswordModalOpen(false);
+        setPasswordSuccess("");
+      }, 1200);
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
   return (
     <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       <div className="rounded-2xl bg-abyss text-white p-5 flex flex-wrap items-center justify-between gap-4">
@@ -362,14 +432,24 @@ export function AdminPortalClient() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-white text-sm font-semibold transition-colors duration-150"
-        >
-          <LogOut className="w-4 h-4" />
-          Sign out
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openPasswordModal(false)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-petroleum-900 hover:bg-petroleum-800 border border-petroleum-700 text-track-300 text-sm font-semibold transition-colors duration-150"
+          >
+            <KeyRound className="w-4 h-4" />
+            Change Password
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-white text-sm font-semibold transition-colors duration-150"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign out
+          </button>
+        </div>
       </div>
 
       {profile.role === "super_admin" ? (
@@ -380,6 +460,106 @@ export function AdminPortalClient() {
           staffUserId={profile.id}
           onDataChanged={() => loadSupabaseSession(true)}
         />
+      )}
+
+      {passwordModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-abyss/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPasswordModalOpen(false)}
+        >
+          <form
+            onSubmit={handleUpdatePassword}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white border border-paper-200 p-6 shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-track-50 text-track-700 flex items-center justify-center shrink-0">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="font-display font-bold text-xl text-slate-900">
+                    {isFirstLoginPrompt
+                      ? "Set Your New Password"
+                      : "Change Password"}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {isFirstLoginPrompt
+                      ? "Welcome! Replace your temporary password with a personal one."
+                      : `Updating password for ${profile.email}`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(false)}
+                aria-label="Close password modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-paper-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                New Password (8+ characters)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Confirm New Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+
+            {passwordError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-900">
+                {passwordError}
+              </div>
+            )}
+
+            {passwordSuccess && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-900 font-medium">
+                {passwordSuccess}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-paper-50"
+              >
+                {isFirstLoginPrompt ? "Skip for now" : "Cancel"}
+              </button>
+              <button
+                type="submit"
+                disabled={passwordSaving}
+                className="px-5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+              >
+                {passwordSaving ? "Saving..." : "Update Password"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );
