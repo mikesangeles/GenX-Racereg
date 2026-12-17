@@ -141,7 +141,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const origin = new URL(req.url).origin;
+    const forwardedHost = req.headers.get("x-forwarded-host");
+    const host = forwardedHost || req.headers.get("host");
+    const proto =
+      req.headers.get("x-forwarded-proto") ||
+      (host?.includes("localhost") ? "http" : "https");
+    const origin = host ? `${proto}://${host}` : new URL(req.url).origin;
     const result = await sendRegistrationEmail(type, pass, origin);
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {

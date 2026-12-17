@@ -32,15 +32,23 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function getBaseSiteUrl(fallbackOrigin?: string): string {
+function getBaseSiteUrl(requestOrigin?: string): string {
+  const cleanOrigin = (requestOrigin ?? "").trim().replace(/\/+$/, "");
+  if (
+    cleanOrigin.startsWith("http") &&
+    !cleanOrigin.includes("localhost") &&
+    !cleanOrigin.includes("127.0.0.1")
+  ) {
+    return cleanOrigin;
+  }
   const configured = sanitizeEnvValue(process.env.NEXT_PUBLIC_SITE_URL);
   if (configured && configured.startsWith("http")) {
     return configured.replace(/\/+$/, "");
   }
-  if (fallbackOrigin && fallbackOrigin.startsWith("http")) {
-    return fallbackOrigin.replace(/\/+$/, "");
+  if (cleanOrigin.startsWith("http")) {
+    return cleanOrigin;
   }
-  return "https://genx-racereg.vercel.app";
+  return "https://gen-x-racereg.vercel.app";
 }
 
 function buildEmailContent(
