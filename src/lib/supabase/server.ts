@@ -1,37 +1,50 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { getSupabasePublicConfig } from "./client";
 
 export async function createServerSupabaseClient(): Promise<SupabaseClient | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const config = getSupabasePublicConfig();
 
-  if (!url || !anonKey) {
+  if (!config.configured) {
+    if (config.urlPresent || config.anonKeyPresent) {
+      console.warn(
+        `[GenX-Racereg] Incomplete or invalid Supabase configuration (urlPresent=${config.urlPresent}, urlValid=${config.urlValid}, anonKeyPresent=${config.anonKeyPresent}). Falling back cleanly.`
+      );
+    }
     return null;
   }
 
-  const cookieStore = await cookies();
+  try {
+    const cookieStore = await cookies();
 
-  return createServerClient(url, anonKey, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
-      },
-      setAll(
-        cookiesToSet: Array<{
-          name: string;
-          value: string;
-          options?: Record<string, unknown>;
-        }>
-      ) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        } catch {
-          // Safe no-op when called from a Server Component
+    return createServerClient(config.url, config.anonKey, {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(
+          cookiesToSet: Array<{
+            name: string;
+            value: string;
+            options?: Record<string, unknown>;
+          }>
+        ) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              cookieStore.set(name, value, options);
+            });
+          } catch {
+            // Safe no-op when called from a Server Component
+          }
         }
       }
-    }
-  });
+    });
+  } catch (err) {
+    console.error(
+      "[GenX-Racereg] Failed to initialize server Supabase client:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
+    return null;
+  }
 }

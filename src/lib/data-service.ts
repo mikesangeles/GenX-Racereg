@@ -36,6 +36,9 @@ import type {
 } from "./types";
 
 function getClientOrNull(): SupabaseClient | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
   return createBrowserSupabaseClient();
 }
 
@@ -64,37 +67,50 @@ export async function listPublishedEvents(
     return demoListPublishedEvents();
   }
 
-  const { data: events, error } = await client
-    .from("events")
-    .select("*")
-    .eq("status", "published")
-    .order("event_date", { ascending: true });
+  try {
+    const { data: events, error } = await client
+      .from("events")
+      .select("*")
+      .eq("status", "published")
+      .order("event_date", { ascending: true });
 
-  if (error || !events || events.length === 0) {
+    if (error) {
+      console.error("[GenX-Racereg] listPublishedEvents failed:", error.message);
+      return [];
+    }
+
+    if (!events || events.length === 0) {
+      return [];
+    }
+
+    const eventIds = events.map((e) => e.id as string);
+    const [{ data: categories }, { data: shirts }] = await Promise.all([
+      client
+        .from("race_categories")
+        .select("*")
+        .in("event_id", eventIds)
+        .order("sort_order", { ascending: true }),
+      client
+        .from("shirt_sizes")
+        .select("*")
+        .in("event_id", eventIds)
+        .order("sort_order", { ascending: true })
+    ]);
+
+    return events.map((ev) =>
+      hydrateSupabaseEvent(
+        ev as Record<string, unknown>,
+        (categories ?? []) as RaceCategory[],
+        (shirts ?? []) as ShirtSize[]
+      )
+    );
+  } catch (err) {
+    console.error(
+      "[GenX-Racereg] listPublishedEvents exception:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
     return [];
   }
-
-  const eventIds = events.map((e) => e.id as string);
-  const [{ data: categories }, { data: shirts }] = await Promise.all([
-    client
-      .from("race_categories")
-      .select("*")
-      .in("event_id", eventIds)
-      .order("sort_order", { ascending: true }),
-    client
-      .from("shirt_sizes")
-      .select("*")
-      .in("event_id", eventIds)
-      .order("sort_order", { ascending: true })
-  ]);
-
-  return events.map((ev) =>
-    hydrateSupabaseEvent(
-      ev as Record<string, unknown>,
-      (categories ?? []) as RaceCategory[],
-      (shirts ?? []) as ShirtSize[]
-    )
-  );
 }
 
 export async function getEventBySlug(
@@ -106,34 +122,47 @@ export async function getEventBySlug(
     return demoGetEventBySlug(slug);
   }
 
-  const { data: event, error } = await client
-    .from("events")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
+  try {
+    const { data: event, error } = await client
+      .from("events")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle();
 
-  if (error || !event) {
+    if (error) {
+      console.error("[GenX-Racereg] getEventBySlug failed:", error.message);
+      return null;
+    }
+
+    if (!event) {
+      return null;
+    }
+
+    const [{ data: categories }, { data: shirts }] = await Promise.all([
+      client
+        .from("race_categories")
+        .select("*")
+        .eq("event_id", event.id)
+        .order("sort_order", { ascending: true }),
+      client
+        .from("shirt_sizes")
+        .select("*")
+        .eq("event_id", event.id)
+        .order("sort_order", { ascending: true })
+    ]);
+
+    return hydrateSupabaseEvent(
+      event as Record<string, unknown>,
+      (categories ?? []) as RaceCategory[],
+      (shirts ?? []) as ShirtSize[]
+    );
+  } catch (err) {
+    console.error(
+      "[GenX-Racereg] getEventBySlug exception:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
     return null;
   }
-
-  const [{ data: categories }, { data: shirts }] = await Promise.all([
-    client
-      .from("race_categories")
-      .select("*")
-      .eq("event_id", event.id)
-      .order("sort_order", { ascending: true }),
-    client
-      .from("shirt_sizes")
-      .select("*")
-      .eq("event_id", event.id)
-      .order("sort_order", { ascending: true })
-  ]);
-
-  return hydrateSupabaseEvent(
-    event as Record<string, unknown>,
-    (categories ?? []) as RaceCategory[],
-    (shirts ?? []) as ShirtSize[]
-  );
 }
 
 export async function getEventAvailability(
@@ -145,13 +174,27 @@ export async function getEventAvailability(
     return demoGetEventAvailability(eventId);
   }
 
-  const { data, error } = await client.rpc("get_event_availability", {
-    p_event_id: eventId
-  });
-  if (error || !data) {
+  try {
+    const { data, error } = await client.rpc("get_event_availability", {
+      p_event_id: eventId
+    });
+    if (error || !data) {
+      if (error) {
+        console.error(
+          "[GenX-Racereg] getEventAvailability failed:",
+          error.message
+        );
+      }
+      return { categories: [], shirt_sizes: [] };
+    }
+    return data as EventAvailability;
+  } catch (err) {
+    console.error(
+      "[GenX-Racereg] getEventAvailability exception:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
     return { categories: [], shirt_sizes: [] };
   }
-  return data as EventAvailability;
 }
 
 export async function uploadReceiptImage(
