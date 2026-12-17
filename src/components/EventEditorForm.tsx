@@ -343,8 +343,9 @@ export function EventEditorForm({
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
           >
             <option value="published">Published (Accepting registrations)</option>
+            <option value="closed">Closed (Visible in list; registration stopped)</option>
+            <option value="archived">Archived (Hidden; keep data for recurring races)</option>
             <option value="draft">Draft (Hidden from public list)</option>
-            <option value="closed">Closed (Registration stopped)</option>
           </select>
         </div>
 

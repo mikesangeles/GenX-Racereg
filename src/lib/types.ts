@@ -1,4 +1,4 @@
-export type EventStatus = "draft" | "published" | "closed";
+export type EventStatus = "draft" | "published" | "closed" | "archived";
 export type RegistrationStatus = "pending" | "approved" | "rejected";
 export type PricingTier = "early_bird" | "regular";
 export type RunnerGender = "Male" | "Female" | "Prefer not to say";

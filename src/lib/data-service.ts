@@ -12,8 +12,10 @@ import {
   demoLookupRacePasses,
   demoMarkKitClaimed,
   demoRejectRegistration,
+  demoDeleteEvent,
   demoSubmitRegistration,
   demoUpdateEventPlatformFeePaid,
+  demoUpdateEventStatus,
   demoUpdateOrganizerAssignments,
   demoUpsertEventWithConfig
 } from "./demo-store";
@@ -26,6 +28,7 @@ import type {
   CreateRegistrationPayload,
   EventAvailability,
   EventRecord,
+  EventStatus,
   EventWithConfig,
   OrganizerAccount,
   RaceCategory,
@@ -77,7 +80,7 @@ export async function listPublishedEvents(
     const { data: events, error } = await client
       .from("events")
       .select("*")
-      .eq("status", "published")
+      .in("status", ["published", "closed"])
       .order("event_date", { ascending: true });
 
     if (error) {
@@ -884,5 +887,41 @@ export async function resetOrganizerPassword(
   const json = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) {
     throw new Error(json.error || "Could not reset organizer password.");
+  }
+}
+
+export async function updateEventStatus(
+  eventId: string,
+  status: EventStatus
+): Promise<void> {
+  const client = getClientOrNull();
+  if (!client) {
+    demoUpdateEventStatus(eventId, status);
+    return;
+  }
+
+  const { error } = await client
+    .from("events")
+    .update({ status })
+    .eq("id", eventId);
+
+  if (error) {
+    throw new Error(error.message || "Could not update race status.");
+  }
+}
+
+export async function deleteEventById(eventId: string): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    demoDeleteEvent(eventId);
+    return;
+  }
+
+  const res = await fetch(
+    `/api/admin/events?event_id=${encodeURIComponent(eventId)}`,
+    { method: "DELETE" }
+  );
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not delete race.");
   }
 }
