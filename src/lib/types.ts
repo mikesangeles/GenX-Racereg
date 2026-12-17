@@ -227,6 +227,7 @@ export interface UpsertEventPayload {
   organizer_name: string;
   organizer_contact: string;
   poster_url: string;
+  entitlement_images?: EntitlementImage[];
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;

@@ -5,6 +5,8 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
   ImagePlus,
@@ -13,7 +15,10 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
-  User
+  User,
+  X,
+  ZoomIn,
+  ZoomOut
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -88,6 +93,20 @@ export function EventRegistrationClient({
     null
   );
   const [lookupError, setLookupError] = useState("");
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLightboxIndex(null);
+        setLightboxZoomed(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxIndex]);
 
   useEffect(() => {
     let active = true;
@@ -482,9 +501,49 @@ export function EventRegistrationClient({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             {event.description && (
-              <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line">
                 {event.description}
               </p>
+            )}
+
+            {event.entitlement_images && event.entitlement_images.length > 0 && (
+              <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display font-bold text-xl text-slate-900">
+                    Race Entitlements &amp; Designs
+                  </h2>
+                  <span className="text-xs text-slate-500">
+                    Tap any image to view &amp; zoom
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {event.entitlement_images.map((item, idx) => (
+                    <button
+                      key={`${item.label}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setLightboxIndex(idx);
+                        setLightboxZoomed(false);
+                      }}
+                      className="group text-left rounded-xl border border-paper-200 bg-paper-50 overflow-hidden hover:border-track-400 transition-colors duration-150"
+                    >
+                      <div className="relative aspect-square w-full bg-white overflow-hidden">
+                        <img
+                          src={item.image_url}
+                          alt={item.label || "Race entitlement"}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                        <span className="absolute right-2 bottom-2 w-7 h-7 rounded-lg bg-abyss/80 text-white flex items-center justify-center">
+                          <ZoomIn className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <p className="px-2.5 py-2 text-xs font-semibold text-slate-800 truncate">
+                        {item.label || "Race Entitlement"}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </section>
             )}
 
             {isClosed && (
@@ -1017,6 +1076,115 @@ export function EventRegistrationClient({
           </form>
         )}
       </div>
+
+      {lightboxIndex !== null &&
+        event.entitlement_images &&
+        event.entitlement_images[lightboxIndex] && (
+          <div
+            className="fixed inset-0 z-50 bg-abyss/90 backdrop-blur-sm flex flex-col p-4"
+            onClick={() => {
+              setLightboxIndex(null);
+              setLightboxZoomed(false);
+            }}
+          >
+            <div
+              className="max-w-4xl w-full mx-auto flex items-center justify-between gap-3 text-white pb-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div>
+                <p className="font-display font-bold text-lg">
+                  {event.entitlement_images[lightboxIndex].label ||
+                    "Race Entitlement"}
+                </p>
+                <p className="text-xs text-slate-300 tabular-nums">
+                  {lightboxIndex + 1} of {event.entitlement_images.length}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLightboxZoomed((z) => !z)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-xs font-semibold"
+                >
+                  {lightboxZoomed ? (
+                    <>
+                      <ZoomOut className="w-4 h-4" />
+                      Fit
+                    </>
+                  ) : (
+                    <>
+                      <ZoomIn className="w-4 h-4" />
+                      Zoom In
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxIndex(null);
+                    setLightboxZoomed(false);
+                  }}
+                  aria-label="Close image preview"
+                  className="p-2 rounded-lg bg-petroleum-800 hover:bg-petroleum-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="relative flex-1 max-w-4xl w-full mx-auto flex items-center justify-center overflow-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={event.entitlement_images[lightboxIndex].image_url}
+                alt={
+                  event.entitlement_images[lightboxIndex].label ||
+                  "Race entitlement"
+                }
+                onClick={() => setLightboxZoomed((z) => !z)}
+                className={`rounded-xl bg-white object-contain transition-transform duration-200 cursor-zoom-in ${
+                  lightboxZoomed
+                    ? "max-h-none w-auto scale-150 sm:scale-125 cursor-zoom-out"
+                    : "max-h-[78vh] w-auto max-w-full"
+                }`}
+              />
+
+              {event.entitlement_images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous entitlement image"
+                    onClick={() => {
+                      const total = event.entitlement_images?.length ?? 1;
+                      setLightboxZoomed(false);
+                      setLightboxIndex((prev) =>
+                        prev === null ? 0 : (prev - 1 + total) % total
+                      );
+                    }}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-abyss/80 hover:bg-abyss text-white border border-petroleum-700"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next entitlement image"
+                    onClick={() => {
+                      const total = event.entitlement_images?.length ?? 1;
+                      setLightboxZoomed(false);
+                      setLightboxIndex((prev) =>
+                        prev === null ? 0 : (prev + 1) % total
+                      );
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-abyss/80 hover:bg-abyss text-white border border-petroleum-700"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
     </div>
   );
 }

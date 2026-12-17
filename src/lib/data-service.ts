@@ -50,6 +50,11 @@ function hydrateSupabaseEvent(
   const base = eventRow as unknown as EventRecord;
   return {
     ...base,
+    entitlement_images: Array.isArray(base.entitlement_images)
+      ? base.entitlement_images.filter(
+          (item) => item && typeof item.image_url === "string" && item.image_url.trim()
+        )
+      : [],
     categories: categories
       .filter((c) => c.event_id === base.id)
       .sort((a, b) => a.sort_order - b.sort_order),
@@ -226,7 +231,7 @@ export async function uploadReceiptImage(
 
 export async function uploadEventAsset(
   file: File,
-  folder: "posters" | "gcash-qr"
+  folder: "posters" | "gcash-qr" | "entitlements"
 ): Promise<string> {
   const compressed = await compressImageFile(file, 1600, 0.86);
   const client = getClientOrNull();
@@ -439,6 +444,9 @@ export async function upsertEventWithConfig(
     organizer_name: payload.organizer_name,
     organizer_contact: payload.organizer_contact,
     poster_url: payload.poster_url,
+    entitlement_images: (payload.entitlement_images ?? []).filter((item) =>
+      item.image_url.trim()
+    ),
     gcash_account_name: payload.gcash_account_name,
     gcash_number: payload.gcash_number,
     gcash_qr_url: payload.gcash_qr_url,

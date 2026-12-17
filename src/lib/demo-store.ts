@@ -1153,6 +1153,9 @@ export function demoUpsertEventWithConfig(
       organizer_name: payload.organizer_name,
       organizer_contact: payload.organizer_contact,
       poster_url: payload.poster_url,
+      entitlement_images: (payload.entitlement_images ?? []).filter((item) =>
+        item.image_url.trim()
+      ),
       gcash_account_name: payload.gcash_account_name,
       gcash_number: payload.gcash_number,
       gcash_qr_url:
@@ -1179,6 +1182,9 @@ export function demoUpsertEventWithConfig(
       organizer_name: payload.organizer_name,
       organizer_contact: payload.organizer_contact,
       poster_url: payload.poster_url || "/images/event-tagaytay-sunrise.jpg",
+      entitlement_images: (payload.entitlement_images ?? []).filter((item) =>
+        item.image_url.trim()
+      ),
       gcash_account_name: payload.gcash_account_name,
       gcash_number: payload.gcash_number,
       gcash_qr_url:
