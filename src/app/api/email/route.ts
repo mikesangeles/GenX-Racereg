@@ -59,16 +59,19 @@ export async function POST(req: Request) {
     );
   }
 
+  const adminClient = createAdminSupabaseClient();
+
   if (type === "approved" || type === "rejected") {
     const authHeader = req.headers.get("authorization") || "";
     const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
       ? authHeader.slice(7).trim()
       : "";
 
+    const authClient = adminClient ?? supabase;
     const {
       data: { user }
     } = bearerToken
-      ? await supabase.auth.getUser(bearerToken)
+      ? await authClient.auth.getUser(bearerToken)
       : await supabase.auth.getUser();
 
     if (!user) {
@@ -78,7 +81,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const adminClient = createAdminSupabaseClient();
     if (adminClient) {
       const [{ data: profile }, { data: regRow }] = await Promise.all([
         adminClient
@@ -132,7 +134,11 @@ export async function POST(req: Request) {
     }
   }
 
-  const pass = await getRacePassByCode(registrationCode, eventSlug, supabase);
+  const pass = await getRacePassByCode(
+    registrationCode,
+    eventSlug,
+    adminClient ?? supabase
+  );
   if (!pass) {
     return NextResponse.json(
       { error: "Registration not found." },

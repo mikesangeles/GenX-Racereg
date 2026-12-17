@@ -273,6 +273,7 @@ export function EventRegistrationClient({
       }
       fetch("/api/email", {
         method: "POST",
+        keepalive: true,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "submitted",
