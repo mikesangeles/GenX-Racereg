@@ -313,7 +313,7 @@ export async function uploadDiscountIdImage(
   }
 
   const safeSlug = eventSlug.replace(/[^a-z0-9-]/gi, "-");
-  const filePath = `ids/${safeSlug}/${crypto.randomUUID()}.jpg`;
+  const filePath = `receipts/discount-ids/${safeSlug}/${crypto.randomUUID()}.jpg`;
   const { error } = await client.storage
     .from("race-receipts")
     .upload(filePath, compressed.blob, {
