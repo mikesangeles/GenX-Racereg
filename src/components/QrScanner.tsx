@@ -1,7 +1,7 @@
 "use client";
 
 import jsQR from "jsqr";
-import { Camera, CameraOff, QrCode, Search } from "lucide-react";
+import { Camera, CameraOff, ImageUp, QrCode, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractRegistrationCodeFromQr } from "@/lib/format";
 
@@ -14,12 +14,25 @@ interface QrScannerProps {
   placeholder?: string;
 }
 
+function decodeCanvasQr(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): string | null {
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const qr = jsQR(imgData.data, imgData.width, imgData.height, {
+    inversionAttempts: "attemptBoth"
+  });
+  return qr?.data ?? null;
+}
+
 export function QrScanner({
   onCodeDetected,
   placeholder = "GENX-XXXXXX"
 }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastDetectedRef = useRef<{ code: string; at: number }>({
@@ -29,6 +42,7 @@ export function QrScanner({
 
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  const [scanStatus, setScanStatus] = useState("");
   const [manualCode, setManualCode] = useState("");
 
   const stopCamera = useCallback(() => {
@@ -49,29 +63,32 @@ export function QrScanner({
   const emitCode = useCallback(
     (rawValue: string) => {
       const code = extractRegistrationCodeFromQr(rawValue);
-      if (!code) return;
+      if (!code) return false;
       const now = Date.now();
       if (
         lastDetectedRef.current.code === code &&
         now - lastDetectedRef.current.at < 1800
       ) {
-        return;
+        return true;
       }
       lastDetectedRef.current = { code, at: now };
+      setScanStatus(`Detected: ${code}`);
       onCodeDetected(code);
+      return true;
     },
     [onCodeDetected]
   );
 
   const startCamera = useCallback(async () => {
     setCameraError("");
+    setScanStatus("");
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices ||
       !navigator.mediaDevices.getUserMedia
     ) {
       setCameraError(
-        "Camera scanning requires HTTPS or a supported mobile browser. Use manual code lookup below."
+        "Camera scanning requires HTTPS or a supported mobile browser. Use Scan QR Photo or manual code lookup below."
       );
       return;
     }
@@ -87,23 +104,43 @@ export function QrScanner({
       });
       streamRef.current = stream;
 
+      const [videoTrack] = stream.getVideoTracks();
+      if (videoTrack && typeof videoTrack.applyConstraints === "function") {
+        videoTrack
+          .applyConstraints({
+            advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet]
+          })
+          .catch(() => {
+            // Ignore if browser does not support continuous focus constraint
+          });
+      }
+
       const video = videoRef.current;
       if (!video) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
+      video.setAttribute("playsinline", "true");
+      video.muted = true;
       video.srcObject = stream;
       await video.play();
       setScanning(true);
 
-      const BarcodeCtor = (
-        window as unknown as {
-          BarcodeDetector?: new (opts?: { formats?: string[] }) => BarcodeDetectorLike;
+      let detector: BarcodeDetectorLike | null = null;
+      try {
+        const BarcodeCtor = (
+          window as unknown as {
+            BarcodeDetector?: new (opts?: {
+              formats?: string[];
+            }) => BarcodeDetectorLike;
+          }
+        ).BarcodeDetector;
+        if (BarcodeCtor) {
+          detector = new BarcodeCtor({ formats: ["qr_code"] });
         }
-      ).BarcodeDetector;
-      const detector = BarcodeCtor
-        ? new BarcodeCtor({ formats: ["qr_code"] })
-        : null;
+      } catch {
+        detector = null;
+      }
 
       let lastFrameTime = 0;
 
@@ -112,40 +149,69 @@ export function QrScanner({
         const vid = videoRef.current;
 
         if (
-          vid.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA &&
-          timestamp - lastFrameTime > 150
+          vid.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+          vid.videoWidth > 0 &&
+          vid.videoHeight > 0 &&
+          timestamp - lastFrameTime > 120
         ) {
           lastFrameTime = timestamp;
+          let matched = false;
 
           if (detector) {
             try {
               const hits = await detector.detect(vid);
               if (hits.length > 0 && hits[0].rawValue) {
-                emitCode(hits[0].rawValue);
+                matched = emitCode(hits[0].rawValue);
               }
             } catch {
               // Fall through to canvas jsQR scan
             }
           }
 
-          const canvas = canvasRef.current;
-          if (canvas && vid.videoWidth > 0 && vid.videoHeight > 0) {
-            canvas.width = vid.videoWidth;
-            canvas.height = vid.videoHeight;
-            const ctx = canvas.getContext("2d", { willReadFrequently: true });
-            if (ctx) {
-              ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-              const imgData = ctx.getImageData(
-                0,
-                0,
-                canvas.width,
-                canvas.height
-              );
-              const qr = jsQR(imgData.data, imgData.width, imgData.height, {
-                inversionAttempts: "dontInvert"
-              });
-              if (qr?.data) {
-                emitCode(qr.data);
+          if (!matched) {
+            const canvas = canvasRef.current;
+            if (canvas) {
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              if (ctx) {
+                const vw = vid.videoWidth;
+                const vh = vid.videoHeight;
+
+                // 1. Fast sharp center-crop scan matching the aim reticle
+                const cropSize = Math.floor(Math.min(vw, vh) * 0.68);
+                const sx = Math.floor((vw - cropSize) / 2);
+                const sy = Math.floor((vh - cropSize) / 2);
+                const targetCrop = Math.min(480, cropSize);
+                canvas.width = targetCrop;
+                canvas.height = targetCrop;
+                ctx.drawImage(
+                  vid,
+                  sx,
+                  sy,
+                  cropSize,
+                  cropSize,
+                  0,
+                  0,
+                  targetCrop,
+                  targetCrop
+                );
+                const cropHit = decodeCanvasQr(ctx, targetCrop, targetCrop);
+                if (cropHit) {
+                  matched = emitCode(cropHit);
+                }
+
+                // 2. Downscaled full-frame fallback if QR is outside the center box
+                if (!matched) {
+                  const scale = Math.min(1, 640 / Math.max(vw, vh));
+                  const dw = Math.max(1, Math.floor(vw * scale));
+                  const dh = Math.max(1, Math.floor(vh * scale));
+                  canvas.width = dw;
+                  canvas.height = dh;
+                  ctx.drawImage(vid, 0, 0, dw, dh);
+                  const fullHit = decodeCanvasQr(ctx, dw, dh);
+                  if (fullHit) {
+                    emitCode(fullHit);
+                  }
+                }
               }
             }
           }
@@ -164,7 +230,7 @@ export function QrScanner({
           ? err.message
           : "Camera permission was denied or unavailable.";
       setCameraError(
-        `Could not start camera (${message}). Allow camera access or type the runner code manually below.`
+        `Could not start camera (${message}). Allow camera access, use Scan QR Photo, or type the runner code manually below.`
       );
     }
   }, [emitCode, stopCamera]);
@@ -175,10 +241,47 @@ export function QrScanner({
     };
   }, [stopCamera]);
 
+  const handlePhotoScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setCameraError("");
+    setScanStatus("Reading QR from image...");
+
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = canvasRef.current || document.createElement("canvas");
+      const maxDim = 1024;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const w = Math.max(1, Math.floor(bitmap.width * scale));
+      const h = Math.max(1, Math.floor(bitmap.height * scale));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) {
+        setCameraError("Could not read image canvas.");
+        return;
+      }
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      bitmap.close();
+      const raw = decodeCanvasQr(ctx, w, h);
+      if (!raw || !emitCode(raw)) {
+        setScanStatus("");
+        setCameraError(
+          "No valid GenX QR code found in that photo. Try a closer, clearer shot or enter the code manually."
+        );
+      }
+    } catch {
+      setScanStatus("");
+      setCameraError("Could not decode that image. Please try another photo.");
+    }
+  };
+
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = extractRegistrationCodeFromQr(manualCode);
     if (cleaned) {
+      setScanStatus(`Looked up: ${cleaned}`);
       onCodeDetected(cleaned);
     }
   };
@@ -193,7 +296,9 @@ export function QrScanner({
             muted
             autoPlay
             className={`w-full h-full object-cover ${
-              scanning ? "opacity-100" : "opacity-0 absolute inset-0 pointer-events-none"
+              scanning
+                ? "opacity-100"
+                : "opacity-0 absolute inset-0 pointer-events-none"
             }`}
           />
           <canvas ref={canvasRef} className="hidden" />
@@ -213,43 +318,75 @@ export function QrScanner({
               <p className="text-sm text-slate-300">
                 Works offline on race kit claiming day with instant verification.
               </p>
-              <button
-                type="button"
-                onClick={startCamera}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-semibold text-sm transition-colors duration-150"
-              >
-                <Camera className="w-4 h-4" />
-                Start Camera Scanner
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-semibold text-sm transition-colors duration-150"
+                >
+                  <Camera className="w-4 h-4" />
+                  Start Camera Scanner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-white font-semibold text-sm transition-colors duration-150"
+                >
+                  <ImageUp className="w-4 h-4" />
+                  Scan QR Photo
+                </button>
+              </div>
             </div>
           )}
         </div>
 
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handlePhotoScan}
+          className="hidden"
+          aria-label="Scan QR code from photo"
+        />
+
         <div className="px-4 py-3 bg-petroleum-900 border-t border-petroleum-800 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-slate-300">
-            {scanning
-              ? "Scanner active. Aim at runner QR code."
+            {scanStatus
+              ? scanStatus
+              : scanning
+              ? "Scanner active. Center the QR code inside the box."
               : "Camera standby."}
           </span>
-          {scanning ? (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={stopCamera}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-white text-sm font-medium transition-colors duration-150"
+              onClick={() => photoInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-slate-200 text-xs font-medium transition-colors duration-150"
             >
-              <CameraOff className="w-4 h-4" />
-              Stop Camera
+              <ImageUp className="w-3.5 h-3.5" />
+              Photo
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={startCamera}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-track-400 hover:bg-track-300 text-abyss text-sm font-semibold transition-colors duration-150"
-            >
-              <Camera className="w-4 h-4" />
-              Open Camera
-            </button>
-          )}
+            {scanning ? (
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-white text-sm font-medium transition-colors duration-150"
+              >
+                <CameraOff className="w-4 h-4" />
+                Stop Camera
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startCamera}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-track-400 hover:bg-track-300 text-abyss text-sm font-semibold transition-colors duration-150"
+              >
+                <Camera className="w-4 h-4" />
+                Open Camera
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
