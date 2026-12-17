@@ -1200,12 +1200,12 @@ export function OrganizerWorkspace({
                   <p>
                     Claiming:{" "}
                     <span className="font-semibold text-slate-900">
-                      {inspectReg.claiming_method === "ship"
+                      {inspectReg.claiming_method === "shipping"
                         ? "Ship Race Kit"
                         : "Booth Pickup"}
                     </span>
                   </p>
-                  {inspectReg.claiming_method === "ship" &&
+                  {inspectReg.claiming_method === "shipping" &&
                     inspectReg.shipping_address && (
                       <p className="text-xs bg-paper-50 border border-paper-200 rounded-lg p-2 text-slate-700">
                         <span className="font-semibold text-slate-900">

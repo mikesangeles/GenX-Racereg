@@ -293,8 +293,8 @@ export function EventRegistrationClient({
 
   const totalAdminFeePhp = event.admin_fee_php * runners.length;
   const shippingFeePhp =
-    event.shipping_enabled && claimingMethod === "ship"
-      ? event.shipping_fee_php
+    event.shipping_enabled && claimingMethod === "shipping"
+      ? (event.shipping_fee_php ?? 0)
       : 0;
   const totalFeePhp = totalRaceFeesPhp + totalAdminFeePhp + shippingFeePhp;
   const anyUploadingDiscount = runners.some((r) => r.uploading_discount);
@@ -470,7 +470,7 @@ export function EventRegistrationClient({
 
     if (
       event.shipping_enabled &&
-      claimingMethod === "ship" &&
+      claimingMethod === "shipping" &&
       shippingAddress.trim().length < 8
     ) {
       setSubmitError(
@@ -504,7 +504,7 @@ export function EventRegistrationClient({
         waiver_accepted_at: waiverTimestamp,
         claiming_method: event.shipping_enabled ? claimingMethod : "pickup",
         shipping_address:
-          event.shipping_enabled && claimingMethod === "ship"
+          event.shipping_enabled && claimingMethod === "shipping"
             ? shippingAddress.trim()
             : "",
         runners: runners.map((r) => ({
@@ -1328,7 +1328,7 @@ export function EventRegistrationClient({
 
                   <label
                     className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
-                      claimingMethod === "ship"
+                      claimingMethod === "shipping"
                         ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
                         : "bg-white border-paper-200 hover:border-slate-300"
                     }`}
@@ -1336,8 +1336,8 @@ export function EventRegistrationClient({
                     <input
                       type="radio"
                       name="claiming_method"
-                      checked={claimingMethod === "ship"}
-                      onChange={() => setClaimingMethod("ship")}
+                      checked={claimingMethod === "shipping"}
+                      onChange={() => setClaimingMethod("shipping")}
                       className="sr-only"
                     />
                     <div className="flex items-center justify-between">
@@ -1345,7 +1345,7 @@ export function EventRegistrationClient({
                         Ship Race Kit
                       </span>
                       <span className="font-extrabold text-slate-900 tabular-nums">
-                        +{formatPhp(event.shipping_fee_php)}
+                        +{formatPhp((event.shipping_fee_php ?? 0))}
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-1">
@@ -1354,7 +1354,7 @@ export function EventRegistrationClient({
                   </label>
                 </div>
 
-                {claimingMethod === "ship" && (
+                {claimingMethod === "shipping" && (
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       Complete Delivery Address &amp; Landmark *

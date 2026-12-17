@@ -210,10 +210,10 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
               <p className="text-slate-700">
                 Kit Claiming:{" "}
                 <span className="font-semibold text-slate-900">
-                  {pass.claiming_method === "ship" ? "Ship Race Kit" : "Booth Pickup"}
+                  {pass.claiming_method === "shipping" ? "Ship Race Kit" : "Booth Pickup"}
                 </span>
               </p>
-              {pass.claiming_method === "ship" && pass.shipping_address && (
+              {pass.claiming_method === "shipping" && pass.shipping_address && (
                 <p className="text-xs text-slate-600">
                   Delivery: {pass.shipping_address}
                 </p>
