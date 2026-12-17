@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Copy, KeyRound, UserPlus } from "lucide-react";
+import { Check, Copy, KeyRound, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import {
   createOrganizerAccount,
+  deleteOrganizerAccount,
   updateOrganizerAssignments
 } from "@/lib/data-service";
 import type { EventWithConfig, OrganizerAccount } from "@/lib/types";
@@ -44,6 +45,8 @@ export function OrganizerManager({
   const [copiedCreds, setCopiedCreds] = useState(false);
   const [savingAssignmentId, setSavingAssignmentId] = useState("");
   const [savedAssignmentId, setSavedAssignmentId] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
   const [assignmentError, setAssignmentError] = useState("");
   const [draftAssignments, setDraftAssignments] = useState<
     Record<string, string[]>
@@ -141,6 +144,22 @@ export function OrganizerManager({
       );
     } finally {
       setSavingAssignmentId("");
+    }
+  };
+
+  const handleDeleteOrganizer = async (org: OrganizerAccount) => {
+    setAssignmentError("");
+    setDeletingId(org.id);
+    try {
+      await deleteOrganizerAccount(org.id);
+      setConfirmDeleteId("");
+      await onChanged();
+    } catch (err) {
+      setAssignmentError(
+        err instanceof Error ? err.message : "Could not remove organizer."
+      );
+    } finally {
+      setDeletingId("");
     }
   };
 
@@ -308,6 +327,8 @@ export function OrganizerManager({
               const currentIds = getCurrentIds(org);
               const isSaving = savingAssignmentId === org.id;
               const isSaved = savedAssignmentId === org.id;
+              const isConfirmingDelete = confirmDeleteId === org.id;
+              const isDeleting = deletingId === org.id;
               return (
                 <div
                   key={org.id}
@@ -320,23 +341,56 @@ export function OrganizerManager({
                       </p>
                       <p className="text-sm text-slate-600">{org.email}</p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => saveAssignments(org)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50 ${
-                        isSaved
-                          ? "bg-emerald-700 hover:bg-emerald-800"
-                          : "bg-abyss hover:bg-petroleum-800"
-                      }`}
-                    >
-                      {isSaved && <Check className="w-3.5 h-3.5" />}
-                      {isSaving
-                        ? "Saving..."
-                        : isSaved
-                        ? "Saved"
-                        : "Save access"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isSaving || isDeleting}
+                        onClick={() => saveAssignments(org)}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50 ${
+                          isSaved
+                            ? "bg-emerald-700 hover:bg-emerald-800"
+                            : "bg-abyss hover:bg-petroleum-800"
+                        }`}
+                      >
+                        {isSaved && <Check className="w-3.5 h-3.5" />}
+                        {isSaving
+                          ? "Saving..."
+                          : isSaved
+                          ? "Saved"
+                          : "Save access"}
+                      </button>
+
+                      {isConfirmingDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => handleDeleteOrganizer(org)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                          >
+                            {isDeleting ? "Removing..." : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmDeleteId("")}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-paper-50 text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isSaving || isDeleting}
+                          onClick={() => setConfirmDeleteId(org.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-2">

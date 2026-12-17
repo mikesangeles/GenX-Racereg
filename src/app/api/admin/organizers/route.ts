@@ -250,3 +250,77 @@ export async function PATCH(req: Request) {
 
   return NextResponse.json({ organizer });
 }
+
+export async function DELETE(req: Request) {
+  const auth = await assertSuperAdmin();
+  if (!auth.ok) return auth.error;
+
+  const client = auth.supabase;
+  const url = new URL(req.url);
+  let userId = (url.searchParams.get("user_id") ?? "").trim();
+
+  if (!userId) {
+    try {
+      const body = (await req.json()) as { user_id?: string };
+      userId = (body.user_id ?? "").trim();
+    } catch {
+      // Ignore empty body
+    }
+  }
+
+  if (!userId) {
+    return NextResponse.json(
+      { error: "user_id is required." },
+      { status: 400 }
+    );
+  }
+
+  const { data: profile, error: profErr } = await client
+    .from("profiles")
+    .select("id, role")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profErr) {
+    return NextResponse.json({ error: profErr.message }, { status: 500 });
+  }
+  if (profile?.role === "super_admin") {
+    return NextResponse.json(
+      { error: "Cannot delete a super_admin account." },
+      { status: 403 }
+    );
+  }
+
+  const { error: unassignErr } = await client
+    .from("event_organizers")
+    .delete()
+    .eq("user_id", userId);
+  if (unassignErr) {
+    return NextResponse.json({ error: unassignErr.message }, { status: 500 });
+  }
+
+  await client
+    .from("registrations")
+    .update({ approved_by: null })
+    .eq("approved_by", userId);
+
+  await client
+    .from("registrations")
+    .update({ kit_claimed_by: null })
+    .eq("kit_claimed_by", userId);
+
+  const { error: profDelErr } = await client
+    .from("profiles")
+    .delete()
+    .eq("id", userId);
+  if (profDelErr) {
+    return NextResponse.json({ error: profDelErr.message }, { status: 500 });
+  }
+
+  const { error: authDelErr } = await client.auth.admin.deleteUser(userId);
+  if (authDelErr) {
+    return NextResponse.json({ error: authDelErr.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, deleted_user_id: userId });
+}

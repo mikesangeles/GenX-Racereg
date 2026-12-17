@@ -1431,3 +1431,9 @@ export function demoUpdateOrganizerAssignments(
   writeDemoState(state);
   return state.organizers[idx];
 }
+
+export function demoDeleteOrganizerAccount(userId: string): void {
+  const state = readDemoState();
+  state.organizers = state.organizers.filter((o) => o.id !== userId);
+  writeDemoState(state);
+}

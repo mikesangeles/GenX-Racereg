@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   demoApproveRegistration,
   demoCreateOrganizerAccount,
+  demoDeleteOrganizerAccount,
   demoGetEventAvailability,
   demoGetEventBySlug,
   demoListAllEvents,
@@ -844,4 +845,20 @@ export async function updateOrganizerAssignments(
     throw new Error(json.error || "Could not update organizer assignments.");
   }
   return json.organizer;
+}
+
+export async function deleteOrganizerAccount(userId: string): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    demoDeleteOrganizerAccount(userId);
+    return;
+  }
+
+  const res = await fetch(
+    `/api/admin/organizers?user_id=${encodeURIComponent(userId)}`,
+    { method: "DELETE" }
+  );
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not remove organizer login.");
+  }
 }
