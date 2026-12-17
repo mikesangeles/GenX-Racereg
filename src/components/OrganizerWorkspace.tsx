@@ -233,30 +233,45 @@ export function OrganizerWorkspace({
     ) => {
       try {
         const supabase = createBrowserSupabaseClient();
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json"
-        };
-        if (supabase) {
-          const {
-            data: { session }
-          } = await supabase.auth.getSession();
-          if (session?.access_token) {
-            headers.Authorization = `Bearer ${session.access_token}`;
+        const postEmail = async (forceRefresh: boolean) => {
+          const headers: Record<string, string> = {
+            "Content-Type": "application/json"
+          };
+          if (supabase) {
+            if (forceRefresh) {
+              const { data } = await supabase.auth.refreshSession();
+              if (data.session?.access_token) {
+                headers.Authorization = `Bearer ${data.session.access_token}`;
+              }
+            } else {
+              const {
+                data: { session }
+              } = await supabase.auth.getSession();
+              if (session?.access_token) {
+                headers.Authorization = `Bearer ${session.access_token}`;
+              }
+            }
           }
+          return fetch("/api/email", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              type,
+              registrationCode,
+              eventSlug: activeEvent?.slug
+            })
+          });
+        };
+
+        let res = await postEmail(false);
+        if (res.status === 401 && supabase) {
+          res = await postEmail(true);
         }
 
-        const res = await fetch("/api/email", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            type,
-            registrationCode,
-            eventSlug: activeEvent?.slug
-          })
-        });
         const json = (await res.json().catch(() => ({}))) as {
           sent?: boolean;
           skipped?: boolean;
+          reason?: string;
           error?: string;
         };
 
@@ -271,6 +286,13 @@ export function OrganizerWorkspace({
             text: `${
               type === "approved" ? "Approval" : "Rejection"
             } email sent to ${runnerEmail}.`
+          });
+        } else {
+          setEmailNotice({
+            kind: "warning",
+            text: `Saved status, but email was not sent: ${
+              json.reason || "Email service skipped sending."
+            }`
           });
         }
       } catch {
@@ -1174,12 +1196,24 @@ export function OrganizerWorkspace({
                   />
                 </div>
 
-                <div className="flex gap-2">
+                {emailNotice && (
+                  <div
+                    className={`rounded-xl border p-3 text-xs font-medium ${
+                      emailNotice.kind === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : "bg-amber-50 border-amber-200 text-amber-900"
+                    }`}
+                  >
+                    {emailNotice.text}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={processingId === inspectReg.id}
                     onClick={() => handleApprove(inspectReg, bibInput)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     Approve &amp; Assign Bib
@@ -1189,12 +1223,36 @@ export function OrganizerWorkspace({
                       type="button"
                       disabled={claimingId === inspectReg.id}
                       onClick={() => handleClaimKit(inspectReg)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
                     >
                       Mark Kit Claimed ✓
                     </button>
                   )}
                 </div>
+
+                {(inspectReg.status === "approved" ||
+                  inspectReg.status === "rejected") && (
+                  <button
+                    type="button"
+                    disabled={processingId === inspectReg.id}
+                    onClick={() =>
+                      sendStaffEmailNotification(
+                        inspectReg.status === "approved"
+                          ? "approved"
+                          : "rejected",
+                        inspectReg.registration_code,
+                        inspectReg.email
+                      )
+                    }
+                    className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-white hover:bg-paper-100 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                  >
+                    Resend{" "}
+                    {inspectReg.status === "approved"
+                      ? "Approval"
+                      : "Rejection"}{" "}
+                    Email to {inspectReg.email}
+                  </button>
+                )}
 
                 <div className="pt-3 border-t border-paper-200 space-y-2">
                   <label className="block text-xs font-semibold text-slate-600">
