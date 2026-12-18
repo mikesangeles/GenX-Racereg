@@ -64,9 +64,6 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
     );
   }, [events, searchQuery]);
 
-  const primarySlug =
-    events[0]?.slug || "tagaytay-ridge-sunrise-run";
-
   return (
     <div className="flex flex-col">
       <section className="relative bg-abyss text-white overflow-hidden">
@@ -86,10 +83,10 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
           </p>
           <div className="pt-2">
             <Link
-              href={`/r/${primarySlug}`}
+              href="/onboard"
               className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-base transition-colors duration-150"
             >
-              Try live race page
+              Submit Race Details &amp; Assets
               <ArrowRight className="w-5 h-5" />
             </Link>
           </div>
