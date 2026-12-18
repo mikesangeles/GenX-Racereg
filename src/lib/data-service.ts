@@ -13,6 +13,7 @@ import {
   demoMarkKitClaimed,
   demoRejectRegistration,
   demoDeleteEvent,
+  demoDeleteOnboardingSubmission,
   demoListOnboardingSubmissions,
   demoSubmitGroupRegistration,
   demoSubmitOnboarding,
@@ -1110,6 +1111,22 @@ export async function updateOnboardingStatus(
   const json = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) {
     throw new Error(json.error || "Could not update onboarding status.");
+  }
+}
+
+export async function deleteOnboardingSubmission(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    demoDeleteOnboardingSubmission(id);
+    return;
+  }
+
+  const res = await fetch(
+    `/api/onboarding?id=${encodeURIComponent(id)}`,
+    { method: "DELETE" }
+  );
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not delete onboarding submission.");
   }
 }
 

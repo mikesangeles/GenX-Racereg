@@ -1746,3 +1746,11 @@ export function demoUpdateOnboardingStatus(
   writeDemoState(state);
 }
 
+export function demoDeleteOnboardingSubmission(id: string): void {
+  const state = readDemoState();
+  state.onboarding_submissions = (state.onboarding_submissions ?? []).filter(
+    (item) => item.id !== id
+  );
+  writeDemoState(state);
+}
+

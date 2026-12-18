@@ -90,6 +90,27 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
+export async function DELETE(req: NextRequest) {
+  const auth = await assertSuperAdmin();
+  if (!auth.ok) return auth.error;
+
+  const id = req.nextUrl.searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json({ error: "id is required." }, { status: 400 });
+  }
+
+  const { error } = await auth.supabase
+    .from("onboarding_submissions")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
 export async function POST(req: NextRequest) {
   const admin = createAdminSupabaseClient();
   if (!admin) {
