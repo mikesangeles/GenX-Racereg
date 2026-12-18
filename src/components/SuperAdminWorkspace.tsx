@@ -792,11 +792,34 @@ export function SuperAdminWorkspace({
                               Needs Free Poster + 15s Teaser
                             </span>
                           )}
+                          {sub.agreement_accepted && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                              Agreement Signed{" "}
+                              {sub.agreement_accepted_at
+                                ? `(${formatTimestamp(
+                                    sub.agreement_accepted_at
+                                  )})`
+                                : "✓"}
+                            </span>
+                          )}
                         </div>
                         <p className="text-sm text-slate-700">
                           <strong>{sub.organizer_name}</strong> ·{" "}
                           {sub.organizer_email} · {sub.organizer_contact}
                         </p>
+                        {sub.organizer_messenger_url && (
+                          <p className="text-xs">
+                            <a
+                              href={sub.organizer_messenger_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-gcash-dark hover:underline"
+                            >
+                              Message Organizer on Messenger / FB
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </p>
+                        )}
                         <p className="text-xs text-slate-500">
                           {sub.event_date
                             ? formatEventDate(sub.event_date)
@@ -849,9 +872,27 @@ export function SuperAdminWorkspace({
 
                     {(sub.poster_url ||
                       sub.gcash_qr_url ||
+                      sub.organizer_id_url ||
                       (sub.entitlement_images &&
                         sub.entitlement_images.length > 0)) && (
                       <div className="flex flex-wrap gap-3 pt-1">
+                        {sub.organizer_id_url && (
+                          <a
+                            href={sub.organizer_id_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-xl border border-emerald-200 p-1.5 bg-emerald-50 text-center"
+                          >
+                            <img
+                              src={sub.organizer_id_url}
+                              alt="Organizer Valid ID"
+                              className="w-20 h-20 object-cover rounded-lg"
+                            />
+                            <span className="block text-xs font-semibold text-emerald-900 mt-1">
+                              Gov ID
+                            </span>
+                          </a>
+                        )}
                         {sub.poster_url && (
                           <a
                             href={sub.poster_url}

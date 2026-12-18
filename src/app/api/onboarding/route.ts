@@ -120,6 +120,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (!body.agreement_accepted || !body.agreement_accepted_at) {
+    return NextResponse.json(
+      { error: "Please accept the Organizer Terms & Billing Agreement." },
+      { status: 400 }
+    );
+  }
+
   const baseSlug = slugify(body.event_title) || `race-${Date.now()}`;
   const { data: existingSlug } = await admin
     .from("events")
@@ -219,6 +226,8 @@ export async function POST(req: NextRequest) {
       organizer_name: body.organizer_name.trim(),
       organizer_email: body.organizer_email.trim().toLowerCase(),
       organizer_contact: body.organizer_contact?.trim() || "",
+      organizer_messenger_url: body.organizer_messenger_url?.trim() || "",
+      organizer_id_url: body.organizer_id_url?.trim() || "",
       event_title: body.event_title.trim(),
       event_date: eventDateIso,
       venue: body.venue.trim(),
@@ -228,6 +237,8 @@ export async function POST(req: NextRequest) {
       poster_url: body.poster_url?.trim() || "",
       gcash_qr_url: body.gcash_qr_url?.trim() || "",
       entitlement_images: body.entitlement_images ?? [],
+      agreement_accepted: true,
+      agreement_accepted_at: body.agreement_accepted_at,
       status: "pending"
     })
     .select("*")
@@ -241,12 +252,14 @@ export async function POST(req: NextRequest) {
     organizerName: body.organizer_name.trim(),
     organizerEmail: body.organizer_email.trim().toLowerCase(),
     organizerContact: body.organizer_contact?.trim() || "",
+    organizerMessengerUrl: body.organizer_messenger_url?.trim() || "",
     eventTitle: body.event_title.trim(),
     eventDate: eventDateIso,
     venue: body.venue.trim(),
     city: body.city.trim(),
     requestPromoKit: Boolean(body.request_promo_kit),
     notes: body.notes?.trim() || "",
+    agreementAcceptedAt: body.agreement_accepted_at,
     requestOrigin: req.nextUrl.origin
   }).catch(() => {
     // Non-blocking email notification
