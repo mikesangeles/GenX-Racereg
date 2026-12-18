@@ -7,6 +7,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Inbox,
   PlusCircle,
   Receipt,
   RefreshCw,
@@ -20,19 +21,24 @@ import {
   deleteEventById,
   listAllEventsForAdmin,
   listEventRegistrations,
+  listOnboardingSubmissions,
   listOrganizers,
   updateEventPlatformFeePaid,
-  updateEventStatus
+  updateEventStatus,
+  updateOnboardingStatus
 } from "@/lib/data-service";
 import {
   buildEventEarningsCsv,
   buildOrganizerInvoiceText,
   formatEventDate,
-  formatPhp
+  formatPhp,
+  formatTimestamp
 } from "@/lib/format";
 import type {
   EventBillingRow,
   EventWithConfig,
+  OnboardingStatus,
+  OnboardingSubmissionRecord,
   OrganizerAccount,
   RegistrationRecord
 } from "@/lib/types";
@@ -50,12 +56,15 @@ export function SuperAdminWorkspace({
   staffUserId
 }: SuperAdminWorkspaceProps) {
   const [section, setSection] = useState<
-    "billing" | "editor" | "organizers" | "registrations"
+    "billing" | "onboarding" | "editor" | "organizers" | "registrations"
   >("billing");
 
   const [events, setEvents] = useState<EventWithConfig[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [organizers, setOrganizers] = useState<OrganizerAccount[]>([]);
+  const [onboardingList, setOnboardingList] = useState<
+    OnboardingSubmissionRecord[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -79,15 +88,17 @@ export function SuperAdminWorkspace({
     setLoading(true);
     setError("");
     try {
-      const [evList, regList, orgList] = await Promise.all([
+      const [evList, regList, orgList, onbList] = await Promise.all([
         listAllEventsForAdmin(),
         listEventRegistrations(),
-        listOrganizers().catch(() => [])
+        listOrganizers().catch(() => []),
+        listOnboardingSubmissions().catch(() => [])
       ]);
       if (requestId !== requestIdRef.current) return;
       setEvents(evList);
       setRegistrations(regList);
       setOrganizers(orgList);
+      setOnboardingList(onbList);
       setManageEventId((prev) => prev || evList[0]?.id || "");
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
@@ -294,6 +305,26 @@ export function SuperAdminWorkspace({
           >
             <Receipt className="w-4 h-4" />
             Billing &amp; Events
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "onboarding"}
+            onClick={() => setSection("onboarding")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+              section === "onboarding"
+                ? "bg-abyss text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Inbox className="w-4 h-4" />
+            Onboarding
+            {onboardingList.filter((o) => o.status === "pending").length > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-track-400 text-abyss text-xs font-extrabold">
+                {onboardingList.filter((o) => o.status === "pending").length}
+              </span>
+            )}
           </button>
 
           <button
@@ -686,6 +717,200 @@ export function SuperAdminWorkspace({
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {section === "onboarding" && (
+        <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display font-bold text-2xl text-slate-900">
+                Organizer Onboarding Requests
+              </h2>
+              <p className="text-xs text-slate-500">
+                Submissions from /onboard automatically create a Draft event ready for your review.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    `${window.location.origin}/onboard`
+                  );
+                  setCopiedId("onboard-link");
+                  setTimeout(() => setCopiedId(""), 2200);
+                } catch {
+                  // Ignore
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-track-300 text-xs font-bold transition-colors duration-150"
+            >
+              {copiedId === "onboard-link" ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              {copiedId === "onboard-link"
+                ? "Copied /onboard link"
+                : "Copy /onboard Share Link"}
+            </button>
+          </div>
+
+          {onboardingList.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-600">
+              No onboarding submissions yet. Share your <code>/onboard</code> link with organizers to receive their assets and event details automatically.
+            </div>
+          ) : (
+            <div className="divide-y divide-paper-200">
+              {onboardingList.map((sub) => {
+                const draftEvent = sub.event_id
+                  ? events.find((e) => e.id === sub.event_id)
+                  : undefined;
+
+                return (
+                  <div key={sub.id} className="p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-lg font-bold text-slate-900">
+                            {sub.event_title}
+                          </h3>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
+                              sub.status === "pending"
+                                ? "bg-amber-100 text-amber-900"
+                                : sub.status === "published"
+                                ? "bg-emerald-100 text-emerald-900"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {sub.status}
+                          </span>
+                          {sub.request_promo_kit && (
+                            <span className="px-2 py-0.5 rounded-full bg-track-300/30 text-track-800 text-xs font-bold">
+                              Needs Free Poster + 15s Teaser
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-slate-700">
+                          <strong>{sub.organizer_name}</strong> ·{" "}
+                          {sub.organizer_email} · {sub.organizer_contact}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {sub.event_date
+                            ? formatEventDate(sub.event_date)
+                            : "TBD"}{" "}
+                          · {sub.venue}, {sub.city} · Submitted{" "}
+                          {formatTimestamp(sub.created_at)}
+                        </p>
+                        {sub.notes && (
+                          <p className="text-xs bg-paper-50 border border-paper-200 rounded-lg p-2.5 text-slate-700 mt-1">
+                            <strong>Notes:</strong> {sub.notes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {draftEvent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingEvent(draftEvent);
+                              setSection("editor");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-bold"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            Open Draft in Editor
+                          </button>
+                        )}
+                        {(["reviewed", "published"] as OnboardingStatus[]).map(
+                          (nextStatus) =>
+                            sub.status !== nextStatus && (
+                              <button
+                                key={nextStatus}
+                                type="button"
+                                onClick={async () => {
+                                  await updateOnboardingStatus(
+                                    sub.id,
+                                    nextStatus
+                                  );
+                                  await refreshAll();
+                                }}
+                                className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-paper-50 text-slate-700 text-xs font-semibold capitalize"
+                              >
+                                Mark {nextStatus}
+                              </button>
+                            )
+                        )}
+                      </div>
+                    </div>
+
+                    {(sub.poster_url ||
+                      sub.gcash_qr_url ||
+                      (sub.entitlement_images &&
+                        sub.entitlement_images.length > 0)) && (
+                      <div className="flex flex-wrap gap-3 pt-1">
+                        {sub.poster_url && (
+                          <a
+                            href={sub.poster_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-xl border border-paper-200 p-1.5 bg-paper-50 text-center"
+                          >
+                            <img
+                              src={sub.poster_url}
+                              alt="Poster"
+                              className="w-20 h-20 object-cover rounded-lg"
+                            />
+                            <span className="block text-xs font-semibold text-slate-700 mt-1">
+                              Poster
+                            </span>
+                          </a>
+                        )}
+                        {sub.gcash_qr_url && (
+                          <a
+                            href={sub.gcash_qr_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-xl border border-blue-200 p-1.5 bg-gcash-soft text-center"
+                          >
+                            <img
+                              src={sub.gcash_qr_url}
+                              alt="GCash QR"
+                              className="w-20 h-20 object-contain rounded-lg bg-white"
+                            />
+                            <span className="block text-xs font-semibold text-gcash-dark mt-1">
+                              GCash QR
+                            </span>
+                          </a>
+                        )}
+                        {sub.entitlement_images?.map((img, i) => (
+                          <a
+                            key={`sub-img-${i}`}
+                            href={img.image_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-xl border border-paper-200 p-1.5 bg-paper-50 text-center"
+                          >
+                            <img
+                              src={img.image_url}
+                              alt={img.label}
+                              className="w-20 h-20 object-cover rounded-lg"
+                            />
+                            <span className="block text-xs font-semibold text-slate-700 mt-1 truncate max-w-[80px]">
+                              {img.label}
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

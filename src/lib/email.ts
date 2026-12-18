@@ -318,3 +318,125 @@ export async function sendPasswordResetEmail(
 
   return { sent: true };
 }
+
+export async function sendOnboardingNotificationEmails(params: {
+  organizerName: string;
+  organizerEmail: string;
+  organizerContact: string;
+  eventTitle: string;
+  eventDate: string;
+  venue: string;
+  city: string;
+  requestPromoKit: boolean;
+  notes: string;
+  requestOrigin?: string;
+}): Promise<{ sent: boolean }> {
+  const cfg = getGmailConfig();
+  if (!cfg.configured) {
+    return { sent: false };
+  }
+
+  const siteUrl = getBaseSiteUrl(params.requestOrigin);
+  const adminUrl = `${siteUrl}/admin`;
+  const superAdminEmail =
+    sanitizeEnvValue(process.env.SUPER_ADMIN_EMAIL) || cfg.user;
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    }
+  });
+
+  const adminSubject = `[GenX-Racereg] New Organizer Onboarding: ${params.eventTitle}`;
+  const adminHtml = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#F5F8FA;padding:24px 12px;color:#0F172A;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #D5E2EA;border-radius:16px;overflow:hidden;">
+      <div style="background:#04151E;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:13px;font-weight:700;color:#7CEEF2;">GenX-Racereg Onboarding Alert</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(
+          params.eventTitle
+        )}</div>
+      </div>
+      <div style="padding:24px;font-size:14px;line-height:1.5;color:#334155;">
+        <p style="margin:0 0 12px;">A new race organizer submitted their details and assets. A <strong>Draft Event</strong> has been created automatically in your Super Admin portal.</p>
+        <p style="margin:4px 0;"><strong>Organizer:</strong> ${escapeHtml(
+          params.organizerName
+        )}</p>
+        <p style="margin:4px 0;"><strong>Email:</strong> ${escapeHtml(
+          params.organizerEmail
+        )}</p>
+        <p style="margin:4px 0;"><strong>Contact / FB:</strong> ${escapeHtml(
+          params.organizerContact || "N/A"
+        )}</p>
+        <p style="margin:4px 0;"><strong>Date:</strong> ${escapeHtml(
+          formatEventDate(params.eventDate)
+        )}</p>
+        <p style="margin:4px 0;"><strong>Venue:</strong> ${escapeHtml(
+          `${params.venue}, ${params.city}`
+        )}</p>
+        <p style="margin:4px 0;"><strong>Free Poster + 15s Video Teaser Requested:</strong> ${
+          params.requestPromoKit ? "YES" : "No"
+        }</p>
+        ${
+          params.notes
+            ? `<p style="margin:10px 0 0;"><strong>Notes:</strong> ${escapeHtml(
+                params.notes
+              )}</p>`
+            : ""
+        }
+        <div style="margin-top:20px;">
+          <a href="${escapeHtml(
+            adminUrl
+          )}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#04151E;color:#4AE3E8;font-size:14px;font-weight:700;text-decoration:none;">Review Draft in /admin</a>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  const orgSubject = `We received your race setup request: ${params.eventTitle}`;
+  const orgHtml = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#F5F8FA;padding:24px 12px;color:#0F172A;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #D5E2EA;border-radius:16px;overflow:hidden;">
+      <div style="background:#04151E;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:13px;font-weight:700;color:#7CEEF2;">GenX-Racereg by GEN-X RUNNING</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">Onboarding Request Received</div>
+      </div>
+      <div style="padding:24px;font-size:14px;line-height:1.5;color:#334155;">
+        <p style="margin:0 0 12px;">Hi <strong>${escapeHtml(
+          params.organizerName
+        )}</strong>,</p>
+        <p style="margin:0 0 12px;">We have received your race details and uploaded assets for <strong>${escapeHtml(
+          params.eventTitle
+        )}</strong>. Our team is reviewing your draft page and will send your live registration link and organizer login shortly.</p>
+        ${
+          params.requestPromoKit
+            ? `<p style="margin:0 0 12px;">Because you requested our <strong>Free Onboarding Bonus</strong>, we will also prepare your custom Event Poster (with embedded QR code) and 15-second video teaser.</p>`
+            : ""
+        }
+        <p style="margin:0;color:#64748B;font-size:12px;">Need to send extra files? Reply to this email or message us at fb.com/RunStrumVlog.</p>
+      </div>
+    </div>
+  </div>`;
+
+  await Promise.allSettled([
+    transporter.sendMail({
+      from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+      to: superAdminEmail,
+      subject: adminSubject,
+      html: adminHtml
+    }),
+    transporter.sendMail({
+      from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+      to: params.organizerEmail,
+      subject: orgSubject,
+      html: orgHtml
+    })
+  ]);
+
+  return { sent: true };
+}
+
