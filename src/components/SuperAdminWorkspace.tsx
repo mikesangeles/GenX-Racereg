@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   deleteEventById,
+  deleteOnboardingSubmission,
   listAllEventsForAdmin,
   listEventRegistrations,
   listOnboardingSubmissions,
@@ -79,6 +80,9 @@ export function SuperAdminWorkspace({
   const [archivingEventId, setArchivingEventId] = useState("");
   const [confirmDeleteEventId, setConfirmDeleteEventId] = useState("");
   const [deletingEventId, setDeletingEventId] = useState("");
+  const [confirmDeleteOnboardingId, setConfirmDeleteOnboardingId] =
+    useState("");
+  const [deletingOnboardingId, setDeletingOnboardingId] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [excludePastEvents, setExcludePastEvents] = useState(false);
   const requestIdRef = useRef(0);
@@ -936,6 +940,54 @@ export function SuperAdminWorkspace({
                                 Mark {nextStatus}
                               </button>
                             )
+                        )}
+                        {confirmDeleteOnboardingId === sub.id ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={deletingOnboardingId === sub.id}
+                              onClick={async () => {
+                                setDeletingOnboardingId(sub.id);
+                                setError("");
+                                try {
+                                  await deleteOnboardingSubmission(sub.id);
+                                  setConfirmDeleteOnboardingId("");
+                                  await refreshAll();
+                                } catch (err) {
+                                  setError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Could not delete onboarding submission."
+                                  );
+                                } finally {
+                                  setDeletingOnboardingId("");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold disabled:opacity-50"
+                            >
+                              {deletingOnboardingId === sub.id
+                                ? "Deleting..."
+                                : "Confirm Delete"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingOnboardingId === sub.id}
+                              onClick={() => setConfirmDeleteOnboardingId("")}
+                              className="px-3 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-paper-50 text-xs font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={deletingOnboardingId === sub.id}
+                            onClick={() => setConfirmDeleteOnboardingId(sub.id)}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-semibold disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete
+                          </button>
                         )}
                       </div>
                     </div>
