@@ -5,6 +5,8 @@ create table if not exists public.onboarding_submissions (
   organizer_name text not null,
   organizer_email text not null,
   organizer_contact text not null default '',
+  organizer_messenger_url text not null default '',
+  organizer_id_url text not null default '',
   event_title text not null,
   event_date timestamptz,
   venue text not null default '',
@@ -14,6 +16,8 @@ create table if not exists public.onboarding_submissions (
   poster_url text not null default '',
   gcash_qr_url text not null default '',
   entitlement_images jsonb not null default '[]'::jsonb,
+  agreement_accepted boolean not null default false,
+  agreement_accepted_at timestamptz,
   status text not null default 'pending' check (status in ('pending', 'reviewed', 'published')),
   created_at timestamptz not null default now()
 );

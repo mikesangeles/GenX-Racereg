@@ -1705,6 +1705,8 @@ export function demoSubmitOnboarding(payload: CreateOnboardingPayload): {
     organizer_name: payload.organizer_name.trim(),
     organizer_email: payload.organizer_email.trim().toLowerCase(),
     organizer_contact: payload.organizer_contact.trim(),
+    organizer_messenger_url: payload.organizer_messenger_url.trim(),
+    organizer_id_url: payload.organizer_id_url.trim(),
     event_title: payload.event_title.trim(),
     event_date: payload.event_date || null,
     venue: payload.venue.trim(),
@@ -1714,6 +1716,8 @@ export function demoSubmitOnboarding(payload: CreateOnboardingPayload): {
     poster_url: payload.poster_url.trim(),
     gcash_qr_url: payload.gcash_qr_url.trim(),
     entitlement_images: payload.entitlement_images,
+    agreement_accepted: Boolean(payload.agreement_accepted),
+    agreement_accepted_at: payload.agreement_accepted_at || null,
     status: "pending",
     created_at: new Date().toISOString()
   };

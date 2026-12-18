@@ -1014,7 +1014,7 @@ export async function deleteEventById(eventId: string): Promise<void> {
 
 export async function uploadOnboardingAsset(
   file: File,
-  folder: "posters" | "gcash-qr" | "entitlements"
+  folder: "posters" | "gcash-qr" | "entitlements" | "ids"
 ): Promise<string> {
   const compressed = await compressImageFile(file, 1600, 0.85);
   const client = getClientOrNull();

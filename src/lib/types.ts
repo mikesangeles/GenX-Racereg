@@ -317,6 +317,8 @@ export interface OnboardingSubmissionRecord {
   organizer_name: string;
   organizer_email: string;
   organizer_contact: string;
+  organizer_messenger_url: string;
+  organizer_id_url: string;
   event_title: string;
   event_date: string | null;
   venue: string;
@@ -326,6 +328,8 @@ export interface OnboardingSubmissionRecord {
   poster_url: string;
   gcash_qr_url: string;
   entitlement_images: EntitlementImage[];
+  agreement_accepted: boolean;
+  agreement_accepted_at: string | null;
   status: OnboardingStatus;
   created_at: string;
 }
@@ -334,6 +338,8 @@ export interface CreateOnboardingPayload {
   organizer_name: string;
   organizer_email: string;
   organizer_contact: string;
+  organizer_messenger_url: string;
+  organizer_id_url: string;
   event_title: string;
   subtitle: string;
   description: string;
@@ -356,6 +362,8 @@ export interface CreateOnboardingPayload {
   waiver_text: string;
   request_promo_kit: boolean;
   notes: string;
+  agreement_accepted: boolean;
+  agreement_accepted_at: string;
   categories: UpsertCategoryInput[];
   shirt_sizes: UpsertShirtSizeInput[];
 }

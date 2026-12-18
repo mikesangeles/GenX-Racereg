@@ -2,9 +2,11 @@
 
 import {
   CheckCircle2,
+  Clock,
   ImagePlus,
   MessageCircle,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload
@@ -15,7 +17,7 @@ import {
   submitOnboardingIntake,
   uploadOnboardingAsset
 } from "@/lib/data-service";
-import { fromDateTimeLocalInputValue } from "@/lib/format";
+import { formatTimestamp, fromDateTimeLocalInputValue } from "@/lib/format";
 import type {
   EntitlementImage,
   UpsertCategoryInput,
@@ -38,6 +40,10 @@ export function OnboardingIntakeClient() {
   const [organizerName, setOrganizerName] = useState("");
   const [organizerEmail, setOrganizerEmail] = useState("");
   const [organizerContact, setOrganizerContact] = useState("");
+  const [organizerMessengerUrl, setOrganizerMessengerUrl] = useState("");
+  const [organizerIdUrl, setOrganizerIdUrl] = useState("");
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [agreementAcceptedAt, setAgreementAcceptedAt] = useState("");
 
   const [eventTitle, setEventTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
@@ -104,7 +110,7 @@ export function OnboardingIntakeClient() {
 
   const handleUpload = async (
     file: File | undefined,
-    folder: "posters" | "gcash-qr" | "entitlements",
+    folder: "posters" | "gcash-qr" | "entitlements" | "ids",
     onDone: (url: string) => void,
     fieldKey: string
   ) => {
@@ -121,15 +127,30 @@ export function OnboardingIntakeClient() {
     }
   };
 
+  const handleAgreementChange = (checked: boolean) => {
+    setAgreementAccepted(checked);
+    setAgreementAcceptedAt(checked ? new Date().toISOString() : "");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (!agreementAccepted || !agreementAcceptedAt) {
+      setError(
+        "Please read and accept the Organizer Terms & Billing Agreement before submitting."
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await submitOnboardingIntake({
         organizer_name: organizerName,
         organizer_email: organizerEmail,
         organizer_contact: organizerContact,
+        organizer_messenger_url: organizerMessengerUrl,
+        organizer_id_url: organizerIdUrl,
         event_title: eventTitle,
         subtitle,
         description,
@@ -155,6 +176,8 @@ export function OnboardingIntakeClient() {
         waiver_text: waiverText,
         request_promo_kit: requestPromoKit,
         notes,
+        agreement_accepted: true,
+        agreement_accepted_at: agreementAcceptedAt,
         categories: categories.map((c, idx) => ({ ...c, sort_order: idx + 1 })),
         shirt_sizes: shirtSizes.map((s, idx) => ({ ...s, sort_order: idx + 1 }))
       });
@@ -262,9 +285,9 @@ export function OnboardingIntakeClient() {
         {/* 1. Organizer Info */}
         <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
           <h2 className="font-display font-bold text-xl text-slate-900">
-            1. Organizer Contact Details
+            1. Organizer Contact &amp; Verification
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 Organizer / Club Name *
@@ -293,16 +316,63 @@ export function OnboardingIntakeClient() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Mobile / FB Page Link *
+                Mobile Number *
               </label>
               <input
-                type="text"
+                type="tel"
                 required
                 value={organizerContact}
                 onChange={(e) => setOrganizerContact(e.target.value)}
-                placeholder="0917 000 0000 / fb.com/..."
+                placeholder="0917 000 0000"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Facebook / Messenger Link (so we can message you) *
+              </label>
+              <input
+                type="url"
+                required
+                value={organizerMessengerUrl}
+                onChange={(e) => setOrganizerMessengerUrl(e.target.value)}
+                placeholder="https://m.me/yourname or https://fb.com/yourpage"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
+            </div>
+
+            <div className="sm:col-span-2 space-y-2 pt-1">
+              <label className="block text-sm font-medium text-slate-700">
+                Organizer Valid Government ID (recommended for faster approval &amp; GCash verification)
+              </label>
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-slate-400 hover:border-track-600 bg-paper-50 cursor-pointer text-sm font-semibold text-slate-800">
+                <Upload className="w-4 h-4 text-track-700" />
+                {uploadingField === "org-id"
+                  ? "Uploading ID..."
+                  : organizerIdUrl
+                  ? "Valid ID uploaded (Replace)"
+                  : "Upload Organizer Valid ID (matches GCash account name)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleUpload(
+                      e.target.files?.[0],
+                      "ids",
+                      setOrganizerIdUrl,
+                      "org-id"
+                    )
+                  }
+                  className="sr-only"
+                />
+              </label>
+              {organizerIdUrl && (
+                <img
+                  src={organizerIdUrl}
+                  alt="Organizer Valid ID"
+                  className="h-28 object-contain rounded-xl border border-paper-200 bg-white p-1"
+                />
+              )}
             </div>
           </div>
         </section>
@@ -968,6 +1038,52 @@ export function OnboardingIntakeClient() {
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
             />
           </div>
+        </section>
+
+        {/* 6. Organizer Terms & Billing Agreement */}
+        <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-track-700" />
+            <h2 className="font-display font-bold text-xl text-slate-900">
+              6. Organizer Terms &amp; Billing Agreement
+            </h2>
+          </div>
+
+          <div className="max-h-44 overflow-y-auto rounded-xl bg-paper-50 border border-paper-200 p-4 text-xs sm:text-sm text-slate-700 space-y-2 leading-relaxed">
+            <p>
+              <strong>1. Platform Fee &amp; Billing:</strong> GenX-Racereg charges{" "}
+              <strong>₱30 per approved runner</strong> (₱0 upfront setup; pending or rejected entries are not billed). Invoices are settled weekly or per milestone within 48 hours of billing notice.
+            </p>
+            <p>
+              <strong>2. Direct GCash &amp; Organizer Responsibility:</strong> All registration payments go directly to the organizer&apos;s GCash account. The organizer is solely responsible for event permits, safety, prizes, singlets/medals, shipping, and refunds. GEN-X RUNNING acts strictly as the registration software provider.
+            </p>
+            <p>
+              <strong>3. Account &amp; Page Control:</strong> GEN-X RUNNING reserves the right to pause the registration link or suspend organizer portal access for overdue invoices or suspected fraudulent activity.
+            </p>
+            <p>
+              <strong>4. Electronic Acceptance (RA 8792):</strong> Checking the box below constitutes a binding electronic agreement under the Philippine Electronic Commerce Act (RA 8792).
+            </p>
+          </div>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={agreementAccepted}
+              onChange={(e) => handleAgreementChange(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-slate-300 text-track-700 focus:ring-track-600"
+            />
+            <span className="text-sm text-slate-800">
+              I confirm that I am an authorized representative of this event and agree to the <strong>₱30/approved runner billing terms</strong> and Organizer Service Agreement above.
+            </span>
+          </label>
+
+          {agreementAccepted && agreementAcceptedAt && (
+            <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" />
+              Agreement timestamp recorded: {formatTimestamp(agreementAcceptedAt)}
+            </p>
+          )}
         </section>
 
         {error && (

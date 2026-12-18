@@ -323,12 +323,14 @@ export async function sendOnboardingNotificationEmails(params: {
   organizerName: string;
   organizerEmail: string;
   organizerContact: string;
+  organizerMessengerUrl?: string;
   eventTitle: string;
   eventDate: string;
   venue: string;
   city: string;
   requestPromoKit: boolean;
   notes: string;
+  agreementAcceptedAt?: string;
   requestOrigin?: string;
 }): Promise<{ sent: boolean }> {
   const cfg = getGmailConfig();
@@ -369,9 +371,16 @@ export async function sendOnboardingNotificationEmails(params: {
         <p style="margin:4px 0;"><strong>Email:</strong> ${escapeHtml(
           params.organizerEmail
         )}</p>
-        <p style="margin:4px 0;"><strong>Contact / FB:</strong> ${escapeHtml(
+        <p style="margin:4px 0;"><strong>Mobile:</strong> ${escapeHtml(
           params.organizerContact || "N/A"
         )}</p>
+        ${
+          params.organizerMessengerUrl
+            ? `<p style="margin:4px 0;"><strong>Messenger / FB:</strong> <a href="${escapeHtml(
+                params.organizerMessengerUrl
+              )}">${escapeHtml(params.organizerMessengerUrl)}</a></p>`
+            : ""
+        }
         <p style="margin:4px 0;"><strong>Date:</strong> ${escapeHtml(
           formatEventDate(params.eventDate)
         )}</p>
@@ -380,6 +389,11 @@ export async function sendOnboardingNotificationEmails(params: {
         )}</p>
         <p style="margin:4px 0;"><strong>Free Poster + 15s Video Teaser Requested:</strong> ${
           params.requestPromoKit ? "YES" : "No"
+        }</p>
+        <p style="margin:4px 0;"><strong>Agreement Accepted:</strong> ${
+          params.agreementAcceptedAt
+            ? escapeHtml(params.agreementAcceptedAt)
+            : "Yes"
         }</p>
         ${
           params.notes
