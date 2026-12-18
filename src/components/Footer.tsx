@@ -50,6 +50,18 @@ export function Footer() {
             Race Pass Lookup
           </Link>
           <Link
+            href="/terms"
+            className="text-slate-300 hover:text-white transition-colors duration-150"
+          >
+            Terms
+          </Link>
+          <Link
+            href="/privacy"
+            className="text-slate-300 hover:text-white transition-colors duration-150"
+          >
+            Privacy
+          </Link>
+          <Link
             href="/admin"
             className="text-slate-300 hover:text-white transition-colors duration-150"
           >
