@@ -1,3 +1,4 @@
+import { cleanPhotoLinks } from "./types";
 import {
   generateRegistrationCode,
   getActiveCategoryPrice,
@@ -1160,6 +1161,7 @@ export function demoUpsertEventWithConfig(
       organizer_name: payload.organizer_name,
       organizer_contact: payload.organizer_contact,
       poster_url: payload.poster_url,
+      photo_links: cleanPhotoLinks(payload.photo_links),
       entitlement_images: (payload.entitlement_images ?? []).filter((item) =>
         item.image_url.trim()
       ),
@@ -1207,6 +1209,7 @@ export function demoUpsertEventWithConfig(
       organizer_name: payload.organizer_name,
       organizer_contact: payload.organizer_contact,
       poster_url: payload.poster_url || "/images/event-tagaytay-sunrise.jpg",
+      photo_links: cleanPhotoLinks(payload.photo_links),
       entitlement_images: (payload.entitlement_images ?? []).filter((item) =>
         item.image_url.trim()
       ),

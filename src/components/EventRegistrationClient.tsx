@@ -819,6 +819,41 @@ export function EventRegistrationClient({
               </section>
             )}
 
+            {event.photo_links && event.photo_links.length > 0 && (
+              <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-3">
+                <h2 className="font-display font-bold text-xl text-slate-900">Event Photos</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {event.photo_links.map((item, idx) => (
+                    <a
+                      key={`${item.url}-${idx}`}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="flex items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-3 hover:border-track-400 transition-colors duration-150"
+                    >
+                      {item.logo_url ? (
+                        <img
+                          src={item.logo_url}
+                          alt={item.label || "Photographer"}
+                          className="w-11 h-11 rounded-full object-cover border border-paper-200 bg-white shrink-0"
+                        />
+                      ) : (
+                        <span className="w-11 h-11 rounded-full bg-track-400/20 text-track-700 flex items-center justify-center text-lg shrink-0">
+                          📷
+                        </span>
+                      )}
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-slate-900 truncate">
+                          {item.label || "View event photos"}
+                        </span>
+                        <span className="block text-xs text-slate-500">Open photo album</span>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {event.status === "draft" ? (
               <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 text-sm text-sky-950 flex items-center gap-2.5">
                 <AlertCircle className="w-5 h-5 text-sky-600 shrink-0" />

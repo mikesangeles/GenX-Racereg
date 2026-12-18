@@ -10,6 +10,7 @@ import {
 } from "@/lib/format";
 import type {
   EntitlementImage,
+  PhotoLink,
   EventStatus,
   EventWithConfig,
   UpsertCategoryInput,
@@ -183,6 +184,10 @@ export function EventEditorForm({
   );
 
   const [uploadingAsset, setUploadingAsset] = useState<"" | "poster" | "qr">("");
+  const [photoLinks, setPhotoLinks] = useState<PhotoLink[]>(
+    initialEvent?.photo_links ?? []
+  );
+  const [uploadingLogoIdx, setUploadingLogoIdx] = useState<number | null>(null);
   const [uploadingEntitlementIdx, setUploadingEntitlementIdx] = useState<
     number | null
   >(null);
@@ -238,6 +243,27 @@ export function EventEditorForm({
       );
     } finally {
       setUploadingEntitlementIdx(null);
+    }
+  };
+
+  const handlePhotoLogoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    idx: number
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    setUploadingLogoIdx(idx);
+    try {
+      const url = await uploadEventAsset(file, "entitlements");
+      setPhotoLinks((prev) =>
+        prev.map((item, i) => (i === idx ? { ...item, logo_url: url } : item))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Logo upload failed.");
+    } finally {
+      setUploadingLogoIdx(null);
     }
   };
 
@@ -298,6 +324,7 @@ export function EventEditorForm({
         bulk_promo_enabled: bulkPromoEnabled,
         bulk_promo_buy_count: Math.max(1, Number(bulkPromoBuyCount) || 10),
         waiver_text: waiverText.trim() || DEFAULT_WAIVER,
+        photo_links: photoLinks.filter((p) => p.url.trim()),
         refund_policy: refundPolicy.trim(),
         status,
         categories: categories.map((c, idx) => ({
@@ -1234,6 +1261,91 @@ export function EventEditorForm({
           onChange={(e) => setWaiverText(e.target.value)}
           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
         />
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <label className="block text-sm font-medium text-slate-700">
+              Event Photos (photographer links)
+            </label>
+            <p className="text-xs text-slate-500">
+              Link your photographer&apos;s album or site (Google Drive, Facebook, etc.). Optional logo
+              for credit. Shown on the race page only when a link is added.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setPhotoLinks((prev) => [...prev, { label: "", url: "", logo_url: "" }])
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold transition-colors duration-150"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Photo Link
+          </button>
+        </div>
+
+        {photoLinks.map((item, idx) => (
+          <div
+            key={idx}
+            className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-paper-200 bg-paper-50 p-3"
+          >
+            {item.logo_url ? (
+              <img
+                src={item.logo_url}
+                alt="Photographer logo"
+                className="w-12 h-12 rounded-full object-cover border border-paper-200 bg-white shrink-0"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full border border-dashed border-slate-300 bg-white flex items-center justify-center text-[10px] text-slate-400 shrink-0">
+                Logo
+              </div>
+            )}
+            <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={item.label}
+                onChange={(e) =>
+                  setPhotoLinks((prev) =>
+                    prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row))
+                  )
+                }
+                placeholder="e.g. Photos by Juan Dela Cruz"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+              <input
+                type="url"
+                value={item.url}
+                onChange={(e) =>
+                  setPhotoLinks((prev) =>
+                    prev.map((row, i) => (i === idx ? { ...row, url: e.target.value } : row))
+                  )
+                }
+                placeholder="https://..."
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+            </div>
+            <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-paper-100 border border-slate-300 text-slate-800 text-xs font-semibold cursor-pointer shrink-0">
+              <Upload className="w-3.5 h-3.5" />
+              {uploadingLogoIdx === idx ? "..." : "Logo"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handlePhotoLogoUpload(e, idx)}
+                className="sr-only"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setPhotoLinks((prev) => prev.filter((_, i) => i !== idx))}
+              aria-label="Remove photo link"
+              className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors duration-150 shrink-0"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
       </div>
 
       <div className="pt-4 border-t border-paper-200 space-y-2">

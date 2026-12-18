@@ -24,6 +24,7 @@ import {
   demoUpdateOrganizerAssignments,
   demoUpsertEventWithConfig
 } from "./demo-store";
+import { cleanPhotoLinks } from "./types";
 import { compressImageFile } from "./image-compress";
 import {
   createBrowserSupabaseClient,
@@ -72,6 +73,7 @@ function hydrateSupabaseEvent(
     bulk_promo_enabled: Boolean(base.bulk_promo_enabled),
     bulk_promo_buy_count: Number(base.bulk_promo_buy_count ?? 10) || 10,
     refund_policy: (base.refund_policy ?? "").trim(),
+    photo_links: cleanPhotoLinks(base.photo_links),
     entitlement_images: Array.isArray(base.entitlement_images)
       ? base.entitlement_images.filter(
           (item) => item && typeof item.image_url === "string" && item.image_url.trim()
@@ -521,6 +523,7 @@ export async function upsertEventWithConfig(
     organizer_name: payload.organizer_name,
     organizer_contact: payload.organizer_contact,
     poster_url: payload.poster_url,
+    photo_links: cleanPhotoLinks(payload.photo_links),
     entitlement_images: (payload.entitlement_images ?? []).filter((item) =>
       item.image_url.trim()
     ),

@@ -12,6 +12,26 @@ export interface EntitlementImage {
   image_url: string;
 }
 
+export interface PhotoLink {
+  label: string;
+  url: string;
+  logo_url?: string;
+}
+
+export function cleanPhotoLinks(input: unknown): PhotoLink[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map((item) => {
+      const row = (item ?? {}) as Partial<PhotoLink>;
+      return {
+        label: String(row.label ?? "").trim(),
+        url: String(row.url ?? "").trim(),
+        logo_url: String(row.logo_url ?? "").trim()
+      };
+    })
+    .filter((row) => /^https?:\/\//i.test(row.url));
+}
+
 export interface EventRecord {
   id: string;
   slug: string;
@@ -26,6 +46,7 @@ export interface EventRecord {
   organizer_contact: string;
   poster_url: string;
   entitlement_images?: EntitlementImage[];
+  photo_links?: PhotoLink[];
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;
@@ -293,6 +314,7 @@ export interface UpsertEventPayload {
   organizer_contact: string;
   poster_url: string;
   entitlement_images?: EntitlementImage[];
+  photo_links?: PhotoLink[];
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;
