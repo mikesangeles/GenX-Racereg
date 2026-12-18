@@ -454,3 +454,88 @@ export async function sendOnboardingNotificationEmails(params: {
   return { sent: true };
 }
 
+export async function sendDraftReviewNotificationEmail(params: {
+  action: "approve" | "request_changes";
+  eventTitle: string;
+  eventSlug: string;
+  organizerEmail: string;
+  notes?: string;
+  requestOrigin?: string;
+}): Promise<{ sent: boolean }> {
+  const cfg = getGmailConfig();
+  if (!cfg.configured) {
+    return { sent: false };
+  }
+
+  const siteUrl = getBaseSiteUrl(params.requestOrigin);
+  const eventUrl = `${siteUrl}/r/${params.eventSlug}`;
+  const adminUrl = `${siteUrl}/admin`;
+  const superAdminEmail =
+    sanitizeEnvValue(process.env.SUPER_ADMIN_EMAIL) || cfg.user;
+
+  const isApprove = params.action === "approve";
+  const subject = isApprove
+    ? `[GenX-Racereg] Draft Approved & Published: ${params.eventTitle}`
+    : `[GenX-Racereg] Draft Change Request: ${params.eventTitle}`;
+
+  const html = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#F5F8FA;padding:24px 12px;color:#0F172A;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #D5E2EA;border-radius:16px;overflow:hidden;">
+      <div style="background:#04151E;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:13px;font-weight:700;color:#7CEEF2;">GenX-Racereg Draft Review</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(
+          params.eventTitle
+        )}</div>
+      </div>
+      <div style="padding:24px;font-size:14px;line-height:1.5;color:#334155;">
+        <p style="margin:0 0 12px;">
+          ${
+            isApprove
+              ? `<strong>${escapeHtml(
+                  params.organizerEmail
+                )}</strong> reviewed the draft and <strong>approved it for live publishing</strong>.`
+              : `<strong>${escapeHtml(
+                  params.organizerEmail
+                )}</strong> reviewed the draft and <strong>requested changes</strong> before publishing.`
+          }
+        </p>
+        ${
+          params.notes
+            ? `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:12px;margin:12px 0;color:#92400E;">
+                <strong>Requested Changes:</strong><br/>${escapeHtml(
+                  params.notes
+                )}
+               </div>`
+            : ""
+        }
+        <div style="margin-top:18px;">
+          <a href="${escapeHtml(
+            isApprove ? eventUrl : adminUrl
+          )}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#04151E;color:#4AE3E8;font-size:14px;font-weight:700;text-decoration:none;">
+            ${isApprove ? "View Live Race Page" : "Edit Draft in /admin"}
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    }
+  });
+
+  await transporter.sendMail({
+    from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+    to: superAdminEmail,
+    subject,
+    html
+  });
+
+  return { sent: true };
+}
+
