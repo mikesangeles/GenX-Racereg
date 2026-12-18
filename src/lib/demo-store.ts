@@ -1685,7 +1685,6 @@ export function demoSubmitOnboarding(payload: CreateOnboardingPayload): {
     organizer_name: payload.organizer_name.trim(),
     organizer_contact: payload.organizer_contact.trim(),
     poster_url: payload.poster_url.trim() || "/images/event-tagaytay-sunrise.jpg",
-    photo_links: cleanPhotoLinks(payload.photo_links),
     entitlement_images: payload.entitlement_images,
     gcash_account_name:
       payload.gcash_account_name.trim() || payload.organizer_name.trim(),
@@ -1723,7 +1722,6 @@ export function demoSubmitOnboarding(payload: CreateOnboardingPayload): {
     notes: payload.notes.trim(),
     poster_url: payload.poster_url.trim(),
     gcash_qr_url: payload.gcash_qr_url.trim(),
-    photo_links: cleanPhotoLinks(payload.photo_links),
     entitlement_images: payload.entitlement_images,
     agreement_accepted: Boolean(payload.agreement_accepted),
     agreement_accepted_at: payload.agreement_accepted_at || null,
