@@ -476,7 +476,7 @@ export function OrganizerWorkspace({
     try {
       await submitDraftReview(activeEvent.id, "approve");
       setDraftNotice("Event approved and published live!");
-      await refreshData();
+      await loadEventData();
       onDataChanged?.();
     } catch (err) {
       setActionError(
