@@ -731,30 +731,70 @@ export function SuperAdminWorkspace({
                 Submissions from /onboard automatically create a Draft event ready for your review.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(
-                    `${window.location.origin}/onboard`
-                  );
-                  setCopiedId("onboard-link");
-                  setTimeout(() => setCopiedId(""), 2200);
-                } catch {
-                  // Ignore
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-track-300 text-xs font-bold transition-colors duration-150"
-            >
-              {copiedId === "onboard-link" ? (
-                <Check className="w-3.5 h-3.5" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
-              {copiedId === "onboard-link"
-                ? "Copied /onboard link"
-                : "Copy /onboard Share Link"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const onboardUrl = `${window.location.origin}/onboard`;
+                  const draft = [
+                    `Hi! Ready to launch your race registration page on GenX-Racereg (₱0 upfront setup, 0% GCash gateway fee).`,
+                    ``,
+                    `You can submit everything in 5 minutes using our onboarding link:`,
+                    onboardUrl,
+                    ``,
+                    `Or, if you prefer to send everything here on Messenger, just reply with:`,
+                    `1. Event Title, Date/Time, Gun Start, Venue & City`,
+                    `2. Categories, Early Bird/Regular Prices, Slot Caps & Singlet Size Caps`,
+                    `3. Optional promos: 10+1 Group Promo, Senior/PWD/Student %, Race-Kit Shipping`,
+                    `4. Photos: Singlet/Medal/Logo (we'll create your Event Poster w/ QR + 15s Video Teaser for FREE!)`,
+                    `5. Organizer GCash QR, Account Name, Number + 1 Valid Gov ID (matching GCash name)`,
+                    ``,
+                    `To confirm setup: Web admin fee is ₱30 per approved runner (settled weekly or per milestone within 48 hrs; pending/rejected entries cost ₱0). All GCash payments go directly to your account, and you are solely responsible for event permits, safety, entitlements, and refunds. Please reply "Agreed" to confirm!`
+                  ].join("\n");
+                  try {
+                    await navigator.clipboard.writeText(draft);
+                    setCopiedId("onboard-draft");
+                    setTimeout(() => setCopiedId(""), 2500);
+                  } catch {
+                    // Ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-bold transition-colors duration-150"
+              >
+                {copiedId === "onboard-draft" ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                {copiedId === "onboard-draft"
+                  ? "Client Draft Copied!"
+                  : "Copy Client Kickoff Message"}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      `${window.location.origin}/onboard`
+                    );
+                    setCopiedId("onboard-link");
+                    setTimeout(() => setCopiedId(""), 2200);
+                  } catch {
+                    // Ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-track-300 text-xs font-bold transition-colors duration-150"
+              >
+                {copiedId === "onboard-link" ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                {copiedId === "onboard-link"
+                  ? "Copied /onboard link"
+                  : "Copy /onboard Share Link"}
+              </button>
+            </div>
           </div>
 
           {onboardingList.length === 0 ? (
