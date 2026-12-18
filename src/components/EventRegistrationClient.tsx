@@ -121,6 +121,8 @@ export function EventRegistrationClient({
 
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [waiverTimestamp, setWaiverTimestamp] = useState("");
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [paymentConfirmedAt, setPaymentConfirmedAt] = useState("");
 
   const [gcashRefNo, setGcashRefNo] = useState("");
   const [receiptUrl, setReceiptUrl] = useState("");
@@ -483,6 +485,12 @@ export function EventRegistrationClient({
       setSubmitError("You must accept the Digital Waiver before submitting.");
       return;
     }
+    if (!paymentConfirmed || !paymentConfirmedAt) {
+      setSubmitError(
+        "Please tick the payment confirmation: verify your details and the GCash account name and number.",
+      );
+      return;
+    }
     if (gcashRefNo.trim().length < 4) {
       setSubmitError("Please enter your GCash reference number.");
       return;
@@ -750,6 +758,8 @@ export function EventRegistrationClient({
                   setReceiptFileName("");
                   setWaiverAccepted(false);
                   setWaiverTimestamp("");
+                  setPaymentConfirmed(false);
+                  setPaymentConfirmedAt("");
                   if (typeof window !== "undefined") {
                     window.history.replaceState(null, "", `/r/${event.slug}`);
                   }
@@ -1552,6 +1562,34 @@ export function EventRegistrationClient({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2">
+                <p className="text-xs font-semibold text-amber-900">
+                  Double-check before you send: payments to a wrong GCash account usually cannot be recovered.
+                </p>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={paymentConfirmed}
+                    onChange={(e) => {
+                      setPaymentConfirmed(e.target.checked);
+                      setPaymentConfirmedAt(e.target.checked ? new Date().toISOString() : "");
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-400 text-track-600"
+                  />
+                  <span className="text-xs text-slate-800 leading-relaxed">
+                    I confirm that all my details are correct and that I sent exactly {formatPhp(totalFeePhp)} to the
+                    GCash account <strong>{event.gcash_account_name}</strong> ({event.gcash_number}) shown above. I
+                    understand that GEN-X RUNNING and the organizer are not responsible for payments sent to a wrong or
+                    different GCash account.
+                  </span>
+                </label>
+                {paymentConfirmed && paymentConfirmedAt && (
+                  <p className="text-[11px] text-slate-600">
+                    Confirmation recorded: {formatTimestamp(paymentConfirmedAt)}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
