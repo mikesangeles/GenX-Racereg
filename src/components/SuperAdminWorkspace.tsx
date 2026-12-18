@@ -743,11 +743,11 @@ export function SuperAdminWorkspace({
                     onboardUrl,
                     ``,
                     `Or, if you prefer to send everything here on Messenger, just reply with:`,
-                    `1. Event Title, Date/Time, Gun Start, Venue & City`,
-                    `2. Categories, Early Bird/Regular Prices, Slot Caps & Singlet Size Caps`,
-                    `3. Optional promos: 10+1 Group Promo, Senior/PWD/Student %, Race-Kit Shipping`,
-                    `4. Photos: Singlet/Medal/Logo (we'll create your Event Poster w/ QR + 15s Video Teaser for FREE!)`,
-                    `5. Organizer GCash QR, Account Name, Number + 1 Valid Gov ID (matching GCash name)`,
+                    `1. Organizer Info: Organizer/Club Name, Email Address (for Portal Login), Mobile Number, Facebook/Messenger Link + 1 Valid Gov ID photo (matching GCash name)`,
+                    `2. Event Info: Event Title, Tagline/Subtitle, Event Date & Assembly Time, Gun Start Times, Venue & City/Province, and Event Details (kit claiming schedule, route notes, prizes)`,
+                    `3. GCash & Assets: GCash Account Name, GCash Number, GCash QR image + Singlet/Medal/Finisher Shirt/Logo photos + Event Poster (or let us know if you want our FREE Event Poster w/ QR + 15s Video Teaser!)`,
+                    `4. Categories & Stock: Category Names & Distances, Early Bird & Regular Prices (+ Early Bird cutoff date if any), Inclusions, Slot Caps, and Singlet Size Stock Caps (XS, S, M, L, XL, 2XL)`,
+                    `5. Optional Perks & Waiver: Race-Kit Shipping (flat fee ₱?), Senior/PWD/Student Discount (%?), 10+1 Group Promo (Buy N Get 1?), plus any custom Waiver text or design notes`,
                     ``,
                     `To confirm setup: Web admin fee is ₱30 per approved runner (settled weekly or per milestone within 48 hrs; pending/rejected entries cost ₱0). All GCash payments go directly to your account, and you are solely responsible for event permits, safety, entitlements, and refunds. Please reply "Agreed" to confirm!`
                   ].join("\n");
