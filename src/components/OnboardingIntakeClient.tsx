@@ -1,0 +1,1003 @@
+"use client";
+
+import {
+  CheckCircle2,
+  ImagePlus,
+  MessageCircle,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload
+} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import {
+  submitOnboardingIntake,
+  uploadOnboardingAsset
+} from "@/lib/data-service";
+import { fromDateTimeLocalInputValue } from "@/lib/format";
+import type {
+  EntitlementImage,
+  UpsertCategoryInput,
+  UpsertShirtSizeInput
+} from "@/lib/types";
+
+const DEFAULT_WAIVER =
+  "I confirm that I am physically fit to participate in this running event. I voluntarily assume all risks associated with running and release the event organizers, sponsors, and GEN-X RUNNING from any liability for injury, illness, or loss. I consent to the collection of my registration data under RA 10173 (Data Privacy Act of 2012) solely for race management and timing.";
+
+const DEFAULT_SHIRTS: UpsertShirtSizeInput[] = [
+  { size_code: "XS", size_label: "Extra Small", stock_cap: 30, sort_order: 1 },
+  { size_code: "S", size_label: "Small", stock_cap: 60, sort_order: 2 },
+  { size_code: "M", size_label: "Medium", stock_cap: 100, sort_order: 3 },
+  { size_code: "L", size_label: "Large", stock_cap: 80, sort_order: 4 },
+  { size_code: "XL", size_label: "Extra Large", stock_cap: 40, sort_order: 5 },
+  { size_code: "2XL", size_label: "2X Large", stock_cap: 20, sort_order: 6 }
+];
+
+export function OnboardingIntakeClient() {
+  const [organizerName, setOrganizerName] = useState("");
+  const [organizerEmail, setOrganizerEmail] = useState("");
+  const [organizerContact, setOrganizerContact] = useState("");
+
+  const [eventTitle, setEventTitle] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [gunStartNote, setGunStartNote] = useState("");
+  const [venue, setVenue] = useState("");
+  const [city, setCity] = useState("");
+
+  const [gcashAccountName, setGcashAccountName] = useState("");
+  const [gcashNumber, setGcashNumber] = useState("");
+  const [gcashQrUrl, setGcashQrUrl] = useState("");
+  const [posterUrl, setPosterUrl] = useState("");
+  const [entitlementImages, setEntitlementImages] = useState<
+    EntitlementImage[]
+  >([]);
+
+  const [earlyBirdUntil, setEarlyBirdUntil] = useState("");
+  const [shippingEnabled, setShippingEnabled] = useState(false);
+  const [shippingFeePhp, setShippingFeePhp] = useState(150);
+  const [discountEnabled, setDiscountEnabled] = useState(false);
+  const [discountPercent, setDiscountPercent] = useState(20);
+  const [bulkPromoEnabled, setBulkPromoEnabled] = useState(false);
+  const [bulkPromoBuyCount, setBulkPromoBuyCount] = useState(10);
+
+  const [requestPromoKit, setRequestPromoKit] = useState(true);
+  const [notes, setNotes] = useState("");
+  const [waiverText, setWaiverText] = useState(DEFAULT_WAIVER);
+
+  const [categories, setCategories] = useState<UpsertCategoryInput[]>([
+    {
+      name: "5K Fun Run",
+      distance_label: "5K",
+      early_bird_fee_php: 550,
+      regular_fee_php: 650,
+      slot_cap: 150,
+      bib_prefix: "5K-",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal",
+      sort_order: 1
+    },
+    {
+      name: "10K Challenge",
+      distance_label: "10K",
+      early_bird_fee_php: 750,
+      regular_fee_php: 850,
+      slot_cap: 150,
+      bib_prefix: "10K-",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal & Shirt",
+      sort_order: 2
+    }
+  ]);
+
+  const [shirtSizes, setShirtSizes] =
+    useState<UpsertShirtSizeInput[]>(DEFAULT_SHIRTS);
+
+  const [uploadingField, setUploadingField] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [submittedResult, setSubmittedResult] = useState<{
+    eventId: string;
+    slug: string;
+    eventTitle: string;
+  } | null>(null);
+
+  const handleUpload = async (
+    file: File | undefined,
+    folder: "posters" | "gcash-qr" | "entitlements",
+    onDone: (url: string) => void,
+    fieldKey: string
+  ) => {
+    if (!file) return;
+    setError("");
+    setUploadingField(fieldKey);
+    try {
+      const url = await uploadOnboardingAsset(file, folder);
+      onDone(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploadingField("");
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      const res = await submitOnboardingIntake({
+        organizer_name: organizerName,
+        organizer_email: organizerEmail,
+        organizer_contact: organizerContact,
+        event_title: eventTitle,
+        subtitle,
+        description,
+        event_date:
+          fromDateTimeLocalInputValue(eventDate) || new Date().toISOString(),
+        gun_start_note: gunStartNote,
+        venue,
+        city,
+        poster_url: posterUrl,
+        entitlement_images: entitlementImages.filter((item) =>
+          Boolean(item.image_url.trim())
+        ),
+        gcash_account_name: gcashAccountName,
+        gcash_number: gcashNumber,
+        gcash_qr_url: gcashQrUrl,
+        early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
+        shipping_enabled: shippingEnabled,
+        shipping_fee_php: shippingFeePhp,
+        discount_enabled: discountEnabled,
+        discount_percent: discountPercent,
+        bulk_promo_enabled: bulkPromoEnabled,
+        bulk_promo_buy_count: bulkPromoBuyCount,
+        waiver_text: waiverText,
+        request_promo_kit: requestPromoKit,
+        notes,
+        categories: categories.map((c, idx) => ({ ...c, sort_order: idx + 1 })),
+        shirt_sizes: shirtSizes.map((s, idx) => ({ ...s, sort_order: idx + 1 }))
+      });
+      setSubmittedResult({
+        eventId: res.eventId,
+        slug: res.slug,
+        eventTitle
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not submit onboarding form."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (submittedResult) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 space-y-6">
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-6 space-y-3">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h1 className="font-display font-bold text-2xl text-emerald-950">
+                Race Details &amp; Assets Received!
+              </h1>
+              <p className="text-sm text-emerald-900">
+                We created a draft page for{" "}
+                <strong>{submittedResult.eventTitle}</strong> and notified
+                GEN-X RUNNING. We&apos;ll send your live registration link and
+                organizer login shortly.
+              </p>
+            </div>
+          </div>
+          {requestPromoKit && (
+            <p className="text-xs font-semibold text-emerald-800 bg-white/80 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+              Free Onboarding Bonus noted: We&apos;ll prepare your custom Event
+              Poster (with embedded QR code) and 15-second video teaser!
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/"
+            className="px-5 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150"
+          >
+            Back to Home
+          </Link>
+          <a
+            href="https://fb.com/RunStrumVlog"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-paper-50 text-slate-800 text-sm font-semibold"
+          >
+            <MessageCircle className="w-4 h-4 text-gcash" />
+            Message GEN-X RUNNING on Messenger
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <div className="rounded-2xl bg-abyss text-white p-6 sm:p-8 space-y-3">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-track-300">
+          ₱0 Upfront Setup · 5-Minute Concierge Onboarding
+        </p>
+        <h1 className="font-display font-extrabold text-3xl sm:text-4xl tracking-tight">
+          Launch Your Race on GenX-Racereg
+        </h1>
+        <p className="text-sm sm:text-base text-slate-300 max-w-2xl">
+          Fill out your race details and upload your singlet, medal, and GCash
+          QR below. We&apos;ll build your draft page automatically and send your
+          live link + organizer login.
+        </p>
+      </div>
+
+      {/* Messenger Alternative Banner */}
+      <div className="rounded-2xl bg-gcash-soft border border-blue-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="text-sm font-bold text-slate-900">
+            Don&apos;t want to fill out the form yourself?
+          </p>
+          <p className="text-xs text-slate-600">
+            You can send your poster, singlet/medal photos, and race details
+            directly to us on Facebook Messenger.
+          </p>
+        </div>
+        <a
+          href="https://fb.com/RunStrumVlog"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gcash hover:bg-gcash-dark text-white text-xs font-bold shrink-0 transition-colors duration-150"
+        >
+          <MessageCircle className="w-4 h-4" />
+          Send via Messenger
+        </a>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* 1. Organizer Info */}
+        <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
+          <h2 className="font-display font-bold text-xl text-slate-900">
+            1. Organizer Contact Details
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Organizer / Club Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={organizerName}
+                onChange={(e) => setOrganizerName(e.target.value)}
+                placeholder="e.g. Bicol Runners Club"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Email Address (for Portal Login) *
+              </label>
+              <input
+                type="email"
+                required
+                value={organizerEmail}
+                onChange={(e) => setOrganizerEmail(e.target.value)}
+                placeholder="organizer@email.com"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Mobile / FB Page Link *
+              </label>
+              <input
+                type="text"
+                required
+                value={organizerContact}
+                onChange={(e) => setOrganizerContact(e.target.value)}
+                placeholder="0917 000 0000 / fb.com/..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Event Details */}
+        <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
+          <h2 className="font-display font-bold text-xl text-slate-900">
+            2. Event Information
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Event Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={eventTitle}
+                onChange={(e) => setEventTitle(e.target.value)}
+                placeholder="e.g. Mayon Sunrise Charity Run 2026"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Race Date &amp; Assembly Time *
+              </label>
+              <input
+                type="datetime-local"
+                required
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Gun Start Note
+              </label>
+              <input
+                type="text"
+                value={gunStartNote}
+                onChange={(e) => setGunStartNote(e.target.value)}
+                placeholder="e.g. 21K 4:30 AM · 10K 5:00 AM · 5K 5:30 AM"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Venue *
+              </label>
+              <input
+                type="text"
+                required
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                placeholder="e.g. Legazpi Boulevard"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                City / Province *
+              </label>
+              <input
+                type="text"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="e.g. Legazpi City, Albay"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Tagline / Subtitle
+              </label>
+              <input
+                type="text"
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="Short one-liner for your event card"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Event Details, Kit Claiming Schedule &amp; Route Notes
+              </label>
+              <textarea
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Share gun starts, kit claiming dates/venue, cash prizes, or beneficiary info..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Free Promo Kit + Asset Uploads */}
+        <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-5">
+          <div className="rounded-xl bg-track-300/20 border border-track-500/40 p-4">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={requestPromoKit}
+                onChange={(e) => setRequestPromoKit(e.target.checked)}
+                className="mt-1 w-4 h-4 accent-track-700"
+              />
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                  <Sparkles className="w-4 h-4 text-track-700" />
+                  Free Onboarding Bonus: Create my Event Poster (with embedded QR) + 15-second Video Teaser
+                </span>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Upload your singlet, medal, and logo below — if you don&apos;t have an event poster yet, we&apos;ll design it for you free!
+                </p>
+              </div>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700">
+                Event Poster (optional if requesting free poster)
+              </label>
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-slate-400 hover:border-track-600 bg-paper-50 cursor-pointer text-sm font-semibold text-slate-800">
+                <Upload className="w-4 h-4 text-track-700" />
+                {uploadingField === "poster"
+                  ? "Uploading poster..."
+                  : posterUrl
+                  ? "Poster uploaded (Replace)"
+                  : "Upload Event Poster"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleUpload(
+                      e.target.files?.[0],
+                      "posters",
+                      setPosterUrl,
+                      "poster"
+                    )
+                  }
+                  className="sr-only"
+                />
+              </label>
+              {posterUrl && (
+                <img
+                  src={posterUrl}
+                  alt="Uploaded poster"
+                  className="w-full h-32 object-cover rounded-xl border border-paper-200"
+                />
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700">
+                Organizer GCash QR Image *
+              </label>
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-blue-400 hover:border-gcash bg-gcash-soft cursor-pointer text-sm font-semibold text-gcash-dark">
+                <Upload className="w-4 h-4" />
+                {uploadingField === "gcash"
+                  ? "Uploading GCash QR..."
+                  : gcashQrUrl
+                  ? "GCash QR uploaded (Replace)"
+                  : "Upload GCash QR"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleUpload(
+                      e.target.files?.[0],
+                      "gcash-qr",
+                      setGcashQrUrl,
+                      "gcash"
+                    )
+                  }
+                  className="sr-only"
+                />
+              </label>
+              {gcashQrUrl && (
+                <img
+                  src={gcashQrUrl}
+                  alt="GCash QR"
+                  className="h-32 mx-auto object-contain rounded-xl border border-blue-200 bg-white p-1"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                GCash Account Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={gcashAccountName}
+                onChange={(e) => setGcashAccountName(e.target.value)}
+                placeholder="Juan Dela Cruz"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                GCash Mobile Number *
+              </label>
+              <input
+                type="text"
+                required
+                value={gcashNumber}
+                onChange={(e) => setGcashNumber(e.target.value)}
+                placeholder="0917 000 0000"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
+              />
+            </div>
+          </div>
+
+          {/* Entitlement Images */}
+          <div className="pt-3 border-t border-paper-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Singlet, Medal, Finisher Shirt &amp; Logo Assets
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Add photos for your race page gallery and free promo poster/video.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setEntitlementImages((prev) => [
+                    ...prev,
+                    { label: "Event Singlet", image_url: "" }
+                  ])
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Asset Photo
+              </button>
+            </div>
+
+            {entitlementImages.map((item, idx) => (
+              <div
+                key={`ent-${idx}`}
+                className="rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col sm:flex-row sm:items-center gap-3"
+              >
+                <input
+                  type="text"
+                  value={item.label}
+                  onChange={(e) =>
+                    setEntitlementImages((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, label: e.target.value } : row
+                      )
+                    )
+                  }
+                  placeholder="Label (e.g. Singlet, Medal, Logo)"
+                  className="sm:w-48 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+                <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-400 bg-white cursor-pointer text-xs font-semibold text-slate-800">
+                  <ImagePlus className="w-4 h-4 text-track-700" />
+                  {uploadingField === `ent-${idx}`
+                    ? "Uploading..."
+                    : item.image_url
+                    ? "Uploaded (Replace)"
+                    : "Upload photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      handleUpload(
+                        e.target.files?.[0],
+                        "entitlements",
+                        (url) =>
+                          setEntitlementImages((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, image_url: url } : row
+                            )
+                          ),
+                        `ent-${idx}`
+                      )
+                    }
+                    className="sr-only"
+                  />
+                </label>
+                {item.image_url && (
+                  <img
+                    src={item.image_url}
+                    alt={item.label}
+                    className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEntitlementImages((prev) =>
+                      prev.filter((_, i) => i !== idx)
+                    )
+                  }
+                  aria-label="Remove asset"
+                  className="p-2 rounded-lg text-rose-700 hover:bg-rose-100 self-end sm:self-center"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 4. Categories & Shirt Sizes */}
+        <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display font-bold text-xl text-slate-900">
+              4. Categories, Prices &amp; Shirt Stock
+            </h2>
+            <button
+              type="button"
+              onClick={() =>
+                setCategories((prev) => [
+                  ...prev,
+                  {
+                    name: "",
+                    distance_label: "21K",
+                    early_bird_fee_php: 950,
+                    regular_fee_php: 1150,
+                    slot_cap: 100,
+                    bib_prefix: "21K-",
+                    inclusions: "Singlet, Bib, Finisher Medal & Shirt",
+                    sort_order: prev.length + 1
+                  }
+                ])
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Category
+            </button>
+          </div>
+
+          <div className="max-w-xs">
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Early Bird Until (optional)
+            </label>
+            <input
+              type="datetime-local"
+              value={earlyBirdUntil}
+              onChange={(e) => setEarlyBirdUntil(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+
+          <div className="space-y-3">
+            {categories.map((cat, idx) => (
+              <div
+                key={`cat-${idx}`}
+                className="rounded-xl bg-paper-50 border border-paper-200 p-3.5 grid grid-cols-2 sm:grid-cols-6 gap-2.5 items-end"
+              >
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Category Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cat.name}
+                    onChange={(e) =>
+                      setCategories((prev) =>
+                        prev.map((c, i) =>
+                          i === idx ? { ...c, name: e.target.value } : c
+                        )
+                      )
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Distance
+                  </label>
+                  <input
+                    type="text"
+                    value={cat.distance_label}
+                    onChange={(e) =>
+                      setCategories((prev) =>
+                        prev.map((c, i) =>
+                          i === idx
+                            ? { ...c, distance_label: e.target.value }
+                            : c
+                        )
+                      )
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Early Bird ₱
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    value={
+                      cat.early_bird_fee_php === 0 ? "" : cat.early_bird_fee_php
+                    }
+                    onChange={(e) =>
+                      setCategories((prev) =>
+                        prev.map((c, i) =>
+                          i === idx
+                            ? {
+                                ...c,
+                                early_bird_fee_php:
+                                  e.target.value === ""
+                                    ? 0
+                                    : Math.max(0, Number(e.target.value) || 0)
+                              }
+                            : c
+                        )
+                      )
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Regular ₱
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    value={cat.regular_fee_php === 0 ? "" : cat.regular_fee_php}
+                    onChange={(e) =>
+                      setCategories((prev) =>
+                        prev.map((c, i) =>
+                          i === idx
+                            ? {
+                                ...c,
+                                regular_fee_php:
+                                  e.target.value === ""
+                                    ? 0
+                                    : Math.max(0, Number(e.target.value) || 0)
+                              }
+                            : c
+                        )
+                      )
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                  />
+                </div>
+                <div className="flex items-end gap-1.5">
+                  <div className="flex-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Slots
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="100"
+                      value={cat.slot_cap === 0 ? "" : cat.slot_cap}
+                      onChange={(e) =>
+                        setCategories((prev) =>
+                          prev.map((c, i) =>
+                            i === idx
+                              ? {
+                                  ...c,
+                                  slot_cap:
+                                    e.target.value === ""
+                                      ? 0
+                                      : Math.max(0, Number(e.target.value) || 0)
+                                }
+                              : c
+                          )
+                        )
+                      }
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                  {categories.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCategories((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      aria-label="Remove category"
+                      className="p-2 rounded-lg text-rose-700 hover:bg-rose-100"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 space-y-2">
+            <p className="text-sm font-semibold text-slate-900">
+              Singlet / Shirt Stock Caps
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {shirtSizes.map((s, idx) => (
+                <div
+                  key={s.size_code}
+                  className="rounded-xl bg-paper-50 border border-paper-200 p-2.5"
+                >
+                  <p className="text-xs font-bold text-slate-900 mb-1">
+                    {s.size_code}
+                  </p>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    value={s.stock_cap === 0 ? "" : s.stock_cap}
+                    onChange={(e) =>
+                      setShirtSizes((prev) =>
+                        prev.map((row, i) =>
+                          i === idx
+                            ? {
+                                ...row,
+                                stock_cap:
+                                  e.target.value === ""
+                                    ? 0
+                                    : Math.max(0, Number(e.target.value) || 0)
+                              }
+                            : row
+                        )
+                      )
+                    }
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Optional Perks & Notes */}
+        <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
+          <h2 className="font-display font-bold text-xl text-slate-900">
+            5. Optional Perks &amp; Notes
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-2">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-sm font-semibold text-slate-900">
+                  Race-Kit Shipping
+                </span>
+                <input
+                  type="checkbox"
+                  checked={shippingEnabled}
+                  onChange={(e) => setShippingEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-track-700"
+                />
+              </label>
+              {shippingEnabled && (
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="150"
+                  value={shippingFeePhp === 0 ? "" : shippingFeePhp}
+                  onChange={(e) =>
+                    setShippingFeePhp(
+                      e.target.value === ""
+                        ? 0
+                        : Math.max(0, Number(e.target.value) || 0)
+                    )
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              )}
+            </div>
+
+            <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-2">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-sm font-semibold text-slate-900">
+                  Senior / PWD / Student %
+                </span>
+                <input
+                  type="checkbox"
+                  checked={discountEnabled}
+                  onChange={(e) => setDiscountEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-track-700"
+                />
+              </label>
+              {discountEnabled && (
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  placeholder="20"
+                  value={discountPercent === 0 ? "" : discountPercent}
+                  onChange={(e) =>
+                    setDiscountPercent(
+                      e.target.value === ""
+                        ? 0
+                        : Math.min(100, Math.max(0, Number(e.target.value) || 0))
+                    )
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              )}
+            </div>
+
+            <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-2">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-sm font-semibold text-slate-900">
+                  10+1 Bulk Group Promo
+                </span>
+                <input
+                  type="checkbox"
+                  checked={bulkPromoEnabled}
+                  onChange={(e) => setBulkPromoEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-track-700"
+                />
+              </label>
+              {bulkPromoEnabled && (
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="10"
+                  value={bulkPromoBuyCount === 0 ? "" : bulkPromoBuyCount}
+                  onChange={(e) =>
+                    setBulkPromoBuyCount(
+                      e.target.value === ""
+                        ? 0
+                        : Math.max(1, Number(e.target.value) || 1)
+                    )
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Additional Requests or Design Notes (optional)
+            </label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Colors, theme, sponsors to include on the poster/teaser, or special instructions..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Digital Waiver Text
+            </label>
+            <textarea
+              rows={3}
+              value={waiverText}
+              onChange={(e) => setWaiverText(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+        </section>
+
+        {error && (
+          <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <a
+            href="https://fb.com/RunStrumVlog"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-gcash-dark hover:underline"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Prefer Messenger? Send assets to fb.com/RunStrumVlog
+          </a>
+
+          <button
+            type="submit"
+            disabled={submitting || Boolean(uploadingField)}
+            className="px-6 py-3 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-sm sm:text-base transition-colors duration-150 disabled:opacity-50"
+          >
+            {submitting
+              ? "Submitting & Creating Draft..."
+              : "Submit Race Details & Assets"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

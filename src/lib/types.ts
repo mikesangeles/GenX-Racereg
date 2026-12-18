@@ -308,3 +308,55 @@ export interface UpsertEventPayload {
   categories: UpsertCategoryInput[];
   shirt_sizes: UpsertShirtSizeInput[];
 }
+
+export type OnboardingStatus = "pending" | "reviewed" | "published";
+
+export interface OnboardingSubmissionRecord {
+  id: string;
+  event_id: string | null;
+  organizer_name: string;
+  organizer_email: string;
+  organizer_contact: string;
+  event_title: string;
+  event_date: string | null;
+  venue: string;
+  city: string;
+  request_promo_kit: boolean;
+  notes: string;
+  poster_url: string;
+  gcash_qr_url: string;
+  entitlement_images: EntitlementImage[];
+  status: OnboardingStatus;
+  created_at: string;
+}
+
+export interface CreateOnboardingPayload {
+  organizer_name: string;
+  organizer_email: string;
+  organizer_contact: string;
+  event_title: string;
+  subtitle: string;
+  description: string;
+  event_date: string;
+  gun_start_note: string;
+  venue: string;
+  city: string;
+  poster_url: string;
+  entitlement_images: EntitlementImage[];
+  gcash_account_name: string;
+  gcash_number: string;
+  gcash_qr_url: string;
+  early_bird_until: string | null;
+  shipping_enabled: boolean;
+  shipping_fee_php: number;
+  discount_enabled: boolean;
+  discount_percent: number;
+  bulk_promo_enabled: boolean;
+  bulk_promo_buy_count: number;
+  waiver_text: string;
+  request_promo_kit: boolean;
+  notes: string;
+  categories: UpsertCategoryInput[];
+  shirt_sizes: UpsertShirtSizeInput[];
+}
+

@@ -13,10 +13,13 @@ import {
   demoMarkKitClaimed,
   demoRejectRegistration,
   demoDeleteEvent,
+  demoListOnboardingSubmissions,
   demoSubmitGroupRegistration,
+  demoSubmitOnboarding,
   demoSubmitRegistration,
   demoUpdateEventPlatformFeePaid,
   demoUpdateEventStatus,
+  demoUpdateOnboardingStatus,
   demoUpdateOrganizerAssignments,
   demoUpsertEventWithConfig
 } from "./demo-store";
@@ -27,11 +30,14 @@ import {
 } from "./supabase/client";
 import type {
   CreateGroupRegistrationPayload,
+  CreateOnboardingPayload,
   CreateRegistrationPayload,
   EventAvailability,
   EventRecord,
   EventStatus,
   EventWithConfig,
+  OnboardingStatus,
+  OnboardingSubmissionRecord,
   OrganizerAccount,
   RaceCategory,
   RacePassRecord,
@@ -1005,3 +1011,105 @@ export async function deleteEventById(eventId: string): Promise<void> {
     throw new Error(json.error || "Could not delete race.");
   }
 }
+
+export async function uploadOnboardingAsset(
+  file: File,
+  folder: "posters" | "gcash-qr" | "entitlements"
+): Promise<string> {
+  const compressed = await compressImageFile(file, 1600, 0.85);
+  const client = getClientOrNull();
+  if (!client) {
+    return compressed.dataUrl;
+  }
+
+  const filePath = `receipts/onboarding/${folder}/${crypto.randomUUID()}.jpg`;
+  const { error } = await client.storage
+    .from("race-receipts")
+    .upload(filePath, compressed.blob, {
+      contentType: compressed.contentType,
+      upsert: false
+    });
+
+  if (error) {
+    throw new Error(`Could not upload asset: ${error.message}`);
+  }
+
+  const { data } = client.storage.from("race-receipts").getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+export async function submitOnboardingIntake(
+  payload: CreateOnboardingPayload
+): Promise<{
+  eventId: string;
+  slug: string;
+  submission: OnboardingSubmissionRecord;
+}> {
+  if (!isSupabaseConfigured()) {
+    return demoSubmitOnboarding(payload);
+  }
+
+  const res = await fetch("/api/onboarding", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  const json = (await res.json().catch(() => ({}))) as {
+    eventId?: string;
+    slug?: string;
+    submission?: OnboardingSubmissionRecord;
+    error?: string;
+  };
+
+  if (!res.ok || !json.eventId || !json.slug || !json.submission) {
+    throw new Error(json.error || "Could not submit onboarding form.");
+  }
+
+  return {
+    eventId: json.eventId,
+    slug: json.slug,
+    submission: json.submission
+  };
+}
+
+export async function listOnboardingSubmissions(): Promise<
+  OnboardingSubmissionRecord[]
+> {
+  if (!isSupabaseConfigured()) {
+    return demoListOnboardingSubmissions();
+  }
+
+  const res = await fetch("/api/onboarding", { cache: "no-store" });
+  const json = (await res.json().catch(() => ({}))) as {
+    submissions?: OnboardingSubmissionRecord[];
+    error?: string;
+  };
+
+  if (!res.ok) {
+    throw new Error(json.error || "Could not load onboarding requests.");
+  }
+
+  return json.submissions ?? [];
+}
+
+export async function updateOnboardingStatus(
+  id: string,
+  status: OnboardingStatus
+): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    demoUpdateOnboardingStatus(id, status);
+    return;
+  }
+
+  const res = await fetch("/api/onboarding", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, status })
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not update onboarding status.");
+  }
+}
+

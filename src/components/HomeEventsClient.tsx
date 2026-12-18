@@ -377,6 +377,13 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
 
           <div className="pt-2 flex flex-wrap items-center gap-4">
             <Link
+              href="/onboard"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150"
+            >
+              Submit Race Details &amp; Assets
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
               href="/admin"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
             >

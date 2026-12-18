@@ -1,14 +1,18 @@
 import {
   generateRegistrationCode,
   getActiveCategoryPrice,
-  isEarlyBirdActive
+  isEarlyBirdActive,
+  slugify
 } from "./format";
 import type {
   CreateGroupRegistrationPayload,
+  CreateOnboardingPayload,
   CreateRegistrationPayload,
   EventAvailability,
   EventRecord,
   EventWithConfig,
+  OnboardingStatus,
+  OnboardingSubmissionRecord,
   OrganizerAccount,
   RaceCategory,
   RacePassRecord,
@@ -25,6 +29,7 @@ interface DemoState {
   shirt_sizes: ShirtSize[];
   registrations: RegistrationRecord[];
   organizers: OrganizerAccount[];
+  onboarding_submissions?: OnboardingSubmissionRecord[];
 }
 
 function makeUuid(prefix: string, index: number): string {
@@ -1649,3 +1654,91 @@ export function demoDeleteEvent(eventId: string): void {
   }));
   writeDemoState(state);
 }
+
+export function demoSubmitOnboarding(payload: CreateOnboardingPayload): {
+  eventId: string;
+  slug: string;
+  submission: OnboardingSubmissionRecord;
+} {
+  const baseSlug = slugify(payload.event_title) || `race-${Date.now()}`;
+  const state = readDemoState();
+  const slugTaken = state.events.some((e) => e.slug === baseSlug);
+  const slug = slugTaken
+    ? `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`
+    : baseSlug;
+
+  const created = demoUpsertEventWithConfig({
+    slug,
+    title: payload.event_title.trim(),
+    subtitle: payload.subtitle.trim(),
+    description: payload.description.trim(),
+    event_date: payload.event_date || new Date().toISOString(),
+    gun_start_note: payload.gun_start_note.trim(),
+    venue: payload.venue.trim(),
+    city: payload.city.trim(),
+    organizer_name: payload.organizer_name.trim(),
+    organizer_contact: payload.organizer_contact.trim(),
+    poster_url: payload.poster_url.trim() || "/images/event-tagaytay-sunrise.jpg",
+    entitlement_images: payload.entitlement_images,
+    gcash_account_name:
+      payload.gcash_account_name.trim() || payload.organizer_name.trim(),
+    gcash_number: payload.gcash_number.trim(),
+    gcash_qr_url: payload.gcash_qr_url.trim(),
+    admin_fee_php: 30,
+    shipping_enabled: payload.shipping_enabled,
+    shipping_fee_php: payload.shipping_fee_php,
+    discount_enabled: payload.discount_enabled,
+    discount_percent: payload.discount_percent,
+    bulk_promo_enabled: payload.bulk_promo_enabled,
+    bulk_promo_buy_count: payload.bulk_promo_buy_count,
+    early_bird_until: payload.early_bird_until,
+    waiver_text: payload.waiver_text,
+    status: "draft",
+    categories: payload.categories,
+    shirt_sizes: payload.shirt_sizes
+  });
+
+  const nextState = readDemoState();
+  const submission: OnboardingSubmissionRecord = {
+    id: crypto.randomUUID(),
+    event_id: created.id,
+    organizer_name: payload.organizer_name.trim(),
+    organizer_email: payload.organizer_email.trim().toLowerCase(),
+    organizer_contact: payload.organizer_contact.trim(),
+    event_title: payload.event_title.trim(),
+    event_date: payload.event_date || null,
+    venue: payload.venue.trim(),
+    city: payload.city.trim(),
+    request_promo_kit: payload.request_promo_kit,
+    notes: payload.notes.trim(),
+    poster_url: payload.poster_url.trim(),
+    gcash_qr_url: payload.gcash_qr_url.trim(),
+    entitlement_images: payload.entitlement_images,
+    status: "pending",
+    created_at: new Date().toISOString()
+  };
+
+  nextState.onboarding_submissions = [
+    submission,
+    ...(nextState.onboarding_submissions ?? [])
+  ];
+  writeDemoState(nextState);
+  return { eventId: created.id, slug, submission };
+}
+
+export function demoListOnboardingSubmissions(): OnboardingSubmissionRecord[] {
+  const state = readDemoState();
+  return state.onboarding_submissions ?? [];
+}
+
+export function demoUpdateOnboardingStatus(
+  id: string,
+  status: OnboardingStatus
+): void {
+  const state = readDemoState();
+  state.onboarding_submissions = (state.onboarding_submissions ?? []).map(
+    (item) => (item.id === id ? { ...item, status } : item)
+  );
+  writeDemoState(state);
+}
+
