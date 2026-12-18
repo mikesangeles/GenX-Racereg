@@ -17,6 +17,7 @@ import {
   XCircle
 } from "lucide-react";
 import Link from "next/link";
+import { ResultsManager } from "@/components/ResultsManager";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveRegistration,
@@ -521,6 +522,8 @@ export function OrganizerWorkspace({
           <span>{draftNotice}</span>
         </div>
       )}
+
+      <ResultsManager event={activeEvent} />
 
       {activeEvent.status === "draft" && (
         <div className="rounded-2xl bg-sky-50 border-2 border-sky-300 p-5 space-y-4">

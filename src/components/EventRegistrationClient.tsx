@@ -819,6 +819,15 @@ export function EventRegistrationClient({
               </section>
             )}
 
+            {new Date(event.event_date).getTime() < Date.now() && (
+              <a
+                href={`/r/${event.slug}/results`}
+                className="block rounded-2xl bg-abyss text-white p-4 text-sm font-semibold hover:bg-petroleum-900 transition-colors duration-150"
+              >
+                Race results and finisher cards: tap to view
+              </a>
+            )}
+
             {event.photo_links && event.photo_links.length > 0 && (
               <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-3">
                 <h2 className="font-display font-bold text-xl text-slate-900">Event Photos</h2>
