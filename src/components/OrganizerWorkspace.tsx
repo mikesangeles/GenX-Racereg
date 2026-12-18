@@ -23,7 +23,8 @@ import {
   getEventAvailability,
   listEventRegistrations,
   markKitClaimed,
-  rejectRegistration
+  rejectRegistration,
+  submitDraftReview
 } from "@/lib/data-service";
 import {
   buildRegistrationsCsv,
@@ -97,6 +98,11 @@ export function OrganizerWorkspace({
   const [scannedReg, setScannedReg] = useState<RegistrationRecord | null>(null);
   const [scanNotice, setScanNotice] = useState("");
   const [claimingId, setClaimingId] = useState("");
+
+  const [draftReviewBusy, setDraftReviewBusy] = useState(false);
+  const [showChangeForm, setShowChangeForm] = useState(false);
+  const [changeNotes, setChangeNotes] = useState("");
+  const [draftNotice, setDraftNotice] = useState("");
   const requestIdRef = useRef(0);
 
   const prevInitialEventIdRef = useRef<string | undefined>(initialEventId);
@@ -463,8 +469,140 @@ export function OrganizerWorkspace({
     );
   }
 
+  const handleApproveDraft = async () => {
+    setDraftReviewBusy(true);
+    setActionError("");
+    setDraftNotice("");
+    try {
+      await submitDraftReview(activeEvent.id, "approve");
+      setDraftNotice("Event approved and published live!");
+      await refreshData();
+      onDataChanged?.();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not publish draft event."
+      );
+    } finally {
+      setDraftReviewBusy(false);
+    }
+  };
+
+  const handleRequestChanges = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!changeNotes.trim()) return;
+    setDraftReviewBusy(true);
+    setActionError("");
+    setDraftNotice("");
+    try {
+      await submitDraftReview(
+        activeEvent.id,
+        "request_changes",
+        changeNotes.trim()
+      );
+      setShowChangeForm(false);
+      setChangeNotes("");
+      setDraftNotice(
+        "Change request sent to GEN-X RUNNING. We'll update the draft and notify you."
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not send change request."
+      );
+    } finally {
+      setDraftReviewBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {draftNotice && (
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-950 font-medium flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>{draftNotice}</span>
+        </div>
+      )}
+
+      {activeEvent.status === "draft" && (
+        <div className="rounded-2xl bg-sky-50 border-2 border-sky-300 p-5 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-sky-700">
+                Draft Review Safeguard · Not Yet Public
+              </p>
+              <h3 className="font-display font-bold text-xl text-slate-900">
+                Verify Prices, Categories &amp; GCash Details Before Going Live
+              </h3>
+              <p className="text-sm text-slate-700">
+                Preview the unpublished registration page first. If everything looks accurate, click <strong>Confirm &amp; Publish Live</strong> — or click <strong>Request Changes</strong> if anything needs fixing.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                href={`/r/${activeEvent.slug}`}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-sky-300 hover:bg-sky-100 text-sky-900 text-xs font-bold transition-colors duration-150"
+              >
+                <Eye className="w-4 h-4" />
+                Preview Draft Page
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+              <button
+                type="button"
+                disabled={draftReviewBusy}
+                onClick={handleApproveDraft}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors duration-150 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {draftReviewBusy ? "Publishing..." : "Confirm & Publish Live"}
+              </button>
+              <button
+                type="button"
+                disabled={draftReviewBusy}
+                onClick={() => setShowChangeForm((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-bold transition-colors duration-150"
+              >
+                Request Changes
+              </button>
+            </div>
+          </div>
+
+          {showChangeForm && (
+            <form
+              onSubmit={handleRequestChanges}
+              className="rounded-xl bg-white border border-sky-200 p-4 space-y-3"
+            >
+              <label className="block text-xs font-bold text-slate-700">
+                What needs to be corrected before publishing?
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={changeNotes}
+                onChange={(e) => setChangeNotes(e.target.value)}
+                placeholder="e.g. Change 10K Early Bird price from ₱850 to ₱750, and update gun start to 5:00 AM."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowChangeForm(false)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={draftReviewBusy || !changeNotes.trim()}
+                  className="px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {draftReviewBusy ? "Sending..." : "Send Change Request"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+
       <div className="rounded-2xl bg-white border border-paper-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           {events.length > 1 ? (

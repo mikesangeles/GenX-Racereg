@@ -808,12 +808,19 @@ export function EventRegistrationClient({
               </section>
             )}
 
-            {isClosed && (
+            {event.status === "draft" ? (
+              <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 text-sm text-sky-950 flex items-center gap-2.5">
+                <AlertCircle className="w-5 h-5 text-sky-600 shrink-0" />
+                <span>
+                  <strong>DRAFT PREVIEW MODE:</strong> This unpublished page is only visible to you and GEN-X RUNNING. Review all prices, categories, singlet sizes, and GCash details, then approve or request changes in <strong>/admin</strong>.
+                </span>
+              </div>
+            ) : isClosed ? (
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-950 flex items-center gap-2.5">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
                 Registration for this race is closed. Use the My Race Pass tab to check existing entries.
               </div>
-            )}
+            ) : null}
 
             {event.bulk_promo_enabled && (
               <div className="rounded-2xl bg-track-300/20 border border-track-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

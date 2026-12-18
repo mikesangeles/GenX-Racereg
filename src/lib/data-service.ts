@@ -1130,3 +1130,26 @@ export async function deleteOnboardingSubmission(id: string): Promise<void> {
   }
 }
 
+export async function submitDraftReview(
+  eventId: string,
+  action: "approve" | "request_changes",
+  notes?: string
+): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    if (action === "approve") {
+      demoUpdateEventStatus(eventId, "published");
+    }
+    return;
+  }
+
+  const res = await fetch("/api/organizer/draft-review", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ eventId, action, notes })
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || "Could not submit draft review.");
+  }
+}
+
