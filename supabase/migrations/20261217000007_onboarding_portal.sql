@@ -31,3 +31,4 @@ create policy "onboarding_super_admin_all"
   with check (public.is_super_admin());
 
 grant select, update, delete on public.onboarding_submissions to authenticated;
+grant all on public.onboarding_submissions to service_role;
