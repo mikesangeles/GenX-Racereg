@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   ImagePlus,
   MessageCircle,
   Plus,
@@ -107,6 +109,56 @@ export function OnboardingIntakeClient() {
     slug: string;
     eventTitle: string;
   } | null>(null);
+  const [copiedTemplate, setCopiedTemplate] = useState(false);
+
+  const handleCopyMessengerTemplate = async () => {
+    const template = [
+      `GENX-RACEREG ONBOARDING DETAILS`,
+      ``,
+      `1. ORGANIZER INFO`,
+      `- Organizer / Club Name: `,
+      `- Email Address (for Portal Login): `,
+      `- Mobile Number: `,
+      `- Facebook / Messenger Link: `,
+      `- Valid Gov ID Photo: (Attach photo matching GCash name)`,
+      ``,
+      `2. EVENT DETAILS`,
+      `- Event Title: `,
+      `- Tagline / Subtitle: `,
+      `- Race Date & Assembly Time: `,
+      `- Gun Start Times: `,
+      `- Venue & City/Province: `,
+      `- Event Notes (kit claiming schedule, route, prizes): `,
+      ``,
+      `3. GCASH & ASSETS`,
+      `- GCash Account Name: `,
+      `- GCash Number: `,
+      `- Attached Photos: GCash QR, Singlet, Medal, Finisher Shirt, Logo, Event Poster`,
+      `- Request Free Event Poster (w/ QR) + 15s Video Teaser? (Yes / No): Yes`,
+      ``,
+      `4. CATEGORIES & SHIRT STOCK`,
+      `- Categories (Name, Early Bird ₱, Regular ₱, Slot Cap, Inclusions): `,
+      `- Early Bird Cutoff Date (optional): `,
+      `- Singlet Size Stock Caps (XS / S / M / L / XL / 2XL): `,
+      ``,
+      `5. OPTIONAL PERKS & WAIVER`,
+      `- Race-Kit Shipping (Yes/No & Flat Fee ₱): `,
+      `- Senior / PWD / Student Discount (Yes/No & %): `,
+      `- 10+1 Bulk Group Promo (Yes/No): `,
+      `- Custom Waiver / Design Notes: `,
+      ``,
+      `BILLING & RESPONSIBILITY CONFIRMATION:`,
+      `I agree to GenX-Racereg's ₱30 per approved runner web admin fee (settled weekly or per milestone within 48 hrs; pending/rejected cost ₱0). All GCash payments go directly to my account, and I am solely responsible for event permits, safety, entitlements, and refunds. — AGREED`
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(template);
+      setCopiedTemplate(true);
+      setTimeout(() => setCopiedTemplate(false), 2500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
 
   const handleUpload = async (
     file: File | undefined,
@@ -266,19 +318,32 @@ export function OnboardingIntakeClient() {
             Don&apos;t want to fill out the form yourself?
           </p>
           <p className="text-xs text-slate-600">
-            You can send your poster, singlet/medal photos, and race details
-            directly to us on Facebook Messenger.
+            Copy our Messenger template, fill in your details, and send it with your photos directly on Facebook Messenger.
           </p>
         </div>
-        <a
-          href="https://fb.com/RunStrumVlog"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gcash hover:bg-gcash-dark text-white text-xs font-bold shrink-0 transition-colors duration-150"
-        >
-          <MessageCircle className="w-4 h-4" />
-          Send via Messenger
-        </a>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopyMessengerTemplate}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-blue-300 hover:bg-blue-50 text-gcash-dark text-xs font-bold transition-colors duration-150"
+          >
+            {copiedTemplate ? (
+              <Check className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+            {copiedTemplate ? "Template Copied!" : "Copy Messenger Template"}
+          </button>
+          <a
+            href="https://fb.com/RunStrumVlog"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gcash hover:bg-gcash-dark text-white text-xs font-bold transition-colors duration-150"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Send via Messenger
+          </a>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
