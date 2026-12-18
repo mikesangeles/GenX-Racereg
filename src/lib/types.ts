@@ -38,6 +38,7 @@ export interface EventRecord {
   discount_percent?: number;
   bulk_promo_enabled?: boolean;
   bulk_promo_buy_count?: number;
+  refund_policy?: string;
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
@@ -125,6 +126,7 @@ export interface RegistrationRecord {
   receipt_url: string;
   waiver_accepted: boolean;
   waiver_accepted_at: string;
+  payment_confirmed_at?: string | null;
   status: RegistrationStatus;
   rejection_reason: string | null;
   approved_at: string | null;
@@ -254,6 +256,7 @@ export interface CreateGroupRegistrationPayload {
   receipt_url: string;
   waiver_accepted: boolean;
   waiver_accepted_at: string;
+  payment_confirmed_at?: string;
 }
 
 export interface UpsertCategoryInput {
@@ -302,6 +305,7 @@ export interface UpsertEventPayload {
   discount_percent?: number;
   bulk_promo_enabled?: boolean;
   bulk_promo_buy_count?: number;
+  refund_policy?: string;
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
@@ -359,6 +363,7 @@ export interface CreateOnboardingPayload {
   discount_percent: number;
   bulk_promo_enabled: boolean;
   bulk_promo_buy_count: number;
+  refund_policy?: string;
   waiver_text: string;
   request_promo_kit: boolean;
   notes: string;

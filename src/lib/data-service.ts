@@ -71,6 +71,7 @@ function hydrateSupabaseEvent(
     discount_percent: Number(base.discount_percent ?? 20),
     bulk_promo_enabled: Boolean(base.bulk_promo_enabled),
     bulk_promo_buy_count: Number(base.bulk_promo_buy_count ?? 10) || 10,
+    refund_policy: (base.refund_policy ?? "").trim(),
     entitlement_images: Array.isArray(base.entitlement_images)
       ? base.entitlement_images.filter(
           (item) => item && typeof item.image_url === "string" && item.image_url.trim()
@@ -352,7 +353,8 @@ export async function submitGroupRegistration(
     p_claiming_method: payload.claiming_method,
     p_shipping_address: payload.shipping_address,
     p_waiver_accepted: payload.waiver_accepted,
-    p_waiver_accepted_at: payload.waiver_accepted_at
+    p_waiver_accepted_at: payload.waiver_accepted_at,
+    p_payment_confirmed_at: payload.payment_confirmed_at ?? null
   });
 
   if (error) {
@@ -545,6 +547,7 @@ export async function upsertEventWithConfig(
     ),
     early_bird_until: payload.early_bird_until,
     waiver_text: payload.waiver_text,
+    refund_policy: (payload.refund_policy ?? "").trim(),
     status: payload.status
   };
 

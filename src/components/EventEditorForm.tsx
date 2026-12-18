@@ -151,6 +151,9 @@ export function EventEditorForm({
   const [bulkPromoBuyCount, setBulkPromoBuyCount] = useState(
     initialEvent?.bulk_promo_buy_count ?? 10
   );
+  const [refundPolicy, setRefundPolicy] = useState(
+    initialEvent?.refund_policy ?? ""
+  );
   const [waiverText, setWaiverText] = useState(
     initialEvent?.waiver_text ?? DEFAULT_WAIVER
   );
@@ -295,6 +298,7 @@ export function EventEditorForm({
         bulk_promo_enabled: bulkPromoEnabled,
         bulk_promo_buy_count: Math.max(1, Number(bulkPromoBuyCount) || 10),
         waiver_text: waiverText.trim() || DEFAULT_WAIVER,
+        refund_policy: refundPolicy.trim(),
         status,
         categories: categories.map((c, idx) => ({
           ...c,
@@ -1230,6 +1234,22 @@ export function EventEditorForm({
           onChange={(e) => setWaiverText(e.target.value)}
           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
         />
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-2">
+        <label className="block text-sm font-medium text-slate-700">
+          Refund &amp; Cancellation Policy
+        </label>
+        <textarea
+          rows={3}
+          value={refundPolicy}
+          onChange={(e) => setRefundPolicy(e.target.value)}
+          placeholder="e.g. Registration fees are non-refundable. If the event is cancelled, the organizer will refund via GCash within 14 days. Postponed events honor the same entry."
+          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+        />
+        <p className="text-xs text-slate-500">
+          Shown to runners on the registration page. The organizer handles all refunds.
+        </p>
       </div>
 
       {error && (

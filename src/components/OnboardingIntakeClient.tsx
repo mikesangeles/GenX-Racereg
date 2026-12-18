@@ -1126,7 +1126,13 @@ export function OnboardingIntakeClient() {
               <strong>3. Account &amp; Page Control:</strong> GEN-X RUNNING reserves the right to pause the registration link or suspend organizer portal access for overdue invoices or suspected fraudulent activity.
             </p>
             <p>
-              <strong>4. Electronic Acceptance (RA 8792):</strong> Checking the box below constitutes a binding electronic agreement under the Philippine Electronic Commerce Act (RA 8792).
+              <strong>4. Payment Accuracy &amp; Refund Policy:</strong> Runners must confirm the organizer&apos;s GCash account name and number before paying. The organizer is responsible for providing correct GCash details and a clear refund, cancellation and postponement policy. GEN-X RUNNING is not liable for payments sent to a wrong account or for refunds.
+            </p>
+            <p>
+              <strong>5. Data Privacy (RA 10173):</strong> The organizer is the personal information controller for runner data and must use it only for the event. See our <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy Notice</a> and <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">Terms of Use</a>.
+            </p>
+            <p>
+              <strong>6. Electronic Acceptance (RA 8792):</strong> Checking the box below constitutes a binding electronic agreement under the Philippine Electronic Commerce Act (RA 8792).
             </p>
           </div>
 

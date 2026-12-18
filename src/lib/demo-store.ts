@@ -1188,6 +1188,7 @@ export function demoUpsertEventWithConfig(
       ),
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
+      refund_policy: (payload.refund_policy ?? "").trim(),
       status: payload.status,
       updated_at: nowIso
     };
@@ -1234,6 +1235,7 @@ export function demoUpsertEventWithConfig(
       ),
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
+      refund_policy: (payload.refund_policy ?? "").trim(),
       status: payload.status,
       platform_fee_paid_php: 0,
       created_by: makeUuid("a0000000", 1),
@@ -1619,6 +1621,7 @@ export function demoSubmitGroupRegistration(
       receipt_url: payload.receipt_url,
       waiver_accepted: true,
       waiver_accepted_at: payload.waiver_accepted_at || nowIso,
+      payment_confirmed_at: payload.payment_confirmed_at ?? null,
       status: "pending",
       rejection_reason: null,
       approved_at: null,
@@ -1693,6 +1696,7 @@ export function demoSubmitOnboarding(payload: CreateOnboardingPayload): {
     bulk_promo_buy_count: payload.bulk_promo_buy_count,
     early_bird_until: payload.early_bird_until,
     waiver_text: payload.waiver_text,
+    refund_policy: (payload.refund_policy ?? "").trim(),
     status: "draft",
     categories: payload.categories,
     shirt_sizes: payload.shirt_sizes

@@ -510,6 +510,7 @@ export function EventRegistrationClient({
         receipt_url: receiptUrl,
         waiver_accepted: true,
         waiver_accepted_at: waiverTimestamp,
+        payment_confirmed_at: paymentConfirmedAt,
         claiming_method: event.shipping_enabled ? claimingMethod : "pickup",
         shipping_address:
           event.shipping_enabled && claimingMethod === "shipping"
@@ -1400,6 +1401,25 @@ export function EventRegistrationClient({
               <div className="max-h-36 overflow-y-auto rounded-xl bg-paper-50 border border-paper-200 p-4 text-sm text-slate-700 leading-relaxed">
                 {event.waiver_text}
               </div>
+
+              {event.refund_policy && event.refund_policy.trim() && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-slate-800 leading-relaxed">
+                  <p className="font-semibold text-amber-900 mb-1">Refund &amp; Cancellation Policy</p>
+                  <p className="whitespace-pre-line">{event.refund_policy}</p>
+                </div>
+              )}
+
+              <p className="text-xs text-slate-500">
+                By registering you also agree to our{" "}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline font-medium">
+                  Terms of Use
+                </a>{" "}
+                and{" "}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline font-medium">
+                  Privacy Notice
+                </a>
+                .
+              </p>
 
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
