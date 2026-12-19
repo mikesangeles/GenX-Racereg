@@ -2,6 +2,7 @@
 
 import { Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
+import { ResultsManager } from "@/components/ResultsManager";
 import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
 import {
   fromDateTimeLocalInputValue,
@@ -1363,6 +1364,15 @@ export function EventEditorForm({
           Shown to runners on the registration page. The organizer handles all refunds.
         </p>
       </div>
+
+      {initialEvent?.id && (
+        <div className="pt-4 border-t border-paper-200 space-y-2">
+          <ResultsManager event={initialEvent} />
+          <p className="text-xs text-slate-500">
+            Results upload takes effect immediately and does not need the Save button below.
+          </p>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
