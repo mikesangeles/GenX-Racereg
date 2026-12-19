@@ -175,6 +175,20 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                     }`}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-abyss/90 via-abyss/20 to-transparent" />
+                  {(ev.has_results || (ev.photo_links?.length ?? 0) > 0) && (
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                      {ev.has_results && (
+                        <span className="px-2.5 py-1 rounded-lg bg-track-400 text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
+                          Results available
+                        </span>
+                      )}
+                      {(ev.photo_links?.length ?? 0) > 0 && (
+                        <span className="px-2.5 py-1 rounded-lg bg-white text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
+                          Photos available
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {isClosed && (
                     <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-amber-400 text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
                       Registration Closed

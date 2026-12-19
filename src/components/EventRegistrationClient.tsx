@@ -819,12 +819,12 @@ export function EventRegistrationClient({
               </section>
             )}
 
-            {new Date(event.event_date).getTime() < Date.now() && (
+            {event.has_results && (
               <a
                 href={`/r/${event.slug}/results`}
                 className="block rounded-2xl bg-abyss text-white p-4 text-sm font-semibold hover:bg-petroleum-900 transition-colors duration-150"
               >
-                Race results and finisher cards: tap to view
+                Race results are out! Tap to see your time and download your finisher card
               </a>
             )}
 
