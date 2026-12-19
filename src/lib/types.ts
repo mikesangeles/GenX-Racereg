@@ -47,6 +47,7 @@ export interface EventRecord {
   poster_url: string;
   entitlement_images?: EntitlementImage[];
   photo_links?: PhotoLink[];
+  has_results?: boolean;
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;

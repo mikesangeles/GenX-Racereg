@@ -126,13 +126,23 @@ export async function listPublishedEvents(
         .order("sort_order", { ascending: true })
     ]);
 
-    return events.map((ev) =>
-      hydrateSupabaseEvent(
+    const { data: resultRows } = await client
+      .from("event_results")
+      .select("event_id")
+      .in("event_id", eventIds)
+      .eq("overall_rank", 1);
+    const withResults = new Set(
+      (resultRows ?? []).map((r) => (r as { event_id: string }).event_id)
+    );
+
+    return events.map((ev) => ({
+      ...hydrateSupabaseEvent(
         ev as Record<string, unknown>,
         (categories ?? []) as RaceCategory[],
         (shirts ?? []) as ShirtSize[]
-      )
-    );
+      ),
+      has_results: withResults.has(ev.id as string)
+    }));
   } catch (err) {
     console.error(
       "[GenX-Racereg] listPublishedEvents exception:",
@@ -180,11 +190,21 @@ export async function getEventBySlug(
         .order("sort_order", { ascending: true })
     ]);
 
-    return hydrateSupabaseEvent(
-      event as Record<string, unknown>,
-      (categories ?? []) as RaceCategory[],
-      (shirts ?? []) as ShirtSize[]
-    );
+    const { data: resultRows } = await client
+      .from("event_results")
+      .select("event_id")
+      .eq("event_id", event.id)
+      .eq("overall_rank", 1)
+      .limit(1);
+
+    return {
+      ...hydrateSupabaseEvent(
+        event as Record<string, unknown>,
+        (categories ?? []) as RaceCategory[],
+        (shirts ?? []) as ShirtSize[]
+      ),
+      has_results: (resultRows ?? []).length > 0
+    };
   } catch (err) {
     console.error(
       "[GenX-Racereg] getEventBySlug exception:",
