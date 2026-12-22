@@ -140,7 +140,7 @@ function buildMessengerPitch(eventTitle: string | null, demoUrl: string | null):
 • Built-in Refund Policy, Terms & Privacy Notice (RA 10173)
 
 Let me know if you'd like us to launch your real registration page!
-— GEN-X RUNNING | hello@genxrunning.com | fb.com/RunStrumVlog`;
+— GEN-X RUNNING | https://genxrunning.com | hello@genxrunning.com | fb.com/RunStrumVlog`;
 }
 
 function buildEmailPitch(eventTitle: string | null, demoUrl: string | null): string {
