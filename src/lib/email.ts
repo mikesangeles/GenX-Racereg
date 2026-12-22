@@ -11,16 +11,85 @@ export function getGmailConfig() {
     /\s+/g,
     ""
   );
+  const resendApiKey = sanitizeEnvValue(process.env.RESEND_API_KEY);
+  const resendFromEmail =
+    sanitizeEnvValue(process.env.RESEND_FROM_EMAIL) || "noreply@genxrunning.com";
+  const replyToEmail =
+    sanitizeEnvValue(process.env.EMAIL_REPLY_TO) || "hello@genxrunning.com";
   const fromName =
     sanitizeEnvValue(process.env.EMAIL_FROM_NAME) ||
     "GenX-Racereg by GEN-X RUNNING";
+  const hasGmail = Boolean(user && pass);
+  const hasResend = Boolean(resendApiKey);
+  const provider: "resend" | "gmail" | "none" = hasResend
+    ? "resend"
+    : hasGmail
+      ? "gmail"
+      : "none";
 
   return {
     user,
     pass,
+    resendApiKey,
+    resendFromEmail,
+    replyToEmail,
     fromName,
-    configured: Boolean(user && pass)
+    provider,
+    configured: hasResend || hasGmail
   };
+}
+
+async function sendEmailMessage(params: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}): Promise<void> {
+  const cfg = getGmailConfig();
+  const safeFromName = cfg.fromName.replace(/"/g, "");
+
+  if (cfg.resendApiKey) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.resendApiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: `${safeFromName} <${cfg.resendFromEmail}>`,
+        to: [params.to],
+        reply_to: cfg.replyToEmail,
+        subject: params.subject,
+        html: params.html,
+        ...(params.text ? { text: params.text } : {})
+      })
+    });
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(`Resend API error (${res.status}): ${detail || res.statusText}`);
+    }
+    return;
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    }
+  });
+
+  await transporter.sendMail({
+    from: `"${safeFromName}" <${cfg.user}>`,
+    to: params.to,
+    replyTo: cfg.replyToEmail,
+    subject: params.subject,
+    ...(params.text ? { text: params.text } : {}),
+    html: params.html
+  });
 }
 
 function escapeHtml(raw: string): string {
@@ -48,7 +117,7 @@ function getBaseSiteUrl(requestOrigin?: string): string {
   if (cleanOrigin.startsWith("http")) {
     return cleanOrigin;
   }
-  return "https://genx-racereg.vercel.app";
+  return "https://reg.genxrunning.com";
 }
 
 function buildEmailContent(
@@ -213,25 +282,14 @@ export async function sendRegistrationEmail(
     return {
       sent: false,
       skipped: true,
-      reason: "GMAIL_USER or GMAIL_APP_PASSWORD not configured."
+      reason: "RESEND_API_KEY or Gmail SMTP credentials not configured."
     };
   }
 
   const siteUrl = getBaseSiteUrl(fallbackOrigin);
   const { subject, html, text } = buildEmailContent(type, pass, siteUrl);
 
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: {
-      user: cfg.user,
-      pass: cfg.pass
-    }
-  });
-
-  await transporter.sendMail({
-    from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+  await sendEmailMessage({
     to: pass.email,
     subject,
     text,
@@ -251,7 +309,7 @@ export async function sendPasswordResetEmail(
     return {
       sent: false,
       skipped: true,
-      reason: "GMAIL_USER or GMAIL_APP_PASSWORD not configured."
+      reason: "RESEND_API_KEY or Gmail SMTP credentials not configured."
     };
   }
 
@@ -298,18 +356,7 @@ export async function sendPasswordResetEmail(
     "If you did not request this, you can safely ignore this email."
   ].join("\n");
 
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: {
-      user: cfg.user,
-      pass: cfg.pass
-    }
-  });
-
-  await transporter.sendMail({
-    from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+  await sendEmailMessage({
     to: toEmail,
     subject,
     text,
@@ -341,17 +388,9 @@ export async function sendOnboardingNotificationEmails(params: {
   const siteUrl = getBaseSiteUrl(params.requestOrigin);
   const adminUrl = `${siteUrl}/admin`;
   const superAdminEmail =
-    sanitizeEnvValue(process.env.SUPER_ADMIN_EMAIL) || cfg.user;
-
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: {
-      user: cfg.user,
-      pass: cfg.pass
-    }
-  });
+    sanitizeEnvValue(process.env.SUPER_ADMIN_EMAIL) ||
+    cfg.user ||
+    "hello@genxrunning.com";
 
   const adminSubject = `[GenX-Racereg] New Organizer Onboarding: ${params.eventTitle}`;
   const adminHtml = `
@@ -437,14 +476,12 @@ export async function sendOnboardingNotificationEmails(params: {
   </div>`;
 
   await Promise.allSettled([
-    transporter.sendMail({
-      from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+    sendEmailMessage({
       to: superAdminEmail,
       subject: adminSubject,
       html: adminHtml
     }),
-    transporter.sendMail({
-      from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+    sendEmailMessage({
       to: params.organizerEmail,
       subject: orgSubject,
       html: orgHtml
@@ -471,7 +508,9 @@ export async function sendDraftReviewNotificationEmail(params: {
   const eventUrl = `${siteUrl}/r/${params.eventSlug}`;
   const adminUrl = `${siteUrl}/admin`;
   const superAdminEmail =
-    sanitizeEnvValue(process.env.SUPER_ADMIN_EMAIL) || cfg.user;
+    sanitizeEnvValue(process.env.SUPER_ADMIN_EMAIL) ||
+    cfg.user ||
+    "hello@genxrunning.com";
 
   const isApprove = params.action === "approve";
   const subject = isApprove
@@ -519,18 +558,7 @@ export async function sendDraftReviewNotificationEmail(params: {
     </div>
   </div>`;
 
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: {
-      user: cfg.user,
-      pass: cfg.pass
-    }
-  });
-
-  await transporter.sendMail({
-    from: `"${cfg.fromName.replace(/"/g, "")}" <${cfg.user}>`,
+  await sendEmailMessage({
     to: superAdminEmail,
     subject,
     html

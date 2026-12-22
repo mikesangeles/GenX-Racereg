@@ -264,7 +264,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               </p>
             </div>
             <a
-              href="https://mikesangeles.github.io/GenX-Racereg/"
+              href="https://genxrunning.com"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-track-300 text-sm font-bold transition-colors duration-150 shrink-0 self-start sm:self-auto"
