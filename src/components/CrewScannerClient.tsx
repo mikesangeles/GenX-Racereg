@@ -3,17 +3,23 @@
 import {
   CheckCircle2,
   Clock,
+  ExternalLink,
   KeyRound,
   LogOut,
   PackageCheck,
+  Pause,
+  Play,
   QrCode,
-  Search
+  RotateCcw,
+  Search,
+  Timer
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { QrScanner } from "@/components/QrScanner";
 import { formatEventDate, formatTimestamp } from "@/lib/format";
+import { formatFinishSeconds } from "@/lib/results";
 
 interface ShirtStat {
   code: string;
@@ -49,6 +55,16 @@ interface SafeRunner {
   kit_claimed_at: string | null;
 }
 
+interface RecordedFinisher {
+  bib: string;
+  runner_name: string;
+  category: string;
+  finish_time: string;
+  overall_rank: number;
+  category_rank: number;
+  alreadyRecorded?: boolean;
+}
+
 const SESSION_KEY = "genx-racereg-crew-session";
 
 export function CrewScannerClient() {
@@ -59,12 +75,98 @@ export function CrewScannerClient() {
   const [pin, setPin] = useState("");
   const [activeEvent, setActiveEvent] = useState<CrewEventInfo | null>(null);
   const [stats, setStats] = useState<CrewStats | null>(null);
+  const [mode, setMode] = useState<"claim" | "timer">("claim");
   const [matches, setMatches] = useState<SafeRunner[]>([]);
   const [manualQuery, setManualQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  // Finish-line stopwatch state (persisted per event in localStorage)
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerStartMs, setTimerStartMs] = useState<number | null>(null);
+  const [accumulatedSecs, setAccumulatedSecs] = useState(0);
+  const [displaySecs, setDisplaySecs] = useState(0);
+  const [recentFinishers, setRecentFinishers] = useState<RecordedFinisher[]>([]);
+
+  const timerKey = activeEvent ? `genx-racereg-timer-${activeEvent.slug}` : "";
+
+  useEffect(() => {
+    if (!timerKey || typeof window === "undefined") return;
+    try {
+      const saved = JSON.parse(
+        window.localStorage.getItem(timerKey) ?? "null"
+      ) as {
+        running?: boolean;
+        startMs?: number | null;
+        accumulated?: number;
+      } | null;
+      if (saved) {
+        setTimerRunning(Boolean(saved.running));
+        setTimerStartMs(saved.startMs ?? null);
+        setAccumulatedSecs(saved.accumulated ?? 0);
+      }
+    } catch {
+      // ignore corrupted state
+    }
+  }, [timerKey]);
+
+  useEffect(() => {
+    if (!timerKey || typeof window === "undefined") return;
+    window.localStorage.setItem(
+      timerKey,
+      JSON.stringify({
+        running: timerRunning,
+        startMs: timerStartMs,
+        accumulated: accumulatedSecs
+      })
+    );
+  }, [timerKey, timerRunning, timerStartMs, accumulatedSecs]);
+
+  useEffect(() => {
+    const compute = () => {
+      if (timerRunning && timerStartMs) {
+        return Math.max(
+          0,
+          Math.floor(accumulatedSecs + (Date.now() - timerStartMs) / 1000)
+        );
+      }
+      return Math.max(0, Math.floor(accumulatedSecs));
+    };
+    setDisplaySecs(compute());
+    if (!timerRunning) return;
+    const id = window.setInterval(() => setDisplaySecs(compute()), 250);
+    return () => window.clearInterval(id);
+  }, [timerRunning, timerStartMs, accumulatedSecs]);
+
+  const startTimer = () => {
+    if (timerRunning) return;
+    setTimerStartMs(Date.now());
+    setTimerRunning(true);
+  };
+
+  const pauseTimer = () => {
+    if (!timerRunning || !timerStartMs) return;
+    setAccumulatedSecs(
+      (prev) => prev + Math.max(0, (Date.now() - timerStartMs) / 1000)
+    );
+    setTimerStartMs(null);
+    setTimerRunning(false);
+  };
+
+  const resetTimer = () => {
+    if (
+      displaySecs > 0 &&
+      !window.confirm("Reset the finish-line stopwatch back to 00:00:00?")
+    ) {
+      return;
+    }
+    setTimerRunning(false);
+    setTimerStartMs(null);
+    setAccumulatedSecs(0);
+    setDisplaySecs(0);
+  };
 
   const authenticate = useCallback(async (slugVal: string, pinVal: string) => {
     setBusy(true);
@@ -122,9 +224,76 @@ export function CrewScannerClient() {
     }
   }, [authenticate, initialSlug]);
 
+  const handleRecordFinish = useCallback(
+    async (query: string) => {
+      if (!activeEvent || !query.trim()) return;
+      const secs =
+        timerRunning && timerStartMs
+          ? Math.max(
+              1,
+              Math.floor(accumulatedSecs + (Date.now() - timerStartMs) / 1000)
+            )
+          : Math.max(0, Math.floor(accumulatedSecs));
+      if (secs <= 0) {
+        setError("Tap Start Gun on the stopwatch before scanning finishers.");
+        return;
+      }
+
+      setBusy(true);
+      setError("");
+      setNotice("");
+      try {
+        const res = await fetch("/api/crew/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventSlug: activeEvent.slug,
+            pin,
+            action: "record_finish",
+            query: query.trim(),
+            finishSeconds: secs
+          })
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          finisher?: RecordedFinisher;
+          alreadyRecorded?: boolean;
+          error?: string;
+        };
+        if (!res.ok || !json.finisher) {
+          throw new Error(json.error || "Could not record finish time.");
+        }
+        const entry: RecordedFinisher = {
+          ...json.finisher,
+          alreadyRecorded: json.alreadyRecorded
+        };
+        setRecentFinishers((prev) => [
+          entry,
+          ...prev.filter((f) => f.bib !== entry.bib)
+        ]);
+        setManualQuery("");
+        setNotice(
+          json.alreadyRecorded
+            ? `${entry.runner_name} already finished at ${entry.finish_time} (#${entry.overall_rank}).`
+            : `Recorded: ${entry.runner_name} — ${entry.finish_time} (#${entry.overall_rank} overall)!`
+        );
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not record finish time."
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeEvent, pin, timerRunning, timerStartMs, accumulatedSecs]
+  );
+
   const handleLookup = useCallback(
     async (query: string) => {
       if (!activeEvent || !query.trim()) return;
+      if (mode === "timer") {
+        await handleRecordFinish(query);
+        return;
+      }
       setBusy(true);
       setError("");
       setNotice("");
@@ -159,7 +328,7 @@ export function CrewScannerClient() {
         setBusy(false);
       }
     },
-    [activeEvent, pin]
+    [activeEvent, pin, mode, handleRecordFinish]
   );
 
   const handleClaim = async (runner: SafeRunner) => {
@@ -227,7 +396,7 @@ export function CrewScannerClient() {
             </div>
             <div>
               <h1 className="font-display font-bold text-2xl text-slate-900">
-                Crew Kit Scanner
+                Crew Scanner &amp; Timer
               </h1>
               <p className="text-xs text-slate-500">
                 Enter your event code and race-day Crew PIN.
@@ -294,7 +463,10 @@ export function CrewScannerClient() {
 
           <p className="text-center text-xs text-slate-500">
             Organizer?{" "}
-            <Link href="/admin" className="font-semibold text-track-700 hover:underline">
+            <Link
+              href="/admin"
+              className="font-semibold text-track-700 hover:underline"
+            >
               Open Admin Portal
             </Link>
           </p>
@@ -314,7 +486,9 @@ export function CrewScannerClient() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-track-300">
-              Crew Kit-Claiming Booth
+              {mode === "timer"
+                ? "Finish-Line QR Timer"
+                : "Crew Kit-Claiming Booth"}
             </p>
             <h1 className="font-display font-bold text-2xl mt-0.5">
               {activeEvent.title}
@@ -333,7 +507,43 @@ export function CrewScannerClient() {
           </button>
         </div>
 
-        {stats && (
+        {/* Mode Switch */}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("claim");
+              setNotice("");
+              setError("");
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-colors duration-150 ${
+              mode === "claim"
+                ? "bg-track-400 text-abyss"
+                : "bg-petroleum-900 text-slate-300 border border-petroleum-700 hover:text-white"
+            }`}
+          >
+            <PackageCheck className="w-4 h-4" />
+            Kit Claiming
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("timer");
+              setNotice("");
+              setError("");
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-colors duration-150 ${
+              mode === "timer"
+                ? "bg-track-400 text-abyss"
+                : "bg-petroleum-900 text-slate-300 border border-petroleum-700 hover:text-white"
+            }`}
+          >
+            <Timer className="w-4 h-4" />
+            Finish-Line Timer
+          </button>
+        </div>
+
+        {mode === "claim" && stats && (
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-300">Live Kits Claimed</span>
@@ -361,13 +571,62 @@ export function CrewScannerClient() {
             )}
           </div>
         )}
+
+        {mode === "timer" && (
+          <div className="rounded-xl bg-petroleum-900 border border-petroleum-700 p-4 text-center space-y-3">
+            <p className="font-mono font-extrabold text-4xl sm:text-5xl text-track-300 tabular-nums tracking-wider">
+              {formatFinishSeconds(displaySecs)}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {!timerRunning ? (
+                <button
+                  type="button"
+                  onClick={startTimer}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-abyss text-xs font-extrabold transition-colors duration-150"
+                >
+                  <Play className="w-4 h-4" />
+                  {displaySecs > 0 ? "Resume" : "Start Gun"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={pauseTimer}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-abyss text-xs font-extrabold transition-colors duration-150"
+                >
+                  <Pause className="w-4 h-4" />
+                  Pause
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetTimer}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-slate-200 text-xs font-semibold transition-colors duration-150"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </button>
+              <Link
+                href={`/r/${activeEvent.slug}/results`}
+                target="_blank"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-track-300 text-xs font-semibold transition-colors duration-150"
+              >
+                Live Results
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* QR Camera Scanner */}
       <div className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 space-y-4">
         <QrScanner
           onCodeDetected={handleLookup}
-          placeholder="Paste code or bib #..."
+          placeholder={
+            mode === "timer"
+              ? "Scan QR or type bib # to record finish..."
+              : "Paste code or bib #..."
+          }
         />
 
         <form
@@ -383,7 +642,11 @@ export function CrewScannerClient() {
               type="text"
               value={manualQuery}
               onChange={(e) => setManualQuery(e.target.value)}
-              placeholder="Search runner name, bib #, or code..."
+              placeholder={
+                mode === "timer"
+                  ? "Type bib # or code to record finish time..."
+                  : "Search runner name, bib #, or code..."
+              }
               className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm"
             />
           </div>
@@ -392,7 +655,7 @@ export function CrewScannerClient() {
             disabled={busy || !manualQuery.trim()}
             className="px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-900 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
           >
-            Find
+            {mode === "timer" ? "Record" : "Find"}
           </button>
         </form>
       </div>
@@ -410,8 +673,37 @@ export function CrewScannerClient() {
         </div>
       )}
 
-      {/* Results */}
-      {matches.length > 0 && (
+      {/* Recent Finishers */}
+      {mode === "timer" && recentFinishers.length > 0 && (
+        <div className="rounded-2xl bg-white border border-paper-200 p-4 space-y-2.5">
+          <h2 className="font-display font-bold text-base text-slate-900">
+            Recent Finishers ({recentFinishers.length})
+          </h2>
+          <div className="divide-y divide-paper-100">
+            {recentFinishers.map((f) => (
+              <div
+                key={f.bib}
+                className="py-2 flex items-center justify-between gap-2 text-sm"
+              >
+                <div>
+                  <span className="font-bold text-slate-900">
+                    #{f.overall_rank} {f.runner_name}
+                  </span>
+                  <span className="text-xs text-slate-500 ml-2">
+                    {f.category} · Bib {f.bib}
+                  </span>
+                </div>
+                <span className="font-mono font-bold text-track-700 tabular-nums">
+                  {f.finish_time}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Kit Claiming Results */}
+      {mode === "claim" && matches.length > 0 && (
         <div className="space-y-3">
           {matches.map((r) => (
             <div

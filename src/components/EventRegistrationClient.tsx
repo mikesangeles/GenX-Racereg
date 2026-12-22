@@ -48,6 +48,8 @@ import type {
   RacePassRecord,
   RunnerGender
 } from "@/lib/types";
+import { ClubLeaderboardCard } from "./ClubLeaderboardCard";
+import { PaceCalculator } from "./PaceCalculator";
 import { QrCodeCanvas } from "./QrCodeCanvas";
 import { RacePassCard } from "./RacePassCard";
 
@@ -110,7 +112,8 @@ export function EventRegistrationClient({
     initialAvailability ?? { categories: [], shirt_sizes: [] }
   );
   const [loading, setLoading] = useState(!initialEvent);
-  const [activeTab, setActiveTab] = useState<"register" | "lookup">("register");
+  const [activeTab, setActiveTab] = useState
+<"register" | "lookup">("register");
 
   const [runners, setRunners] = useState<RunnerDraft[]>(() => [
     createEmptyRunner()
@@ -144,6 +147,17 @@ export function EventRegistrationClient({
   const [lookupError, setLookupError] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const clubParam = new URLSearchParams(window.location.search).get("club");
+    if (!clubParam?.trim()) return;
+    setRunners((prev) =>
+      prev.length > 0 && !prev[0].club_name
+        ? [{ ...prev[0], club_name: clubParam.trim() }, ...prev.slice(1)]
+        : prev
+    );
+  }, []);
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -862,6 +876,11 @@ export function EventRegistrationClient({
                 </div>
               </section>
             )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <PaceCalculator />
+              <ClubLeaderboardCard eventSlug={event.slug} />
+            </div>
 
             {event.status === "draft" ? (
               <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 text-sm text-sky-950 flex items-center gap-2.5">
