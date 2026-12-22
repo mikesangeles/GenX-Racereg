@@ -1,3 +1,56 @@
+export type EventType = "regular" | "virtual";
+
+export interface CustomApparelItem {
+  id: string;
+  label: string;
+  options: string[];
+}
+
+export function cleanCustomApparelItems(input: unknown): CustomApparelItem[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map((item, idx) => {
+      const row = (item ?? {}) as {
+        id?: unknown;
+        label?: unknown;
+        options?: unknown;
+      };
+      const label = String(row.label ?? "").trim();
+      const rawOptions = Array.isArray(row.options)
+        ? row.options.map((o) => String(o ?? "").trim()).filter(Boolean)
+        : String(row.options ?? "")
+            .split(",")
+            .map((o) => o.trim())
+            .filter(Boolean);
+      const id =
+        String(row.id ?? "").trim() ||
+        label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
+        `item-${idx + 1}`;
+      return {
+        id,
+        label,
+        options: rawOptions.length > 0 ? rawOptions : ["Free Size"]
+      };
+    })
+    .filter((item) => item.label.length > 0);
+}
+
+export interface ComplimentaryKitRecord {
+  id: string;
+  event_id: string;
+  recipient_name: string;
+  category_name: string;
+  singlet_size: string;
+  finisher_shirt_size: string;
+  extra_items: string;
+  bib_number: string;
+  reason: string;
+  notes: string;
+  claimed: boolean;
+  claimed_at: string | null;
+  created_at: string;
+}
+
 export type EventStatus = "draft" | "published" | "closed" | "archived";
 export type RegistrationStatus = "pending" | "approved" | "rejected";
 export type PricingTier = "early_bird" | "regular";
@@ -48,6 +101,9 @@ export interface EventRecord {
   entitlement_images?: EntitlementImage[];
   photo_links?: PhotoLink[];
   has_results?: boolean;
+  event_type?: EventType;
+  finisher_shirt_enabled?: boolean;
+  custom_apparel_items?: CustomApparelItem[];
   gcash_account_name: string;
   gcash_number: string;
   gcash_qr_url: string;
@@ -61,6 +117,9 @@ export interface EventRecord {
   bulk_promo_enabled?: boolean;
   bulk_promo_buy_count?: number;
   refund_policy?: string;
+  event_type?: EventType;
+  finisher_shirt_enabled?: boolean;
+  custom_apparel_items?: CustomApparelItem[];
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
@@ -149,6 +208,8 @@ export interface RegistrationRecord {
   waiver_accepted: boolean;
   waiver_accepted_at: string;
   payment_confirmed_at?: string | null;
+  finisher_shirt_size?: string;
+  custom_item_selections?: Record<string, string>;
   status: RegistrationStatus;
   rejection_reason: string | null;
   approved_at: string | null;
@@ -267,6 +328,8 @@ export interface GroupRunnerInput {
   discount_type: DiscountType;
   discount_id_number: string;
   discount_id_url: string;
+  finisher_shirt_size?: string;
+  custom_item_selections?: Record<string, string>;
 }
 
 export interface CreateGroupRegistrationPayload {

@@ -24,7 +24,7 @@ import {
   demoUpdateOrganizerAssignments,
   demoUpsertEventWithConfig
 } from "./demo-store";
-import { cleanPhotoLinks } from "./types";
+import { cleanCustomApparelItems, cleanPhotoLinks } from "./types";
 import { compressImageFile } from "./image-compress";
 import {
   createBrowserSupabaseClient,
@@ -74,6 +74,9 @@ function hydrateSupabaseEvent(
     bulk_promo_buy_count: Number(base.bulk_promo_buy_count ?? 10) || 10,
     refund_policy: (base.refund_policy ?? "").trim(),
     photo_links: cleanPhotoLinks(base.photo_links),
+    event_type: base.event_type === "virtual" ? "virtual" : "regular",
+    finisher_shirt_enabled: base.finisher_shirt_enabled !== false,
+    custom_apparel_items: cleanCustomApparelItems(base.custom_apparel_items),
     entitlement_images: Array.isArray(base.entitlement_images)
       ? base.entitlement_images.filter(
           (item) => item && typeof item.image_url === "string" && item.image_url.trim()
@@ -571,6 +574,9 @@ export async function upsertEventWithConfig(
     early_bird_until: payload.early_bird_until,
     waiver_text: payload.waiver_text,
     refund_policy: (payload.refund_policy ?? "").trim(),
+    event_type: payload.event_type === "virtual" ? "virtual" : "regular",
+    finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
+    custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),
     status: payload.status
   };
 

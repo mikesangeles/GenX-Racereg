@@ -58,6 +58,8 @@ interface RunnerDraft {
   key: string;
   category_id: string;
   shirt_size_id: string;
+  finisher_shirt_size: string;
+  custom_item_selections: Record<string, string>;
   full_name: string;
   email: string;
   phone: string;
@@ -81,6 +83,8 @@ function createEmptyRunner(
     key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     category_id: categoryId,
     shirt_size_id: shirtSizeId,
+    finisher_shirt_size: "",
+    custom_item_selections: {},
     full_name: "",
     email: "",
     phone: "",
@@ -534,6 +538,14 @@ export function EventRegistrationClient({
         runners: runners.map((r) => ({
           category_id: r.category_id,
           shirt_size_id: r.shirt_size_id,
+          finisher_shirt_size:
+            event.finisher_shirt_enabled !== false
+              ? r.finisher_shirt_size ||
+                event.shirt_sizes.find((s) => s.id === r.shirt_size_id)
+                  ?.size_code ||
+                ""
+              : "",
+          custom_item_selections: r.custom_item_selections ?? {},
           full_name: r.full_name.trim(),
           email: r.email.trim(),
           phone: r.phone.trim(),
@@ -891,6 +903,18 @@ export function EventRegistrationClient({
               organizerName={event.organizer_name}
             />
 
+            {event.event_type === "virtual" && (
+              <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 text-sm text-indigo-950 flex items-center gap-2.5">
+                <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wide shrink-0">
+                  Virtual Run
+                </span>
+                <span>
+                  Run anywhere at your own pace during the event window. Race
+                  kits are fulfilled via delivery or designated pickup.
+                </span>
+              </div>
+            )}
+
             {event.status === "draft" ? (
               <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 text-sm text-sky-950 flex items-center gap-2.5">
                 <AlertCircle className="w-5 h-5 text-sky-600 shrink-0" />
@@ -1129,6 +1153,76 @@ export function EventRegistrationClient({
                         })}
                       </div>
                     </div>
+
+                    {/* Finisher Shirt Size (Default ON) & Custom Apparel Items */}
+                    {(event.finisher_shirt_enabled !== false ||
+                      (event.custom_apparel_items?.length ?? 0) > 0) && (
+                      <div className="pt-2 border-t border-paper-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {event.finisher_shirt_enabled !== false && (
+                          <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                              Finisher Shirt Size
+                            </label>
+                            <select
+                              value={
+                                r.finisher_shirt_size ||
+                                event.shirt_sizes.find(
+                                  (s) => s.id === r.shirt_size_id
+                                )?.size_code ||
+                                ""
+                              }
+                              onChange={(e) =>
+                                updateRunner(idx, {
+                                  finisher_shirt_size: e.target.value
+                                })
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                            >
+                              {event.shirt_sizes.map((s) => (
+                                <option key={s.id} value={s.size_code}>
+                                  {s.size_code}
+                                  {s.size_label ? ` — ${s.size_label}` : ""}
+                                </option>
+                              ))}
+                            </select>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Defaults to your singlet size; change if you want
+                              a different fit.
+                            </p>
+                          </div>
+                        )}
+
+                        {(event.custom_apparel_items ?? []).map((item) => (
+                          <div key={item.id}>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                              {item.label}
+                            </label>
+                            <select
+                              value={
+                                r.custom_item_selections?.[item.label] ??
+                                item.options[0] ??
+                                ""
+                              }
+                              onChange={(e) =>
+                                updateRunner(idx, {
+                                  custom_item_selections: {
+                                    ...(r.custom_item_selections ?? {}),
+                                    [item.label]: e.target.value
+                                  }
+                                })
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
+                            >
+                              {item.options.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Runner Personal Fields */}
                     <div className="pt-2 border-t border-paper-200 grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -31,6 +31,7 @@ interface HomeEventsClientProps {
 export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
   const [events, setEvents] = useState<EventWithConfig[]>(initialEvents);
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"all" | "regular" | "virtual">("all");
 
   useEffect(() => {
     listPublishedEvents()
@@ -44,10 +45,23 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
       });
   }, []);
 
+  const hasVirtualEvents = useMemo(
+    () => events.some((ev) => ev.event_type === "virtual"),
+    [events]
+  );
+
   const filteredEvents = useMemo(() => {
+    const byType =
+      typeFilter === "all"
+        ? events
+        : events.filter((ev) =>
+            typeFilter === "virtual"
+              ? ev.event_type === "virtual"
+              : ev.event_type !== "virtual"
+          );
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return events;
-    return events.filter((ev) =>
+    if (!q) return byType;
+    return byType.filter((ev) =>
       [
         ev.title,
         ev.city,
@@ -60,7 +74,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
         .filter(Boolean)
         .some((val) => val.toLowerCase().includes(q))
     );
-  }, [events, searchQuery]);
+  }, [events, searchQuery, typeFilter]);
 
   return (
     <div className="flex flex-col">
@@ -148,6 +162,30 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             )}
           </div>
         ) : (
+        {hasVirtualEvents && (
+          <div className="inline-flex p-1 rounded-xl bg-white border border-paper-200 shadow-sm">
+            {(
+              [
+                { id: "all", label: "All Events" },
+                { id: "regular", label: "Regular Runs" },
+                { id: "virtual", label: "Virtual Runs" }
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setTypeFilter(tab.id)}
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors duration-150 ${
+                  typeFilter === tab.id
+                    ? "bg-abyss text-track-300"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredEvents.map((ev) => {
             const prices = ev.categories.map(
@@ -173,8 +211,15 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                     }`}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-abyss/90 via-abyss/20 to-transparent" />
-                  {(ev.has_results || (ev.photo_links?.length ?? 0) > 0) && (
+                  {(ev.event_type === "virtual" ||
+                    ev.has_results ||
+                    (ev.photo_links?.length ?? 0) > 0) && (
                     <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                      {ev.event_type === "virtual" && (
+                        <span className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-xs font-extrabold uppercase tracking-wide shadow">
+                          Virtual Run
+                        </span>
+                      )}
                       {ev.has_results && (
                         <span className="px-2.5 py-1 rounded-lg bg-track-400 text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
                           Results available

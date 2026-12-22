@@ -155,6 +155,8 @@ export function buildRegistrationsCsv(
     "Total Paid (PHP)",
     "GCash Ref No",
     "Waiver Accepted",
+    "Finisher Shirt",
+    "Extra Items",
     "Waiver Timestamp",
     "Payment Confirmed At",
     "Emergency Contact",
@@ -195,6 +197,13 @@ export function buildRegistrationsCsv(
       r.total_fee_php,
       r.gcash_ref_no,
       r.waiver_accepted ? "Yes" : "No",
+      r.finisher_shirt_size ?? "",
+      r.custom_item_selections
+        ? Object.entries(r.custom_item_selections)
+            .filter(([, v]) => Boolean(v))
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(" | ")
+        : "",
       r.waiver_accepted_at,
       r.payment_confirmed_at ?? "",
       r.emergency_contact_name,

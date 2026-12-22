@@ -10,7 +10,9 @@ import {
   toDateTimeLocalInputValue
 } from "@/lib/format";
 import type {
+  CustomApparelItem,
   EntitlementImage,
+  EventType,
   PhotoLink,
   EventStatus,
   EventWithConfig,
@@ -155,6 +157,21 @@ export function EventEditorForm({
   );
   const [refundPolicy, setRefundPolicy] = useState(
     initialEvent?.refund_policy ?? ""
+  );
+  const [eventType, setEventType] = useState<EventType>(
+    initialEvent?.event_type === "virtual" ? "virtual" : "regular"
+  );
+  const [finisherShirtEnabled, setFinisherShirtEnabled] = useState<boolean>(
+    initialEvent?.finisher_shirt_enabled !== false
+  );
+  const [customApparelItems, setCustomApparelItems] = useState<
+    Array<{ id: string; label: string; optionsText: string }>
+  >(() =>
+    (initialEvent?.custom_apparel_items ?? []).map((item) => ({
+      id: item.id,
+      label: item.label,
+      optionsText: item.options.join(", ")
+    }))
   );
   const [waiverText, setWaiverText] = useState(
     initialEvent?.waiver_text ?? DEFAULT_WAIVER
@@ -327,6 +344,23 @@ export function EventEditorForm({
         waiver_text: waiverText.trim() || DEFAULT_WAIVER,
         photo_links: photoLinks.filter((p) => p.url.trim()),
         refund_policy: refundPolicy.trim(),
+        event_type: eventType,
+        finisher_shirt_enabled: finisherShirtEnabled,
+        custom_apparel_items: customApparelItems
+          .filter((item) => item.label.trim())
+          .map((item) => ({
+            id:
+              item.id ||
+              item.label
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-"),
+            label: item.label.trim(),
+            options: item.optionsText
+              .split(",")
+              .map((o) => o.trim())
+              .filter(Boolean)
+          })) as CustomApparelItem[],
         status,
         categories: categories.map((c, idx) => ({
           ...c,
@@ -1347,6 +1381,165 @@ export function EventEditorForm({
             </button>
           </div>
         ))}
+      </div>
+
+      <div className="pt-4 border-t border-paper-200 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-slate-900">
+              Event Format (Regular vs. Virtual Run)
+            </p>
+            <p className="text-xs text-slate-500">
+              Virtual runs appear separately from regular events on the homepage
+              and admin filters.
+            </p>
+          </div>
+          <div className="inline-flex p-1 rounded-xl bg-paper-100 border border-paper-200">
+            <button
+              type="button"
+              onClick={() => setEventType("regular")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
+                eventType === "regular"
+                  ? "bg-abyss text-track-300"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Regular In-Person
+            </button>
+            <button
+              type="button"
+              onClick={() => setEventType("virtual")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
+                eventType === "virtual"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Virtual Run
+            </button>
+          </div>
+        </div>
+
+        <label className="flex items-start gap-2.5 cursor-pointer rounded-xl bg-paper-50 border border-paper-200 p-3.5">
+          <input
+            type="checkbox"
+            checked={finisherShirtEnabled}
+            onChange={(e) => setFinisherShirtEnabled(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
+          />
+          <span>
+            <span className="block text-sm font-bold text-slate-900">
+              Include Finisher Shirt Size Selection (Default ON)
+            </span>
+            <span className="block text-xs text-slate-500">
+              Shows a separate Finisher Shirt size picker alongside Singlet on
+              the registration form.
+            </span>
+          </span>
+        </label>
+
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-slate-900">
+                Extra Apparel / Merch Items (Optional)
+              </p>
+              <p className="text-xs text-slate-500">
+                Add items like Trucker Cap, Finisher Jacket, or Running Visor so
+                runners select their option during registration.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: "Trucker Cap", optionsText: "Free Size, Black, Navy" },
+                { label: "Finisher Jacket", optionsText: "S, M, L, XL, 2XL" },
+                { label: "Running Visor", optionsText: "Free Size" }
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() =>
+                    setCustomApparelItems((prev) => [
+                      ...prev,
+                      {
+                        id: `${preset.label
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36).slice(-3)}`,
+                        label: preset.label,
+                        optionsText: preset.optionsText
+                      }
+                    ])
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-paper-100 hover:bg-paper-200 text-xs font-semibold text-slate-800"
+                >
+                  + {preset.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setCustomApparelItems((prev) => [
+                    ...prev,
+                    {
+                      id: `item-${Date.now().toString(36)}`,
+                      label: "",
+                      optionsText: "Free Size"
+                    }
+                  ])
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-abyss text-track-300 text-xs font-bold"
+              >
+                + Custom Item
+              </button>
+            </div>
+          </div>
+
+          {customApparelItems.map((item, idx) => (
+            <div
+              key={item.id}
+              className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-xl bg-paper-50 border border-paper-200 p-2.5"
+            >
+              <input
+                type="text"
+                value={item.label}
+                onChange={(e) =>
+                  setCustomApparelItems((prev) =>
+                    prev.map((row, i) =>
+                      i === idx ? { ...row, label: e.target.value } : row
+                    )
+                  )
+                }
+                placeholder="Item name (e.g. Trucker Cap)"
+                className="sm:col-span-4 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+              <input
+                type="text"
+                value={item.optionsText}
+                onChange={(e) =>
+                  setCustomApparelItems((prev) =>
+                    prev.map((row, i) =>
+                      i === idx ? { ...row, optionsText: e.target.value } : row
+                    )
+                  )
+                }
+                placeholder="Options comma-separated (e.g. S, M, L, XL)"
+                className="sm:col-span-7 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setCustomApparelItems((prev) =>
+                    prev.filter((_, i) => i !== idx)
+                  )
+                }
+                className="sm:col-span-1 p-2 rounded-lg text-rose-600 hover:bg-rose-50 justify-self-end"
+                aria-label="Remove item"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="pt-4 border-t border-paper-200 space-y-2">

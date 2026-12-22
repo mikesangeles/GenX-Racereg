@@ -1,4 +1,4 @@
-import { cleanPhotoLinks } from "./types";
+import { cleanCustomApparelItems, cleanPhotoLinks } from "./types";
 import {
   generateRegistrationCode,
   getActiveCategoryPrice,
@@ -1191,6 +1191,9 @@ export function demoUpsertEventWithConfig(
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
       refund_policy: (payload.refund_policy ?? "").trim(),
+      event_type: payload.event_type === "virtual" ? "virtual" : "regular",
+      finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
+      custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),
       status: payload.status,
       updated_at: nowIso
     };
@@ -1239,6 +1242,9 @@ export function demoUpsertEventWithConfig(
       early_bird_until: payload.early_bird_until,
       waiver_text: payload.waiver_text,
       refund_policy: (payload.refund_policy ?? "").trim(),
+      event_type: payload.event_type === "virtual" ? "virtual" : "regular",
+      finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
+      custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),
       status: payload.status,
       platform_fee_paid_php: 0,
       created_by: makeUuid("a0000000", 1),
@@ -1625,6 +1631,8 @@ export function demoSubmitGroupRegistration(
       waiver_accepted: true,
       waiver_accepted_at: payload.waiver_accepted_at || nowIso,
       payment_confirmed_at: payload.payment_confirmed_at ?? null,
+      finisher_shirt_size: (r.finisher_shirt_size ?? "").trim(),
+      custom_item_selections: r.custom_item_selections ?? {},
       status: "pending",
       rejection_reason: null,
       approved_at: null,

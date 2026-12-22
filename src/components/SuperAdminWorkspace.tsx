@@ -86,6 +86,10 @@ export function SuperAdminWorkspace({
   const [deletingOnboardingId, setDeletingOnboardingId] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [excludePastEvents, setExcludePastEvents] = useState(false);
+  const [eventTypeFilter, setEventTypeFilter] = useState<"all" | "regular" | "virtual">("all");
+  const [togglingTypeId, setTogglingTypeId] = useState<string>("");
+  const [eventTypeFilter, setEventTypeFilter] = useState<"all" | "regular" | "virtual">("all");
+  const [togglingTypeId, setTogglingTypeId] = useState<string>("");
   const requestIdRef = useRef(0);
 
   const refreshAll = useCallback(async () => {
@@ -154,15 +158,39 @@ export function SuperAdminWorkspace({
   }, [events, registrations]);
 
   const visibleEvents = useMemo(() => {
-    if (!excludePastEvents) return events;
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     return events.filter((ev) => {
+      const evType = ev.event_type === "virtual" ? "virtual" : "regular";
+      if (eventTypeFilter !== "all" && evType !== eventTypeFilter) return false;
+      if (!excludePastEvents) return true;
       if (ev.status === "archived" || ev.status === "closed") return false;
       const eventTime = new Date(ev.event_date).getTime();
       if (!Number.isNaN(eventTime) && eventTime < cutoff) return false;
       return true;
     });
-  }, [events, excludePastEvents]);
+  }, [events, excludePastEvents, eventTypeFilter]);
+
+  const handleQuickToggleType = async (ev: EventWithConfig) => {
+    const nextType = ev.event_type === "virtual" ? "regular" : "virtual";
+    setTogglingTypeId(ev.id);
+    setError("");
+    try {
+      const res = await fetch("/api/organizer/event-type", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId: ev.id, eventType: nextType })
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not switch event type.");
+      await refreshAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not switch event type."
+      );
+    } finally {
+      setTogglingTypeId("");
+    }
+  };
 
   const totals = useMemo(() => {
     let approvedRunners = 0;
@@ -451,6 +479,28 @@ export function SuperAdminWorkspace({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex p-0.5 rounded-xl bg-paper-100 border border-paper-200">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "regular", label: "Regular" },
+                      { id: "virtual", label: "Virtual" }
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setEventTypeFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
+                        eventTypeFilter === tab.id
+                          ? "bg-abyss text-track-300"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
                 <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-paper-200 bg-paper-50 text-xs font-semibold text-slate-700 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -655,6 +705,21 @@ export function SuperAdminWorkspace({
                             Runners ({bill.pending_count} pending)
                           </button>
 
+                          <button
+                            type="button"
+                            disabled={
+                              archivingEventId === ev.id ||
+                              deletingEventId === ev.id
+                            }
+                            onClick={() => handleQuickToggleType(ev)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
+                          >
+                            {togglingTypeId === ev.id
+                              ? "Switching..."
+                              : ev.event_type === "virtual"
+                                ? "Virtual → Regular"
+                                : "Regular → Virtual"}
+                          </button>
                           <button
                             type="button"
                             disabled={
