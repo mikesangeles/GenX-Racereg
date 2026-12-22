@@ -5,13 +5,11 @@ import {
   Calendar,
   MapPin,
   QrCode,
+  Camera,
   Search,
   ShieldCheck,
-  Smartphone,
   Sparkles,
-  Tag,
-  Truck,
-  Users,
+  Timer,
   Wallet,
   X
 } from "lucide-react";
@@ -274,16 +272,16 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             </a>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             <div className="space-y-2">
               <div className="w-10 h-10 rounded-xl bg-gcash-soft text-gcash flex items-center justify-center">
                 <Wallet className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900">
-                Direct Organizer GCash
+                Direct GCash · 0% Gateway Fee
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Runners send fees straight to your own GCash QR and number with 0% payment gateway deductions.
+                Fees go straight to your own GCash. ₱0 upfront setup — only ₱30 per approved runner.
               </p>
             </div>
 
@@ -292,22 +290,10 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900">
-                ₱0 Setup, Pay Per Runner
+                Live Stock, Promos &amp; Discounts
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                No monthly hosting fee. A transparent ₱30 web admin fee per approved runner keeps invoicing clean.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                Auto Stock &amp; Waiver Control
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Sold-out race distances and singlet sizes lock automatically, with timestamped digital waivers built in.
+                Auto-lock sold-out slots and singlet sizes. Built-in 10+1 promos, Senior/PWD/Student discounts, shipping &amp; waivers.
               </p>
             </div>
 
@@ -316,46 +302,22 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 <QrCode className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900">
-                Phone QR Kit Claiming
+                Crew PIN QR Kit Scanner
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Approve GCash screenshots in one click and scan runner QR passes on race week to mark kits claimed.
+                Give volunteers a simple /scan link and PIN to release kits fast with live progress by singlet size.
               </p>
             </div>
 
             <div className="space-y-2">
               <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
-                <Users className="w-5 h-5" />
+                <Timer className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900">
-                10+1 Group &amp; Team Promos
+                Finish-Line QR Timer &amp; Results
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Teams register in one GCash payment with automatic Buy N Get 1 Free lowest-fee waivers and individual QR passes.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
-                <Tag className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                Senior / PWD / Student Discounts
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Configurable discount % on race fees with required ID number and ID photo upload verified right inside /admin.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
-                <Truck className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                Optional Race-Kit Shipping
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Let runners choose Booth Pickup (₱0) or flat-rate delivery with address capture and 1-click CSV export.
+                Synced Start Gun clocks per distance (10K/5K/3K). Scan bibs to publish ranked results &amp; finisher cards.
               </p>
             </div>
 
@@ -364,10 +326,22 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 <Sparkles className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900">
-                Entitlements &amp; Installable App
+                Viral &ldquo;I&rsquo;m Running!&rdquo; Photo Cards
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Zoomable singlet, shirt, and medal gallery plus Android &amp; iOS home-screen install support (PWA).
+                Auto-branded 1:1 &amp; 9:16 runner cards matching your poster colors, plus club &amp; barkada invite links.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-paper-100 text-track-700 flex items-center justify-center">
+                <Camera className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Print-Ready QR &amp; Event Photos
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Downloadable high-res QR codes for posters, photographer album credits, and 1-click reminder templates.
               </p>
             </div>
           </div>
