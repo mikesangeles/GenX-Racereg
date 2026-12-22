@@ -12,7 +12,8 @@ export async function GET() {
   const config = getSupabasePublicConfig();
   const serviceRolePresent =
     sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY).length > 0;
-  const emailConfigured = getGmailConfig().configured;
+  const emailCfg = getGmailConfig();
+  const emailConfigured = emailCfg.configured;
 
   let urlHost: string | null = null;
   if (config.urlValid) {
@@ -29,7 +30,8 @@ export async function GET() {
     url_host: urlHost,
     anon_key_present: config.anonKeyPresent,
     service_role_present: serviceRolePresent,
-    email_configured: emailConfigured
+    email_configured: emailConfigured,
+    email_provider: emailCfg.provider
   };
 
   if (!config.configured) {

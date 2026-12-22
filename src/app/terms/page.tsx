@@ -70,7 +70,7 @@ export default function TermsPage() {
       </LegalSection>
       <LegalSection heading="9. Contact">
         <p>
-          Questions or reports: fb.com/RunStrumVlog or genxracereg@gmail.com. These terms may be
+          Questions or reports: fb.com/RunStrumVlog or hello@genxrunning.com. These terms may be
           updated; the latest version is always on this page.
         </p>
       </LegalSection>
