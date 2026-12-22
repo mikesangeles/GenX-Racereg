@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  computeElapsedSeconds,
+  loadCategoryTimers
+} from "@/lib/crew-timers";
 import { formatFinishSeconds } from "@/lib/results";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
@@ -49,10 +53,11 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     eventSlug?: string;
     pin?: string;
-    action?: "lookup" | "claim" | "record_finish";
+    action?: "lookup" | "claim" | "record_finish" | "get_timers" | "timer_control";
     query?: string;
     registrationId?: string;
-    finishSeconds?: number;
+    categoryId?: string;
+    timerAction?: "start" | "pause" | "reset";
   } | null;
 
   const eventSlug = (body?.eventSlug ?? "").trim().toLowerCase();
@@ -84,6 +89,109 @@ export async function POST(req: NextRequest) {
       { error: "Invalid or expired Crew PIN." },
       { status: 401 }
     );
+  }
+
+  if (action === "get_timers") {
+    const bundle = await loadCategoryTimers(admin, event.id);
+    return NextResponse.json({ ok: true, ...bundle });
+  }
+
+  if (action === "timer_control") {
+    const categoryId = (body?.categoryId ?? "").trim();
+    const timerAction = body?.timerAction;
+    if (
+      !categoryId ||
+      !timerAction ||
+      !["start", "pause", "reset"].includes(timerAction)
+    ) {
+      return NextResponse.json(
+        { error: "Valid categoryId and timerAction are required." },
+        { status: 400 }
+      );
+    }
+
+    // Confirm category belongs to this event
+    const { data: catRow } = await admin
+      .from("race_categories")
+      .select("id")
+      .eq("id", categoryId)
+      .eq("event_id", event.id)
+      .maybeSingle();
+
+    if (!catRow) {
+      return NextResponse.json(
+        { error: "Category not found for this event." },
+        { status: 404 }
+      );
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    if (timerAction === "reset") {
+      await admin.from("event_category_timers").upsert(
+        {
+          event_id: event.id,
+          category_id: categoryId,
+          is_running: false,
+          gun_started_at: null,
+          accumulated_seconds: 0,
+          updated_at: nowIso
+        },
+        { onConflict: "event_id,category_id" }
+      );
+    } else {
+      const { data: existing } = await admin
+        .from("event_category_timers")
+        .select("is_running, gun_started_at, accumulated_seconds")
+        .eq("event_id", event.id)
+        .eq("category_id", categoryId)
+        .maybeSingle();
+
+      if (timerAction === "start") {
+        if (!existing?.is_running) {
+          await admin.from("event_category_timers").upsert(
+            {
+              event_id: event.id,
+              category_id: categoryId,
+              is_running: true,
+              gun_started_at: nowIso,
+              accumulated_seconds: Math.max(
+                0,
+                Number(existing?.accumulated_seconds) || 0
+              ),
+              updated_at: nowIso
+            },
+            { onConflict: "event_id,category_id" }
+          );
+        }
+      } else if (timerAction === "pause") {
+        if (existing?.is_running) {
+          const elapsed = computeElapsedSeconds(
+            {
+              is_running: Boolean(existing.is_running),
+              gun_started_at: (existing.gun_started_at as string | null) ?? null,
+              accumulated_seconds: Number(existing.accumulated_seconds) || 0
+            },
+            nowMs
+          );
+          await admin.from("event_category_timers").upsert(
+            {
+              event_id: event.id,
+              category_id: categoryId,
+              is_running: false,
+              gun_started_at: null,
+              accumulated_seconds: elapsed,
+              updated_at: nowIso
+            },
+            { onConflict: "event_id,category_id" }
+          );
+        }
+      }
+    }
+
+    const bundle = await loadCategoryTimers(admin, event.id);
+    return NextResponse.json({ ok: true, ...bundle });
   }
 
   const [{ data: categories }, { data: shirts }] = await Promise.all([
@@ -118,10 +226,9 @@ export async function POST(req: NextRequest) {
 
   if (action === "record_finish") {
     const rawQuery = (body?.query ?? "").trim();
-    const secs = Math.max(1, Math.round(Number(body?.finishSeconds) || 0));
-    if (!rawQuery || secs <= 0) {
+    if (!rawQuery) {
       return NextResponse.json(
-        { error: "Scan a runner QR/bib and start the race timer first." },
+        { error: "Scan a runner QR code or type a bib number." },
         { status: 400 }
       );
     }
@@ -172,6 +279,34 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Read the server-synced timer for THIS runner's category
+    const { data: catTimer } = await admin
+      .from("event_category_timers")
+      .select("is_running, gun_started_at, accumulated_seconds")
+      .eq("event_id", event.id)
+      .eq("category_id", found.category_id)
+      .maybeSingle();
+
+    const secs = catTimer
+      ? computeElapsedSeconds(
+          {
+            is_running: Boolean(catTimer.is_running),
+            gun_started_at: (catTimer.gun_started_at as string | null) ?? null,
+            accumulated_seconds: Number(catTimer.accumulated_seconds) || 0
+          },
+          Date.now()
+        )
+      : 0;
+
+    if (secs <= 0) {
+      return NextResponse.json(
+        {
+          error: `The gun start timer for "${categoryName || "this category"}" has not been started yet.`
+        },
+        { status: 409 }
+      );
+    }
+
     const { data: allRows } = await admin
       .from("event_results")
       .select("id, category, finish_seconds")
@@ -208,7 +343,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Recompute ranks for any slower entries that were inserted earlier
+    // Recompute ranks for any slower entries already saved
     const slowerOverall = prior.filter((r) => r.finish_seconds > secs);
     for (const row of slowerOverall) {
       const nextOverall =
