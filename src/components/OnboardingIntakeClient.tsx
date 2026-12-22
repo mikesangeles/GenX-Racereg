@@ -20,6 +20,7 @@ import {
   uploadOnboardingAsset
 } from "@/lib/data-service";
 import { formatTimestamp, fromDateTimeLocalInputValue } from "@/lib/format";
+import { parseStockCapsText } from "@/lib/types";
 import type {
   CustomApparelItem,
   EntitlementImage,
@@ -68,8 +69,11 @@ export function OnboardingIntakeClient() {
   const [earlyBirdUntil, setEarlyBirdUntil] = useState("");
   const [eventType, setEventType] = useState<EventType>("regular");
   const [finisherShirtEnabled, setFinisherShirtEnabled] = useState(true);
+  const [finisherShirtStock, setFinisherShirtStock] = useState<
+    Record<string, number>
+  >({});
   const [customApparelItems, setCustomApparelItems] = useState<
-    Array<{ id: string; label: string; optionsText: string }>
+    Array<{ id: string; label: string; optionsText: string; stockText: string }>
   >([]);
   const [shippingEnabled, setShippingEnabled] = useState(false);
   const [shippingFeePhp, setShippingFeePhp] = useState(150);
@@ -228,6 +232,7 @@ export function OnboardingIntakeClient() {
         early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
         event_type: eventType,
         finisher_shirt_enabled: finisherShirtEnabled,
+        finisher_shirt_stock: finisherShirtStock,
         custom_apparel_items: customApparelItems
           .filter((item) => item.label.trim())
           .map((item) => ({
@@ -241,7 +246,8 @@ export function OnboardingIntakeClient() {
             options: item.optionsText
               .split(",")
               .map((opt) => opt.trim())
-              .filter(Boolean)
+              .filter(Boolean),
+            stock_caps: parseStockCapsText(item.stockText)
           })) as CustomApparelItem[],
         shipping_enabled: shippingEnabled,
         shipping_fee_php: shippingFeePhp,
@@ -495,7 +501,12 @@ export function OnboardingIntakeClient() {
               </button>
               <button
                 type="button"
-                onClick={() => setEventType("virtual")}
+                onClick={() => {
+                  setEventType("virtual");
+                  setShippingEnabled(true);
+                  if (!venue.trim()) setVenue("Anywhere (Virtual Run)");
+                  if (!city.trim()) setCity("Nationwide, Philippines");
+                }}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
                   eventType === "virtual"
                     ? "bg-indigo-600 text-white"
@@ -523,7 +534,7 @@ export function OnboardingIntakeClient() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Race Date &amp; Assembly Time *
+                {eventType === "virtual" ? "Run Window Deadline / Target Date *" : "Race Date & Assembly Time *"}
               </label>
               <input
                 type="datetime-local"
@@ -535,19 +546,19 @@ export function OnboardingIntakeClient() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Gun Start Note
+                {eventType === "virtual" ? "Tracking / Proof Submission Note" : "Gun Start Note"}
               </label>
               <input
                 type="text"
                 value={gunStartNote}
                 onChange={(e) => setGunStartNote(e.target.value)}
-                placeholder="e.g. 21K 4:30 AM · 10K 5:00 AM · 5K 5:30 AM"
+                placeholder={eventType === "virtual" ? "e.g. Submit Strava / GPS screenshot; kits ship after window" : "e.g. 21K 4:30 AM · 10K 5:00 AM · 5K 5:30 AM"}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Venue *
+                {eventType === "virtual" ? "Platform / Location *" : "Venue *"}
               </label>
               <input
                 type="text"
@@ -560,7 +571,7 @@ export function OnboardingIntakeClient() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                City / Province *
+                {eventType === "virtual" ? "Coverage Area *" : "City / Province *"}
               </label>
               <input
                 type="text"
@@ -1059,6 +1070,41 @@ export function OnboardingIntakeClient() {
               </span>
             </label>
 
+            {finisherShirtEnabled && (
+              <div className="rounded-xl bg-paper-50 border border-paper-200 p-3.5 space-y-2">
+                <p className="text-xs font-bold text-slate-800">
+                  Finisher Shirt Stock Caps (optional — blank / 0 = unlimited)
+                </p>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {shirtSizes.map((s) => (
+                    <div key={s.size_code}>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        {s.size_code}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={
+                          finisherShirtStock[s.size_code]
+                            ? finisherShirtStock[s.size_code]
+                            : ""
+                        }
+                        placeholder="∞"
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setFinisherShirtStock((prev) => ({
+                            ...prev,
+                            [s.size_code]: val
+                          }));
+                        }}
+                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1093,7 +1139,8 @@ export function OnboardingIntakeClient() {
                               .toLowerCase()
                               .replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36).slice(-3)}`,
                             label: preset.label,
-                            optionsText: preset.optionsText
+                            optionsText: preset.optionsText,
+                            stockText: ""
                           }
                         ])
                       }
@@ -1110,7 +1157,8 @@ export function OnboardingIntakeClient() {
                         {
                           id: `item-${Date.now().toString(36)}`,
                           label: "",
-                          optionsText: "Free Size"
+                          optionsText: "Free Size",
+                          stockText: ""
                         }
                       ])
                     }
@@ -1151,8 +1199,21 @@ export function OnboardingIntakeClient() {
                         )
                       )
                     }
-                    placeholder="Options comma-separated (e.g. S, M, L, XL)"
-                    className="sm:col-span-7 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                    placeholder="Options (e.g. S, M, L, XL)"
+                    className="sm:col-span-4 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={item.stockText}
+                    onChange={(e) =>
+                      setCustomApparelItems((prev) =>
+                        prev.map((row, i) =>
+                          i === idx ? { ...row, stockText: e.target.value } : row
+                        )
+                      )
+                    }
+                    placeholder="Stock (e.g. S:20, M:40)"
+                    className="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
                   />
                   <button
                     type="button"
@@ -1181,7 +1242,7 @@ export function OnboardingIntakeClient() {
             <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-2">
               <label className="flex items-center justify-between cursor-pointer">
                 <span className="text-sm font-semibold text-slate-900">
-                  Race-Kit Shipping
+                  {eventType === "virtual" ? "Race-Kit Shipping (Default ON for Virtual)" : "Race-Kit Shipping"}
                 </span>
                 <input
                   type="checkbox"

@@ -4,6 +4,46 @@ export interface CustomApparelItem {
   id: string;
   label: string;
   options: string[];
+  stock_caps?: Record<string, number>;
+}
+
+export interface ExtraApparelAvailability {
+  finisher_shirt: Record<string, number>;
+  custom_items: Record<string, Record<string, number>>;
+}
+
+export function cleanStockMap(input: unknown): Record<string, number> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    const key = k.trim();
+    const num = Math.max(0, Math.floor(Number(v) || 0));
+    if (key && num > 0) {
+      out[key] = num;
+    }
+  }
+  return out;
+}
+
+export function parseStockCapsText(text: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const chunk of text.split(",")) {
+    const [rawKey, rawVal] = chunk.split(":");
+    const key = (rawKey ?? "").trim();
+    const val = Math.max(0, Math.floor(Number((rawVal ?? "").trim()) || 0));
+    if (key && val > 0) {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+export function formatStockCapsText(caps?: Record<string, number>): string {
+  if (!caps) return "";
+  return Object.entries(caps)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(", ");
 }
 
 export function cleanCustomApparelItems(input: unknown): CustomApparelItem[] {
@@ -14,6 +54,7 @@ export function cleanCustomApparelItems(input: unknown): CustomApparelItem[] {
         id?: unknown;
         label?: unknown;
         options?: unknown;
+        stock_caps?: unknown;
       };
       const label = String(row.label ?? "").trim();
       const rawOptions = Array.isArray(row.options)
@@ -26,10 +67,12 @@ export function cleanCustomApparelItems(input: unknown): CustomApparelItem[] {
         String(row.id ?? "").trim() ||
         label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
         `item-${idx + 1}`;
+      const stock_caps = cleanStockMap(row.stock_caps);
       return {
         id,
         label,
-        options: rawOptions.length > 0 ? rawOptions : ["Free Size"]
+        options: rawOptions.length > 0 ? rawOptions : ["Free Size"],
+        ...(Object.keys(stock_caps).length > 0 ? { stock_caps } : {})
       };
     })
     .filter((item) => item.label.length > 0);
@@ -103,6 +146,7 @@ export interface EventRecord {
   has_results?: boolean;
   event_type?: EventType;
   finisher_shirt_enabled?: boolean;
+  finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];
   gcash_account_name: string;
   gcash_number: string;
@@ -391,6 +435,7 @@ export interface UpsertEventPayload {
   refund_policy?: string;
   event_type?: EventType;
   finisher_shirt_enabled?: boolean;
+  finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];
   early_bird_until: string | null;
   waiver_text: string;
@@ -452,6 +497,7 @@ export interface CreateOnboardingPayload {
   refund_policy?: string;
   event_type?: EventType;
   finisher_shirt_enabled?: boolean;
+  finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];
   waiver_text: string;
   request_promo_kit: boolean;

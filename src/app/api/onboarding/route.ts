@@ -3,7 +3,7 @@ import { sendOnboardingNotificationEmails } from "@/lib/email";
 import { slugify } from "@/lib/format";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { cleanCustomApparelItems, type CreateOnboardingPayload, type OnboardingStatus } from "@/lib/types";
+import { cleanCustomApparelItems, cleanStockMap, type CreateOnboardingPayload, type OnboardingStatus } from "@/lib/types";
 
 async function assertSuperAdmin() {
   const supabase = await createServerSupabaseClient();
@@ -184,6 +184,7 @@ export async function POST(req: NextRequest) {
       admin_fee_php: 30,
       event_type: body.event_type === "virtual" ? "virtual" : "regular",
       finisher_shirt_enabled: body.finisher_shirt_enabled !== false,
+      finisher_shirt_stock: cleanStockMap(body.finisher_shirt_stock),
       custom_apparel_items: cleanCustomApparelItems(body.custom_apparel_items),
       shipping_enabled: Boolean(body.shipping_enabled),
       shipping_fee_php: Math.max(0, Number(body.shipping_fee_php) || 0),
