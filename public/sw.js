@@ -1,5 +1,6 @@
 // Minimal pass-through Service Worker for PWA installability on Android & desktop Chrome.
-// Never caches /api/ or Supabase requests so live race slots and auth sessions stay fresh.
+// Never intercepts navigation or cross-origin requests so domain redirects (e.g. old vercel.app -> reg.genxrunning.com)
+// never cause blank white screens.
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -10,6 +11,10 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(fetch(event.request));
+  const req = event.request;
+  if (req.method !== "GET") return;
+  if (req.mode === "navigate") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 });
