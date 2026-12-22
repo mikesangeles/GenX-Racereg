@@ -49,6 +49,7 @@ import type {
   RunnerGender
 } from "@/lib/types";
 import { ClubLeaderboardCard } from "./ClubLeaderboardCard";
+import { EventQrCard } from "./EventQrCard";
 import { PaceCalculator } from "./PaceCalculator";
 import { QrCodeCanvas } from "./QrCodeCanvas";
 import { RacePassCard } from "./RacePassCard";
@@ -881,6 +882,14 @@ export function EventRegistrationClient({
               <PaceCalculator />
               <ClubLeaderboardCard eventSlug={event.slug} />
             </div>
+
+            <EventQrCard
+              slug={event.slug}
+              title={event.title}
+              eventDate={event.event_date}
+              city={event.city}
+              organizerName={event.organizer_name}
+            />
 
             {event.status === "draft" ? (
               <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 text-sm text-sky-950 flex items-center gap-2.5">
