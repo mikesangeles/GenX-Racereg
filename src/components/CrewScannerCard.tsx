@@ -43,7 +43,7 @@ export function CrewScannerCard({
     const byShirt = event.shirt_sizes.map((s) => {
       const matching = approvedRows.filter((r) => r.shirt_size_id === s.id);
       return {
-        code: s.code,
+        code: s.size_code,
         approved: matching.length,
         claimed: matching.filter((r) => r.kit_claimed).length
       };

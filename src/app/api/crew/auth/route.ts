@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       .eq("status", "approved"),
     admin
       .from("shirt_sizes")
-      .select("id, code, label, sort_order")
+      .select("id, size_code, size_label, sort_order")
       .eq("event_id", event.id)
       .order("sort_order", { ascending: true })
   ]);
@@ -69,8 +69,8 @@ export async function POST(req: NextRequest) {
   const byShirtSize = (shirts ?? []).map((s) => {
     const matching = approvedRows.filter((r) => r.shirt_size_id === s.id);
     return {
-      code: s.code,
-      label: s.label,
+      code: s.size_code,
+      label: s.size_label,
       approved: matching.length,
       claimed: matching.filter((r) => r.kit_claimed).length
     };

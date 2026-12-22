@@ -15,7 +15,7 @@ async function loadStats(
       .eq("status", "approved"),
     admin
       .from("shirt_sizes")
-      .select("id, code, label, sort_order")
+      .select("id, size_code, size_label, sort_order")
       .eq("event_id", eventId)
       .order("sort_order", { ascending: true })
   ]);
@@ -27,8 +27,8 @@ async function loadStats(
     byShirtSize: (shirts ?? []).map((s) => {
       const matching = approvedRows.filter((r) => r.shirt_size_id === s.id);
       return {
-        code: s.code,
-        label: s.label,
+        code: s.size_code,
+        label: s.size_label,
         approved: matching.length,
         claimed: matching.filter((r) => r.kit_claimed).length
       };
@@ -86,11 +86,11 @@ export async function POST(req: NextRequest) {
 
   const [{ data: categories }, { data: shirts }] = await Promise.all([
     admin.from("race_categories").select("id, name").eq("event_id", event.id),
-    admin.from("shirt_sizes").select("id, code").eq("event_id", event.id)
+    admin.from("shirt_sizes").select("id, size_code").eq("event_id", event.id)
   ]);
 
   const catMap = new Map((categories ?? []).map((c) => [c.id, c.name]));
-  const shirtMap = new Map((shirts ?? []).map((s) => [s.id, s.code]));
+  const shirtMap = new Map((shirts ?? []).map((s) => [s.id, s.size_code]));
 
   const toSafeRunner = (row: {
     id: string;
