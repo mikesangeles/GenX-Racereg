@@ -87,7 +87,6 @@ export function SuperAdminWorkspace({
   const [copiedId, setCopiedId] = useState("");
   const [excludePastEvents, setExcludePastEvents] = useState(false);
   const [eventTypeFilter, setEventTypeFilter] = useState<"all" | "regular" | "virtual">("all");
-  const [togglingTypeId, setTogglingTypeId] = useState<string>("");
   const requestIdRef = useRef(0);
 
   const refreshAll = useCallback(async () => {
@@ -168,27 +167,7 @@ export function SuperAdminWorkspace({
     });
   }, [events, excludePastEvents, eventTypeFilter]);
 
-  const handleQuickToggleType = async (ev: EventWithConfig) => {
-    const nextType = ev.event_type === "virtual" ? "regular" : "virtual";
-    setTogglingTypeId(ev.id);
-    setError("");
-    try {
-      const res = await fetch("/api/organizer/event-type", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: ev.id, eventType: nextType })
-      });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error || "Could not switch event type.");
-      await refreshAll();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not switch event type."
-      );
-    } finally {
-      setTogglingTypeId("");
-    }
-  };
+
 
   const totals = useMemo(() => {
     let approvedRunners = 0;
@@ -703,21 +682,6 @@ export function SuperAdminWorkspace({
                             Runners ({bill.pending_count} pending)
                           </button>
 
-                          <button
-                            type="button"
-                            disabled={
-                              archivingEventId === ev.id ||
-                              deletingEventId === ev.id
-                            }
-                            onClick={() => handleQuickToggleType(ev)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
-                          >
-                            {togglingTypeId === ev.id
-                              ? "Switching..."
-                              : ev.event_type === "virtual"
-                                ? "Virtual → Regular"
-                                : "Regular → Virtual"}
-                          </button>
                           <button
                             type="button"
                             disabled={

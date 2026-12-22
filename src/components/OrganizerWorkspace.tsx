@@ -528,59 +528,14 @@ export function OrganizerWorkspace({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-paper-200 px-5 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <span
-            className={`px-2.5 py-1 rounded-lg text-xs font-extrabold uppercase tracking-wide ${
-              activeEvent.event_type === "virtual"
-                ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
-                : "bg-paper-100 text-slate-700 border border-paper-200"
-            }`}
-          >
-            {activeEvent.event_type === "virtual"
-              ? "Virtual Run"
-              : "Regular Event"}
+      {activeEvent.event_type === "virtual" && (
+        <div className="rounded-2xl bg-indigo-50 border border-indigo-200 px-5 py-3 text-sm text-indigo-950 flex items-center gap-2.5">
+          <span className="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wide shrink-0">
+            Virtual Run
           </span>
-          <span className="text-xs text-slate-600">
-            Quickly switch this event between in-person and virtual run mode.
-          </span>
+          <span>This event is set up as a Virtual Run.</span>
         </div>
-        <button
-          type="button"
-          onClick={async () => {
-            const nextType =
-              activeEvent.event_type === "virtual" ? "regular" : "virtual";
-            try {
-              const res = await fetch("/api/organizer/event-type", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  eventId: activeEvent.id,
-                  eventType: nextType
-                })
-              });
-              const json = (await res.json().catch(() => ({}))) as {
-                error?: string;
-              };
-              if (!res.ok) throw new Error(json.error || "Could not update event type.");
-              setDraftNotice(
-                nextType === "virtual"
-                  ? "Switched to Virtual Run mode."
-                  : "Switched to Regular In-Person Event mode."
-              );
-              await onDataChanged?.();
-            } catch (err) {
-              setActionError(
-                err instanceof Error ? err.message : "Could not update event type."
-              );
-            }
-          }}
-          className="px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-900 text-track-300 text-xs font-bold transition-colors duration-150 shrink-0"
-        >
-          Switch to{" "}
-          {activeEvent.event_type === "virtual" ? "Regular Event" : "Virtual Run"}
-        </button>
-      </div>
+      )}
 
       <CrewScannerCard event={activeEvent} registrations={registrations} />
 
