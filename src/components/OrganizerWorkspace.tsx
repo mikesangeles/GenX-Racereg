@@ -17,6 +17,7 @@ import {
   XCircle
 } from "lucide-react";
 import Link from "next/link";
+import { CrewScannerCard } from "@/components/CrewScannerCard";
 import { PhotoLinksManager } from "@/components/PhotoLinksManager";
 import { ResultsManager } from "@/components/ResultsManager";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -523,6 +524,8 @@ export function OrganizerWorkspace({
           <span>{draftNotice}</span>
         </div>
       )}
+
+      <CrewScannerCard event={activeEvent} registrations={registrations} />
 
       <ResultsManager event={activeEvent} />
 
