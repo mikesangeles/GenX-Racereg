@@ -11,6 +11,7 @@ import {
   X
 } from "lucide-react";
 import { useState } from "react";
+import { EventQrCard } from "@/components/EventQrCard";
 import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
 import { slugify } from "@/lib/format";
 import type { EventStatus, EventWithConfig, UpsertCategoryInput } from "@/lib/types";
@@ -564,6 +565,14 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
               </button>
             </div>
           </div>
+          <EventQrCard
+            slug={createdEvent.slug}
+            title={createdEvent.title}
+            eventDate={createdEvent.event_date}
+            city={createdEvent.city}
+            organizerName={createdEvent.organizer_name}
+            variant="dark"
+          />
           <p className="text-[11px] text-slate-400">
             Delete or archive this demo event from the list below anytime once
             your pitch is done.

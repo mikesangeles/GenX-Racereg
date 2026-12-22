@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { CrewScannerCard } from "@/components/CrewScannerCard";
+import { EventQrCard } from "@/components/EventQrCard";
 import { PhotoLinksManager } from "@/components/PhotoLinksManager";
 import { ReminderTemplatesCard } from "@/components/ReminderTemplatesCard";
 import { ResultsManager } from "@/components/ResultsManager";
@@ -529,6 +530,14 @@ export function OrganizerWorkspace({
       <CrewScannerCard event={activeEvent} registrations={registrations} />
 
       <ReminderTemplatesCard event={activeEvent} registrations={registrations} />
+
+      <EventQrCard
+        slug={activeEvent.slug}
+        title={activeEvent.title}
+        eventDate={activeEvent.event_date}
+        city={activeEvent.city}
+        organizerName={activeEvent.organizer_name}
+      />
 
       <ResultsManager event={activeEvent} />
 
