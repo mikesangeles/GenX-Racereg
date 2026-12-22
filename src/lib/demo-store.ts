@@ -1,4 +1,4 @@
-import { cleanCustomApparelItems, cleanPhotoLinks } from "./types";
+import { cleanCustomApparelItems, cleanPhotoLinks, cleanStockMap } from "./types";
 import {
   generateRegistrationCode,
   getActiveCategoryPrice,
@@ -1193,6 +1193,7 @@ export function demoUpsertEventWithConfig(
       refund_policy: (payload.refund_policy ?? "").trim(),
       event_type: payload.event_type === "virtual" ? "virtual" : "regular",
       finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
+      finisher_shirt_stock: cleanStockMap(payload.finisher_shirt_stock),
       custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),
       status: payload.status,
       updated_at: nowIso
@@ -1244,6 +1245,7 @@ export function demoUpsertEventWithConfig(
       refund_policy: (payload.refund_policy ?? "").trim(),
       event_type: payload.event_type === "virtual" ? "virtual" : "regular",
       finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
+      finisher_shirt_stock: cleanStockMap(payload.finisher_shirt_stock),
       custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),
       status: payload.status,
       platform_fee_paid_php: 0,

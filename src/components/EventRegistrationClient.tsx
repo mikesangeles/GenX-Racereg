@@ -27,6 +27,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import {
   getEventAvailability,
+  getExtraApparelAvailability,
   getEventBySlug,
   lookupRacePasses,
   submitGroupRegistration,
@@ -44,6 +45,7 @@ import type {
   ClaimingMethod,
   DiscountType,
   EventAvailability,
+  ExtraApparelAvailability,
   EventWithConfig,
   RacePassRecord,
   RunnerGender
@@ -117,14 +119,37 @@ export function EventRegistrationClient({
     initialAvailability ?? { categories: [], shirt_sizes: [] }
   );
   const [loading, setLoading] = useState(!initialEvent);
-  const [activeTab, setActiveTab] = useState
-<"register" | "lookup">("register");
+  const [activeTab, setActiveTab] = useState<"register" | "lookup">("register");
+
+  useEffect(() => {
+    if (!event?.id) return;
+    if (event.event_type === "virtual" && event.shipping_enabled) {
+      setClaimingMethod("shipping");
+    }
+    let cancelled = false;
+    getExtraApparelAvailability(event.id)
+      .then((res) => {
+        if (!cancelled) setExtraAvail(res);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [event?.id, event?.event_type, event?.shipping_enabled]);
 
   const [runners, setRunners] = useState<RunnerDraft[]>(() => [
     createEmptyRunner()
   ]);
 
-  const [claimingMethod, setClaimingMethod] = useState<ClaimingMethod>("pickup");
+  const [claimingMethod, setClaimingMethod] = useState<ClaimingMethod>(() =>
+    initialEvent?.event_type === "virtual" && initialEvent.shipping_enabled
+      ? "shipping"
+      : "pickup"
+  );
+  const [extraAvail, setExtraAvail] = useState<ExtraApparelAvailability>({
+    finisher_shirt: {},
+    custom_items: {}
+  });
   const [shippingAddress, setShippingAddress] = useState("");
 
   const [waiverAccepted, setWaiverAccepted] = useState(false);
@@ -1178,12 +1203,29 @@ export function EventRegistrationClient({
                               }
                               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
                             >
-                              {event.shirt_sizes.map((s) => (
-                                <option key={s.id} value={s.size_code}>
-                                  {s.size_code}
-                                  {s.size_label ? ` — ${s.size_label}` : ""}
-                                </option>
-                              ))}
+                              {event.shirt_sizes.map((s) => {
+                                const cap =
+                                  event.finisher_shirt_stock?.[s.size_code] ?? 0;
+                                const used =
+                                  extraAvail.finisher_shirt?.[s.size_code] ?? 0;
+                                const remaining = cap > 0 ? Math.max(0, cap - used) : null;
+                                const soldOut = remaining !== null && remaining <= 0;
+                                return (
+                                  <option
+                                    key={s.id}
+                                    value={s.size_code}
+                                    disabled={soldOut}
+                                  >
+                                    {s.size_code}
+                                    {s.size_label ? ` — ${s.size_label}` : ""}
+                                    {remaining !== null
+                                      ? soldOut
+                                        ? " (Sold out)"
+                                        : ` (${remaining} left)`
+                                      : ""}
+                                  </option>
+                                );
+                              })}
                             </select>
                             <p className="text-xs text-slate-500 mt-1">
                               Defaults to your singlet size; change if you want
@@ -1213,11 +1255,27 @@ export function EventRegistrationClient({
                               }
                               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
                             >
-                              {item.options.map((opt) => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
+                              {item.options.map((opt) => {
+                                const cap = item.stock_caps?.[opt] ?? 0;
+                                const used =
+                                  extraAvail.custom_items?.[item.label]?.[opt] ?? 0;
+                                const remaining = cap > 0 ? Math.max(0, cap - used) : null;
+                                const soldOut = remaining !== null && remaining <= 0;
+                                return (
+                                  <option
+                                    key={opt}
+                                    value={opt}
+                                    disabled={soldOut}
+                                  >
+                                    {opt}
+                                    {remaining !== null
+                                      ? soldOut
+                                        ? " (Sold out)"
+                                        : ` (${remaining} left)`
+                                      : ""}
+                                  </option>
+                                );
+                              })}
                             </select>
                           </div>
                         ))}
@@ -1478,7 +1536,7 @@ export function EventRegistrationClient({
                 <div className="flex items-center gap-2">
                   <Truck className="w-5 h-5 text-track-700" />
                   <h2 className="font-display font-bold text-2xl text-slate-900">
-                    2. Race-Kit Claiming Method
+                    {event.event_type === "virtual" ? "2. Race-Kit Delivery (Default: Shipping)" : "2. Race-Kit Claiming Method"}
                   </h2>
                 </div>
 
@@ -1499,14 +1557,14 @@ export function EventRegistrationClient({
                     />
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900">
-                        Booth Pickup
+                        {event.event_type === "virtual" ? "Local Pickup (Optional)" : "Booth Pickup"}
                       </span>
                       <span className="font-extrabold text-emerald-700">
                         ₱0
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-1">
-                      Claim your bib &amp; singlet in person at the event claiming booth.
+                      {event.event_type === "virtual" ? "Only if arranged directly with the organizer." : "Claim your bib & singlet in person at the event claiming booth."}
                     </p>
                   </label>
 

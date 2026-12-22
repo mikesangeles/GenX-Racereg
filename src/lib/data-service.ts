@@ -24,7 +24,7 @@ import {
   demoUpdateOrganizerAssignments,
   demoUpsertEventWithConfig
 } from "./demo-store";
-import { cleanCustomApparelItems, cleanPhotoLinks } from "./types";
+import { cleanCustomApparelItems, cleanPhotoLinks, cleanStockMap, type ExtraApparelAvailability } from "./types";
 import { compressImageFile } from "./image-compress";
 import {
   createBrowserSupabaseClient,
@@ -76,6 +76,7 @@ function hydrateSupabaseEvent(
     photo_links: cleanPhotoLinks(base.photo_links),
     event_type: base.event_type === "virtual" ? "virtual" : "regular",
     finisher_shirt_enabled: base.finisher_shirt_enabled !== false,
+    finisher_shirt_stock: cleanStockMap(base.finisher_shirt_stock),
     custom_apparel_items: cleanCustomApparelItems(base.custom_apparel_items),
     entitlement_images: Array.isArray(base.entitlement_images)
       ? base.entitlement_images.filter(
@@ -576,6 +577,7 @@ export async function upsertEventWithConfig(
     refund_policy: (payload.refund_policy ?? "").trim(),
     event_type: payload.event_type === "virtual" ? "virtual" : "regular",
     finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
+    finisher_shirt_stock: cleanStockMap(payload.finisher_shirt_stock),
     custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),
     status: payload.status
   };
@@ -1185,3 +1187,37 @@ export async function submitDraftReview(
   }
 }
 
+
+export async function getExtraApparelAvailability(
+  eventId: string
+): Promise<ExtraApparelAvailability> {
+  const empty: ExtraApparelAvailability = {
+    finisher_shirt: {},
+    custom_items: {}
+  };
+  const client = getClientOrNull();
+  if (!client || !eventId) {
+    return empty;
+  }
+  try {
+    const { data, error } = await client.rpc("get_extra_apparel_availability", {
+      p_event_id: eventId
+    });
+    if (error || !data || typeof data !== "object") {
+      return empty;
+    }
+    const raw = data as Partial<ExtraApparelAvailability>;
+    return {
+      finisher_shirt:
+        raw.finisher_shirt && typeof raw.finisher_shirt === "object"
+          ? raw.finisher_shirt
+          : {},
+      custom_items:
+        raw.custom_items && typeof raw.custom_items === "object"
+          ? raw.custom_items
+          : {}
+    };
+  } catch {
+    return empty;
+  }
+}

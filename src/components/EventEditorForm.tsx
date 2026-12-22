@@ -9,6 +9,7 @@ import {
   slugify,
   toDateTimeLocalInputValue
 } from "@/lib/format";
+import { formatStockCapsText, parseStockCapsText } from "@/lib/types";
 import type {
   CustomApparelItem,
   EntitlementImage,
@@ -164,13 +165,17 @@ export function EventEditorForm({
   const [finisherShirtEnabled, setFinisherShirtEnabled] = useState<boolean>(
     initialEvent?.finisher_shirt_enabled !== false
   );
+  const [finisherShirtStock, setFinisherShirtStock] = useState<
+    Record<string, number>
+  >(() => initialEvent?.finisher_shirt_stock ?? {});
   const [customApparelItems, setCustomApparelItems] = useState<
-    Array<{ id: string; label: string; optionsText: string }>
+    Array<{ id: string; label: string; optionsText: string; stockText: string }>
   >(() =>
     (initialEvent?.custom_apparel_items ?? []).map((item) => ({
       id: item.id,
       label: item.label,
-      optionsText: item.options.join(", ")
+      optionsText: item.options.join(", "),
+      stockText: formatStockCapsText(item.stock_caps)
     }))
   );
   const [waiverText, setWaiverText] = useState(
@@ -346,6 +351,7 @@ export function EventEditorForm({
         refund_policy: refundPolicy.trim(),
         event_type: eventType,
         finisher_shirt_enabled: finisherShirtEnabled,
+        finisher_shirt_stock: finisherShirtStock,
         custom_apparel_items: customApparelItems
           .filter((item) => item.label.trim())
           .map((item) => ({
@@ -359,7 +365,8 @@ export function EventEditorForm({
             options: item.optionsText
               .split(",")
               .map((o) => o.trim())
-              .filter(Boolean)
+              .filter(Boolean),
+            stock_caps: parseStockCapsText(item.stockText)
           })) as CustomApparelItem[],
         status,
         categories: categories.map((c, idx) => ({
@@ -1408,7 +1415,10 @@ export function EventEditorForm({
             </button>
             <button
               type="button"
-              onClick={() => setEventType("virtual")}
+              onClick={() => {
+                setEventType("virtual");
+                setShippingEnabled(true);
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
                 eventType === "virtual"
                   ? "bg-indigo-600 text-white"
@@ -1438,6 +1448,41 @@ export function EventEditorForm({
           </span>
         </label>
 
+        {finisherShirtEnabled && (
+          <div className="rounded-xl bg-paper-50 border border-paper-200 p-3.5 space-y-2">
+            <p className="text-xs font-bold text-slate-800">
+              Finisher Shirt Stock Caps (optional — blank / 0 = unlimited)
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {shirtSizes.map((s) => (
+                <div key={s.size_code}>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                    {s.size_code}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={
+                      finisherShirtStock[s.size_code]
+                        ? finisherShirtStock[s.size_code]
+                        : ""
+                    }
+                    placeholder="∞"
+                    onChange={(e) => {
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      setFinisherShirtStock((prev) => ({
+                        ...prev,
+                        [s.size_code]: val
+                      }));
+                    }}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1466,7 +1511,8 @@ export function EventEditorForm({
                           .toLowerCase()
                           .replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36).slice(-3)}`,
                         label: preset.label,
-                        optionsText: preset.optionsText
+                        optionsText: preset.optionsText,
+                        stockText: ""
                       }
                     ])
                   }
@@ -1483,7 +1529,8 @@ export function EventEditorForm({
                     {
                       id: `item-${Date.now().toString(36)}`,
                       label: "",
-                      optionsText: "Free Size"
+                      optionsText: "Free Size",
+                      stockText: ""
                     }
                   ])
                 }
@@ -1522,8 +1569,21 @@ export function EventEditorForm({
                     )
                   )
                 }
-                placeholder="Options comma-separated (e.g. S, M, L, XL)"
-                className="sm:col-span-7 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                placeholder="Options (e.g. S, M, L, XL)"
+                className="sm:col-span-4 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+              <input
+                type="text"
+                value={item.stockText}
+                onChange={(e) =>
+                  setCustomApparelItems((prev) =>
+                    prev.map((row, i) =>
+                      i === idx ? { ...row, stockText: e.target.value } : row
+                    )
+                  )
+                }
+                placeholder="Stock (e.g. S:20, M:40)"
+                className="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
               />
               <button
                 type="button"
