@@ -117,9 +117,6 @@ export interface EventRecord {
   bulk_promo_enabled?: boolean;
   bulk_promo_buy_count?: number;
   refund_policy?: string;
-  event_type?: EventType;
-  finisher_shirt_enabled?: boolean;
-  custom_apparel_items?: CustomApparelItem[];
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
@@ -392,6 +389,9 @@ export interface UpsertEventPayload {
   bulk_promo_enabled?: boolean;
   bulk_promo_buy_count?: number;
   refund_policy?: string;
+  event_type?: EventType;
+  finisher_shirt_enabled?: boolean;
+  custom_apparel_items?: CustomApparelItem[];
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
