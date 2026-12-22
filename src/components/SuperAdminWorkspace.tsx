@@ -88,8 +88,6 @@ export function SuperAdminWorkspace({
   const [excludePastEvents, setExcludePastEvents] = useState(false);
   const [eventTypeFilter, setEventTypeFilter] = useState<"all" | "regular" | "virtual">("all");
   const [togglingTypeId, setTogglingTypeId] = useState<string>("");
-  const [eventTypeFilter, setEventTypeFilter] = useState<"all" | "regular" | "virtual">("all");
-  const [togglingTypeId, setTogglingTypeId] = useState<string>("");
   const requestIdRef = useRef(0);
 
   const refreshAll = useCallback(async () => {
