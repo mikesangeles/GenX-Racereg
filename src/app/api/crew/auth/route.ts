@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { loadCategoryTimers } from "@/lib/crew-timers";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const [{ data: regs }, { data: shirts }] = await Promise.all([
+  const [{ data: regs }, { data: shirts }, timerBundle] = await Promise.all([
     admin
       .from("registrations")
       .select("status, kit_claimed, shirt_size_id")
@@ -60,7 +61,8 @@ export async function POST(req: NextRequest) {
       .from("shirt_sizes")
       .select("id, size_code, size_label, sort_order")
       .eq("event_id", event.id)
-      .order("sort_order", { ascending: true })
+      .order("sort_order", { ascending: true }),
+    loadCategoryTimers(admin, event.id)
   ]);
 
   const approvedRows = regs ?? [];
@@ -90,6 +92,8 @@ export async function POST(req: NextRequest) {
       approved: approvedRows.length,
       claimed,
       byShirtSize
-    }
+    },
+    timers: timerBundle.timers,
+    serverNow: timerBundle.serverNow
   });
 }

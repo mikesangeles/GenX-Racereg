@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   QrCode,
+  RefreshCw,
   RotateCcw,
   Search,
   Timer
@@ -43,6 +44,15 @@ interface CrewEventInfo {
   city: string;
 }
 
+interface CategoryTimer {
+  category_id: string;
+  name: string;
+  distance_label: string;
+  is_running: boolean;
+  gun_started_at: string | null;
+  accumulated_seconds: number;
+}
+
 interface SafeRunner {
   id: string;
   full_name: string;
@@ -67,6 +77,20 @@ interface RecordedFinisher {
 
 const SESSION_KEY = "genx-racereg-crew-session";
 
+function calcTimerDisplay(t: CategoryTimer, serverNowMs: number): number {
+  const base = Math.max(0, Number(t.accumulated_seconds) || 0);
+  if (t.is_running && t.gun_started_at) {
+    const startMs = Date.parse(t.gun_started_at);
+    if (Number.isFinite(startMs)) {
+      return Math.max(
+        0,
+        Math.floor(base + Math.max(0, (serverNowMs - startMs) / 1000))
+      );
+    }
+  }
+  return Math.max(0, Math.floor(base));
+}
+
 export function CrewScannerClient() {
   const searchParams = useSearchParams();
   const initialSlug = (searchParams.get("event") ?? "").trim().toLowerCase();
@@ -83,128 +107,171 @@ export function CrewScannerClient() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  // Finish-line stopwatch state (persisted per event in localStorage)
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerStartMs, setTimerStartMs] = useState<number | null>(null);
-  const [accumulatedSecs, setAccumulatedSecs] = useState(0);
-  const [displaySecs, setDisplaySecs] = useState(0);
+  // Server-synced per-category timers
+  const [timers, setTimers] = useState<CategoryTimer[]>([]);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [tickNowMs, setTickNowMs] = useState(() => Date.now());
+  const [timerBusyId, setTimerBusyId] = useState<string | null>(null);
+  const [syncingTimers, setSyncingTimers] = useState(false);
   const [recentFinishers, setRecentFinishers] = useState<RecordedFinisher[]>([]);
 
-  const timerKey = activeEvent ? `genx-racereg-timer-${activeEvent.slug}` : "";
-
-  useEffect(() => {
-    if (!timerKey || typeof window === "undefined") return;
-    try {
-      const saved = JSON.parse(
-        window.localStorage.getItem(timerKey) ?? "null"
-      ) as {
-        running?: boolean;
-        startMs?: number | null;
-        accumulated?: number;
-      } | null;
-      if (saved) {
-        setTimerRunning(Boolean(saved.running));
-        setTimerStartMs(saved.startMs ?? null);
-        setAccumulatedSecs(saved.accumulated ?? 0);
+  const applyServerTimers = useCallback(
+    (nextTimers?: CategoryTimer[], serverNow?: string) => {
+      if (Array.isArray(nextTimers)) {
+        setTimers(nextTimers);
       }
-    } catch {
-      // ignore corrupted state
-    }
-  }, [timerKey]);
-
-  useEffect(() => {
-    if (!timerKey || typeof window === "undefined") return;
-    window.localStorage.setItem(
-      timerKey,
-      JSON.stringify({
-        running: timerRunning,
-        startMs: timerStartMs,
-        accumulated: accumulatedSecs
-      })
-    );
-  }, [timerKey, timerRunning, timerStartMs, accumulatedSecs]);
-
-  useEffect(() => {
-    const compute = () => {
-      if (timerRunning && timerStartMs) {
-        return Math.max(
-          0,
-          Math.floor(accumulatedSecs + (Date.now() - timerStartMs) / 1000)
-        );
+      if (serverNow) {
+        const parsed = Date.parse(serverNow);
+        if (Number.isFinite(parsed)) {
+          setClockOffsetMs(parsed - Date.now());
+        }
       }
-      return Math.max(0, Math.floor(accumulatedSecs));
-    };
-    setDisplaySecs(compute());
-    if (!timerRunning) return;
-    const id = window.setInterval(() => setDisplaySecs(compute()), 250);
+    },
+    []
+  );
+
+  // Local display tick (uses server clock offset so every phone matches)
+  useEffect(() => {
+    const hasRunning = timers.some((t) => t.is_running);
+    if (mode !== "timer" || !hasRunning) return;
+    const id = window.setInterval(() => setTickNowMs(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, [timerRunning, timerStartMs, accumulatedSecs]);
+  }, [mode, timers]);
 
-  const startTimer = () => {
-    if (timerRunning) return;
-    setTimerStartMs(Date.now());
-    setTimerRunning(true);
-  };
+  const syncTimersFromServer = useCallback(
+    async (quiet = false) => {
+      if (!activeEvent || !pin) return;
+      if (!quiet) setSyncingTimers(true);
+      try {
+        const res = await fetch("/api/crew/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventSlug: activeEvent.slug,
+            pin,
+            action: "get_timers"
+          })
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          timers?: CategoryTimer[];
+          serverNow?: string;
+        };
+        if (res.ok) {
+          applyServerTimers(json.timers, json.serverNow);
+        }
+      } catch {
+        // ignore transient poll failures
+      } finally {
+        if (!quiet) setSyncingTimers(false);
+      }
+    },
+    [activeEvent, pin, applyServerTimers]
+  );
 
-  const pauseTimer = () => {
-    if (!timerRunning || !timerStartMs) return;
-    setAccumulatedSecs(
-      (prev) => prev + Math.max(0, (Date.now() - timerStartMs) / 1000)
-    );
-    setTimerStartMs(null);
-    setTimerRunning(false);
-  };
+  // Auto-sync timers every 15 seconds while in Finish-Line Timer mode
+  useEffect(() => {
+    if (mode !== "timer" || !activeEvent) return;
+    syncTimersFromServer(true);
+    const id = window.setInterval(() => syncTimersFromServer(true), 15000);
+    return () => window.clearInterval(id);
+  }, [mode, activeEvent, syncTimersFromServer]);
 
-  const resetTimer = () => {
+  const handleTimerControl = async (
+    category: CategoryTimer,
+    timerAction: "start" | "pause" | "reset"
+  ) => {
+    if (!activeEvent) return;
     if (
-      displaySecs > 0 &&
-      !window.confirm("Reset the finish-line stopwatch back to 00:00:00?")
+      timerAction === "reset" &&
+      !window.confirm(
+        `Reset the ${category.distance_label || category.name} timer for ALL crew phones?`
+      )
     ) {
       return;
     }
-    setTimerRunning(false);
-    setTimerStartMs(null);
-    setAccumulatedSecs(0);
-    setDisplaySecs(0);
-  };
-
-  const authenticate = useCallback(async (slugVal: string, pinVal: string) => {
-    setBusy(true);
+    setTimerBusyId(category.category_id);
     setError("");
     setNotice("");
     try {
-      const res = await fetch("/api/crew/auth", {
+      const res = await fetch("/api/crew/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventSlug: slugVal, pin: pinVal })
+        body: JSON.stringify({
+          eventSlug: activeEvent.slug,
+          pin,
+          action: "timer_control",
+          categoryId: category.category_id,
+          timerAction
+        })
       });
       const json = (await res.json().catch(() => ({}))) as {
-        event?: CrewEventInfo;
-        stats?: CrewStats;
+        timers?: CategoryTimer[];
+        serverNow?: string;
         error?: string;
       };
-      if (!res.ok || !json.event || !json.stats) {
-        throw new Error(json.error || "Invalid event slug or Crew PIN.");
+      if (!res.ok) {
+        throw new Error(json.error || "Could not update timer.");
       }
-      setActiveEvent(json.event);
-      setStats(json.stats);
-      setEventSlug(json.event.slug);
-      setPin(pinVal);
-      if (typeof window !== "undefined") {
-        window.sessionStorage.setItem(
-          SESSION_KEY,
-          JSON.stringify({ eventSlug: json.event.slug, pin: pinVal })
-        );
-      }
+      applyServerTimers(json.timers, json.serverNow);
+      setTickNowMs(Date.now());
+      const label = category.distance_label || category.name;
+      setNotice(
+        timerAction === "start"
+          ? `${label} gun started and synced to all crew phones.`
+          : timerAction === "pause"
+            ? `${label} timer paused for all crew phones.`
+            : `${label} timer reset to 00:00:00.`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sign in.");
-      if (typeof window !== "undefined") {
-        window.sessionStorage.removeItem(SESSION_KEY);
-      }
+      setError(err instanceof Error ? err.message : "Could not update timer.");
     } finally {
-      setBusy(false);
+      setTimerBusyId(null);
     }
-  }, []);
+  };
+
+  const authenticate = useCallback(
+    async (slugVal: string, pinVal: string) => {
+      setBusy(true);
+      setError("");
+      setNotice("");
+      try {
+        const res = await fetch("/api/crew/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventSlug: slugVal, pin: pinVal })
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          event?: CrewEventInfo;
+          stats?: CrewStats;
+          timers?: CategoryTimer[];
+          serverNow?: string;
+          error?: string;
+        };
+        if (!res.ok || !json.event || !json.stats) {
+          throw new Error(json.error || "Invalid event slug or Crew PIN.");
+        }
+        setActiveEvent(json.event);
+        setStats(json.stats);
+        applyServerTimers(json.timers, json.serverNow);
+        setEventSlug(json.event.slug);
+        setPin(pinVal);
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem(
+            SESSION_KEY,
+            JSON.stringify({ eventSlug: json.event.slug, pin: pinVal })
+          );
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not sign in.");
+        if (typeof window !== "undefined") {
+          window.sessionStorage.removeItem(SESSION_KEY);
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [applyServerTimers]
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -227,18 +294,6 @@ export function CrewScannerClient() {
   const handleRecordFinish = useCallback(
     async (query: string) => {
       if (!activeEvent || !query.trim()) return;
-      const secs =
-        timerRunning && timerStartMs
-          ? Math.max(
-              1,
-              Math.floor(accumulatedSecs + (Date.now() - timerStartMs) / 1000)
-            )
-          : Math.max(0, Math.floor(accumulatedSecs));
-      if (secs <= 0) {
-        setError("Tap Start Gun on the stopwatch before scanning finishers.");
-        return;
-      }
-
       setBusy(true);
       setError("");
       setNotice("");
@@ -250,8 +305,7 @@ export function CrewScannerClient() {
             eventSlug: activeEvent.slug,
             pin,
             action: "record_finish",
-            query: query.trim(),
-            finishSeconds: secs
+            query: query.trim()
           })
         });
         const json = (await res.json().catch(() => ({}))) as {
@@ -274,7 +328,7 @@ export function CrewScannerClient() {
         setNotice(
           json.alreadyRecorded
             ? `${entry.runner_name} already finished at ${entry.finish_time} (#${entry.overall_rank}).`
-            : `Recorded: ${entry.runner_name} — ${entry.finish_time} (#${entry.overall_rank} overall)!`
+            : `Recorded: ${entry.runner_name} (${entry.category}) — ${entry.finish_time} (#${entry.overall_rank} overall)!`
         );
       } catch (err) {
         setError(
@@ -284,7 +338,7 @@ export function CrewScannerClient() {
         setBusy(false);
       }
     },
-    [activeEvent, pin, timerRunning, timerStartMs, accumulatedSecs]
+    [activeEvent, pin]
   );
 
   const handleLookup = useCallback(
@@ -377,6 +431,7 @@ export function CrewScannerClient() {
   const lockScanner = () => {
     setActiveEvent(null);
     setStats(null);
+    setTimers([]);
     setMatches([]);
     setPin("");
     setNotice("");
@@ -479,6 +534,7 @@ export function CrewScannerClient() {
     stats && stats.approved > 0
       ? Math.round((stats.claimed / stats.approved) * 100)
       : 0;
+  const serverNowMs = tickNowMs + clockOffsetMs;
 
   return (
     <main className="max-w-2xl mx-auto px-4 py-6 sm:py-8 space-y-5">
@@ -487,7 +543,7 @@ export function CrewScannerClient() {
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-track-300">
               {mode === "timer"
-                ? "Finish-Line QR Timer"
+                ? "Server-Synced Finish-Line Timer"
                 : "Crew Kit-Claiming Booth"}
             </p>
             <h1 className="font-display font-bold text-2xl mt-0.5">
@@ -573,46 +629,95 @@ export function CrewScannerClient() {
         )}
 
         {mode === "timer" && (
-          <div className="rounded-xl bg-petroleum-900 border border-petroleum-700 p-4 text-center space-y-3">
-            <p className="font-mono font-extrabold text-4xl sm:text-5xl text-track-300 tabular-nums tracking-wider">
-              {formatFinishSeconds(displaySecs)}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {!timerRunning ? (
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+              <span>
+                Shared across all crew phones. Scanning a runner uses their
+                category&apos;s clock automatically.
+              </span>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={startTimer}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-abyss text-xs font-extrabold transition-colors duration-150"
+                  onClick={() => syncTimersFromServer(false)}
+                  disabled={syncingTimers}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-slate-200 font-semibold disabled:opacity-50"
                 >
-                  <Play className="w-4 h-4" />
-                  {displaySecs > 0 ? "Resume" : "Start Gun"}
+                  <RefreshCw
+                    className={`w-3 h-3 ${syncingTimers ? "animate-spin" : ""}`}
+                  />
+                  Sync
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={pauseTimer}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-abyss text-xs font-extrabold transition-colors duration-150"
+                <Link
+                  href={`/r/${activeEvent.slug}/results`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-track-300 font-semibold"
                 >
-                  <Pause className="w-4 h-4" />
-                  Pause
-                </button>
+                  Live Results
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {timers.map((t) => {
+                const secs = calcTimerDisplay(t, serverNowMs);
+                const busyCat = timerBusyId === t.category_id;
+                return (
+                  <div
+                    key={t.category_id}
+                    className="rounded-xl bg-petroleum-900 border border-petroleum-700 p-3 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-slate-200">
+                        {t.name}
+                        {t.distance_label ? ` (${t.distance_label})` : ""}
+                      </p>
+                      <p className="font-mono font-extrabold text-2xl sm:text-3xl text-track-300 tabular-nums tracking-wider">
+                        {formatFinishSeconds(secs)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {!t.is_running ? (
+                        <button
+                          type="button"
+                          disabled={busyCat}
+                          onClick={() => handleTimerControl(t, "start")}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-abyss text-xs font-extrabold disabled:opacity-50"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          {secs > 0 ? "Resume" : "Start Gun"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyCat}
+                          onClick={() => handleTimerControl(t, "pause")}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-abyss text-xs font-extrabold disabled:opacity-50"
+                        >
+                          <Pause className="w-3.5 h-3.5" />
+                          Pause
+                        </button>
+                      )}
+                      {secs > 0 && (
+                        <button
+                          type="button"
+                          disabled={busyCat}
+                          onClick={() => handleTimerControl(t, "reset")}
+                          aria-label={`Reset ${t.name} timer`}
+                          className="p-2 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-slate-300 disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {timers.length === 0 && (
+                <p className="text-xs text-slate-400 py-2">
+                  No race categories found for this event.
+                </p>
               )}
-              <button
-                type="button"
-                onClick={resetTimer}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-slate-200 text-xs font-semibold transition-colors duration-150"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset
-              </button>
-              <Link
-                href={`/r/${activeEvent.slug}/results`}
-                target="_blank"
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 text-track-300 text-xs font-semibold transition-colors duration-150"
-              >
-                Live Results
-                <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
             </div>
           </div>
         )}
