@@ -45,6 +45,7 @@ import type {
 } from "@/lib/types";
 import { EventEditorForm } from "./EventEditorForm";
 import { OrganizerManager } from "./OrganizerManager";
+import { QuickPitchDemoCard } from "./QuickPitchDemoCard";
 import { OrganizerWorkspace } from "./OrganizerWorkspace";
 
 interface SuperAdminWorkspaceProps {
@@ -398,6 +399,8 @@ export function SuperAdminWorkspace({
 
       {section === "billing" && (
         <div className="space-y-6">
+          <QuickPitchDemoCard onCreated={refreshAll} />
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="rounded-2xl bg-white border border-paper-200 p-4">
               <p className="text-xs font-medium text-slate-500">Total Events</p>
