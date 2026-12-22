@@ -1,8 +1,17 @@
 "use client";
 
-import { Check, Copy, ExternalLink, Sparkles } from "lucide-react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Mail,
+  MessageCircle,
+  Sparkles,
+  Upload,
+  X
+} from "lucide-react";
 import { useState } from "react";
-import { upsertEventWithConfig } from "@/lib/data-service";
+import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
 import { slugify } from "@/lib/format";
 import type { EventStatus, EventWithConfig, UpsertCategoryInput } from "@/lib/types";
 
@@ -88,21 +97,146 @@ const PRESETS: Record<
   }
 };
 
+function buildMessengerPitch(eventTitle: string | null, demoUrl: string | null): string {
+  const intro =
+    eventTitle && demoUrl
+      ? `Hi! I made a quick sample registration page for ${eventTitle} so you can see how GenX-Racereg looks for your runners:\n\n${demoUrl}`
+      : `Hi! Congrats on your upcoming fun run! We built GenX-Racereg (https://reg.genxrunning.com) specifically for Philippine fun runs to replace messy Google Forms and manual GCash tracking.`;
+
+  return `${intro}
+
+💰 Simple Pricing:
+• ₱0 upfront setup
+• 0% payment gateway fee (Direct GCash straight to your account!)
+• Only ₱30 per approved runner (pending/rejected entries are free)
+
+✅ Payments & Registration:
+• Live slot & singlet-size stock caps (no overselling)
+• Auto early-bird & regular pricing
+• Group / Barkada 10+1 promo
+• Senior / PWD / Student discounts (with ID upload)
+• Race-kit shipping option & fee calculator
+• Receipt inspector + duplicate GCash Ref # alerts
+• Timestamped payment-accuracy confirmation & digital waiver (RA 8792)
+
+📣 Built-In Marketing (Runners Bringing Runners):
+• Event-branded "I'm Running!" photo card (1:1 Feed & 9:16 Story) that auto-matches your poster colors
+• Clubs & Barkada invite links + live club leaderboard
+• Pace & Split Calculator right on your event page
+• FREE Onboarding Bonus: custom Event Poster with QR code + 15s video teaser
+
+🏁 Race-Day Tools (No Expensive Chips Needed):
+• Dedicated /scan Crew PIN kit scanner (no full login for volunteers)
+• Live kit-claiming progress bar by singlet size
+• Server-synced Finish-Line QR Timer per distance (10K / 5K / 3K)
+• Official results page, CSV upload & shareable Finisher Cards
+• Event Photos section with photographer logo credit
+
+🛡️ Peace of Mind:
+• Draft Review Safeguard (approve prices & details before going live)
+• Branded email notifications (noreply@genxrunning.com)
+• 1-click Messenger/SMS reminder templates
+• Built-in Refund Policy, Terms & Privacy Notice (RA 10173)
+
+Let me know if you'd like us to launch your real registration page!
+— GEN-X RUNNING | hello@genxrunning.com | fb.com/RunStrumVlog`;
+}
+
+function buildEmailPitch(eventTitle: string | null, demoUrl: string | null): string {
+  const subjectName = eventTitle || "Your Upcoming Fun Run";
+  const intro =
+    eventTitle && demoUrl
+      ? `I put together a quick live sample registration page for ${eventTitle} so you can preview how GenX-Racereg looks and works for your runners:\n\nPreview Link: ${demoUrl}`
+      : `Congratulations on organizing ${subjectName}! I'd like to introduce GenX-Racereg (https://reg.genxrunning.com) — a mobile-first race registration and race-day platform built specifically for Philippine fun runs.`;
+
+  return `Subject: ${subjectName} — Branded Online Registration (₱0 Setup, 0% GCash Fee)
+
+Hi Team,
+
+${intro}
+
+Why organizers switch from Google Forms & manual Messenger registration:
+
+1. PAYMENTS & PRICING CONTROL
+- Direct GCash (0% gateway fee): Registration fees go straight to your own GCash account — zero waiting for payouts.
+- Live slot & singlet-size stock limits: Sizes auto-lock when full so you never oversell.
+- Automatic early-bird & regular pricing transitions.
+- Built-in Barkada 10+1 promos, Senior/PWD/Student discounts (with ID upload), and optional race-kit shipping.
+- GCash receipt inspector with duplicate Ref # alerts and timestamped payment-accuracy confirmation.
+
+2. BUILT-IN VIRAL MARKETING
+- Event-branded "I'm Running!" photo card generator (1:1 Feed Post & 9:16 Story/Reel) that automatically matches your event poster colors.
+- Clubs & Barkada invite links (/r/your-race?club=TeamName) with a live group leaderboard.
+- Collapsible Pace & Split Calculator right on your registration page.
+- Free Onboarding Bonus: Custom Event Poster (with embedded QR code) + 15-second video teaser.
+- Shareable Finisher Cards and an Event Photos section with photographer logo credits.
+
+3. RACE-DAY OPERATIONS
+- Dedicated /scan Crew PIN Kit Scanner: Share a simple link and PIN with booth volunteers (read-only lookup + mark kit claimed; zero access to GCash receipts or settings).
+- Live kit-claiming progress bar overall and per singlet size.
+- Server-synced per-category Finish-Line QR Timer (separate Start Gun clocks for 10K, 5K, 3K across all crew phones).
+- Automatic official results publishing (plus CSV upload support).
+
+4. PEACE OF MIND & COMPLIANCE
+- Draft Review Safeguard: Preview your unpublished page and confirm prices/details before going live.
+- Branded confirmation emails (noreply@genxrunning.com) and 1-click Messenger/SMS reminder templates for unclaimed kits, race-day briefing, and post-race results.
+- Digital waiver (RA 8792 timestamp), custom per-event Refund Policy, Terms of Use, and Privacy Notice (RA 10173).
+- Installable mobile-first web app (PWA) on a clean .com domain (reg.genxrunning.com).
+
+SIMPLE PRICING
+- Setup Fee: ₱0 upfront
+- Payment Gateway Fee: 0%
+- Platform Fee: ₱30 per approved runner only (pending or rejected entries are free)
+
+Ready to launch? Submit your race details and assets in 5 minutes here:
+https://reg.genxrunning.com/onboard
+
+Happy to walk you through a quick demo or customize this page with your official poster and pricing anytime.
+
+Best regards,
+GEN-X RUNNING
+https://genxrunning.com | hello@genxrunning.com | fb.com/RunStrumVlog`;
+}
+
 export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [city, setCity] = useState("Tagaytay City, Cavite");
   const [preset, setPreset] = useState<"short" | "half">("short");
   const [status, setStatus] = useState<EventStatus>("published");
+  const [posterUrl, setPosterUrl] = useState("");
+  const [uploadingPoster, setUploadingPoster] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createdEvent, setCreatedEvent] = useState<EventWithConfig | null>(null);
-  const [copiedKey, setCopiedKey] = useState<"" | "link" | "pitch">("");
+  const [copiedKey, setCopiedKey] = useState<
+    "" | "link" | "messenger" | "email"
+  >("");
   const [error, setError] = useState("");
 
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
       : "https://reg.genxrunning.com";
+
+  const handlePosterUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    setUploadingPoster(true);
+    try {
+      const url = await uploadEventAsset(file, "posters");
+      setPosterUrl(url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Poster upload failed."
+      );
+    } finally {
+      setUploadingPoster(false);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +269,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
         city: city.trim() || "Cavite",
         organizer_name: cleanTitle,
         organizer_contact: "hello@genxrunning.com",
-        poster_url: selectedPreset.poster,
+        poster_url: posterUrl.trim() || selectedPreset.poster,
         gcash_account_name: "DEMO ONLY — DO NOT PAY",
         gcash_number: "0900 000 0000",
         gcash_qr_url: "",
@@ -165,6 +299,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
 
       setCreatedEvent(created);
       setTitle("");
+      setPosterUrl("");
       await onCreated();
     } catch (err) {
       setError(
@@ -175,12 +310,13 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
     }
   };
 
-  const demoUrl = createdEvent ? `${origin}/r/${createdEvent.slug}` : "";
-  const pitchMessage = createdEvent
-    ? `Hi! I made a quick sample registration page for ${createdEvent.title} so you can see how GenX-Racereg looks for your runners:\n\n${demoUrl}\n\nWhat's included (₱0 setup, 0% payment gateway fee):\n• Direct GCash to your own account\n• Live singlet & slot limits + early-bird rates\n• Group 10+1 promo, Senior/PWD/Student discounts & shipping\n• Instant QR Race Pass + viral "I'm Running!" photo card\n• Race-day /scan Crew PIN kit scanner & finish-line QR timer\n• Race results, finisher cards & event photos section\n\nJust ₱30 per approved runner. Let me know if you'd like us to customize it with your real poster and details!`
-    : "";
+  const demoUrl = createdEvent ? `${origin}/r/${createdEvent.slug}` : null;
+  const pitchTitle = createdEvent?.title ?? (title.trim() || null);
 
-  const copyText = async (key: "link" | "pitch", value: string) => {
+  const copyText = async (
+    key: "link" | "messenger" | "email",
+    value: string
+  ) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
@@ -197,28 +333,64 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
           <Sparkles className="w-5 h-5 text-track-300 mt-0.5 shrink-0" />
           <div>
             <h3 className="font-display font-bold text-lg leading-tight">
-              Quick Pitch Demo Event (10 Seconds)
+              Quick Pitch Demo Event &amp; Pitch Templates
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
-              Spin up a realistic sample registration page with all features
-              enabled so potential clients can preview their race immediately.
+              Spin up a sample page with the client&apos;s own poster, or copy a
+              full features &amp; benefits pitch for Messenger or Email.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen((v) => !v);
-            setError("");
-          }}
-          className="px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-extrabold transition-colors duration-150 shrink-0"
-        >
-          {open ? "Hide" : "+ Create Pitch Demo"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              copyText(
+                "messenger",
+                buildMessengerPitch(pitchTitle, demoUrl)
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 border border-petroleum-700 text-xs font-semibold text-white transition-colors duration-150"
+          >
+            {copiedKey === "messenger" ? (
+              <Check className="w-3.5 h-3.5 text-emerald-300" />
+            ) : (
+              <MessageCircle className="w-3.5 h-3.5 text-track-300" />
+            )}
+            {copiedKey === "messenger" ? "Copied!" : "Copy Messenger Pitch"}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              copyText("email", buildEmailPitch(pitchTitle, demoUrl))
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-petroleum-800 hover:bg-petroleum-700 border border-petroleum-700 text-xs font-semibold text-white transition-colors duration-150"
+          >
+            {copiedKey === "email" ? (
+              <Check className="w-3.5 h-3.5 text-emerald-300" />
+            ) : (
+              <Mail className="w-3.5 h-3.5 text-track-300" />
+            )}
+            {copiedKey === "email" ? "Copied!" : "Copy Email Pitch"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen((v) => !v);
+              setError("");
+            }}
+            className="px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-extrabold transition-colors duration-150 shrink-0"
+          >
+            {open ? "Hide Form" : "+ Create Pitch Demo"}
+          </button>
+        </div>
       </div>
 
       {open && (
-        <form onSubmit={handleCreate} className="space-y-3 pt-2 border-t border-petroleum-800">
+        <form
+          onSubmit={handleCreate}
+          className="space-y-3 pt-3 border-t border-petroleum-800"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
               type="text"
@@ -245,6 +417,54 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
             </select>
           </div>
 
+          {/* Optional Event Poster Upload */}
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-petroleum-900 border border-petroleum-700 p-3">
+            {posterUrl ? (
+              <img
+                src={posterUrl}
+                alt="Demo event poster preview"
+                className="w-20 h-12 rounded-lg object-cover border border-petroleum-600 shrink-0"
+              />
+            ) : (
+              <img
+                src={PRESETS[preset].poster}
+                alt="Default sample poster"
+                className="w-20 h-12 rounded-lg object-cover border border-petroleum-700 opacity-70 shrink-0"
+              />
+            )}
+            <div className="flex-1 min-w-[160px]">
+              <p className="text-xs font-semibold text-white">
+                {posterUrl
+                  ? "Custom client poster attached"
+                  : "Optional: Upload Client's Event Poster"}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Shows their poster on the demo link and Send-Off cards (uses a
+                sample poster if left blank).
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 border border-petroleum-600 text-xs font-semibold text-white cursor-pointer shrink-0">
+              <Upload className="w-3.5 h-3.5 text-track-300" />
+              {uploadingPoster ? "Uploading..." : posterUrl ? "Change" : "Upload Poster"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePosterUpload}
+                className="sr-only"
+              />
+            </label>
+            {posterUrl && (
+              <button
+                type="button"
+                onClick={() => setPosterUrl("")}
+                aria-label="Remove uploaded poster"
+                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-petroleum-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
@@ -260,7 +480,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
 
             <button
               type="submit"
-              disabled={creating}
+              disabled={creating || uploadingPoster}
               className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-abyss text-xs font-extrabold transition-colors duration-150 disabled:opacity-50"
             >
               {creating ? "Creating Demo..." : "Generate Demo Page"}
@@ -273,7 +493,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
         </form>
       )}
 
-      {createdEvent && (
+      {createdEvent && demoUrl && (
         <div className="rounded-xl bg-petroleum-900 border border-petroleum-700 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -308,15 +528,39 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
               </button>
               <button
                 type="button"
-                onClick={() => copyText("pitch", pitchMessage)}
+                onClick={() =>
+                  copyText(
+                    "messenger",
+                    buildMessengerPitch(createdEvent.title, demoUrl)
+                  )
+                }
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold"
               >
-                {copiedKey === "pitch" ? (
+                {copiedKey === "messenger" ? (
                   <Check className="w-3.5 h-3.5" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5" />
+                  <MessageCircle className="w-3.5 h-3.5" />
                 )}
-                {copiedKey === "pitch" ? "Pitch Copied!" : "Copy Pitch Message"}
+                {copiedKey === "messenger"
+                  ? "Copied!"
+                  : "Copy Messenger Pitch"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  copyText(
+                    "email",
+                    buildEmailPitch(createdEvent.title, demoUrl)
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-bold"
+              >
+                {copiedKey === "email" ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Mail className="w-3.5 h-3.5" />
+                )}
+                {copiedKey === "email" ? "Copied!" : "Copy Email Pitch"}
               </button>
             </div>
           </div>
