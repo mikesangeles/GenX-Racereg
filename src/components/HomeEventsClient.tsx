@@ -162,6 +162,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             )}
           </div>
         ) : (
+        <div className="space-y-6">
         {hasVirtualEvents && (
           <div className="inline-flex p-1 rounded-xl bg-white border border-paper-200 shadow-sm">
             {(
@@ -291,6 +292,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               </Link>
             );
           })}
+        </div>
         </div>
         )}
       </section>
