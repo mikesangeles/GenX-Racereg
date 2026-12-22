@@ -8,6 +8,7 @@ import {
   MapPin,
   Printer,
   ShieldCheck,
+  Sparkles,
   XCircle
 } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/format";
 import type { RacePassRecord } from "@/lib/types";
 import { QrCodeCanvas } from "./QrCodeCanvas";
+import { SendOffCardGenerator } from "./SendOffCardGenerator";
 
 interface RacePassCardProps {
   pass: RacePassRecord;
@@ -27,6 +29,7 @@ interface RacePassCardProps {
 
 export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) {
   const [copied, setCopied] = useState(false);
+  const [showSendOff, setShowSendOff] = useState(false);
   const [origin, setOrigin] = useState("");
 
   useEffect(() => {
@@ -234,6 +237,15 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           <div className="no-print pt-2 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
+              onClick={() => setShowSendOff(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150"
+            >
+              <Sparkles className="w-4 h-4" />
+              Create &ldquo;I&apos;m Running!&rdquo; Photo
+            </button>
+
+            <button
+              type="button"
               onClick={handleCopyLink}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
             >
@@ -261,6 +273,13 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           </div>
         </div>
       </div>
+
+      {showSendOff && (
+        <SendOffCardGenerator
+          pass={pass}
+          onClose={() => setShowSendOff(false)}
+        />
+      )}
     </article>
   );
 }
