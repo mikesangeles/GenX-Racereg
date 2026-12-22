@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { formatFinishSeconds } from "@/lib/results";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -48,9 +49,10 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     eventSlug?: string;
     pin?: string;
-    action?: "lookup" | "claim";
+    action?: "lookup" | "claim" | "record_finish";
     query?: string;
     registrationId?: string;
+    finishSeconds?: number;
   } | null;
 
   const eventSlug = (body?.eventSlug ?? "").trim().toLowerCase();
@@ -113,6 +115,130 @@ export async function POST(req: NextRequest) {
     kit_claimed: row.kit_claimed,
     kit_claimed_at: row.kit_claimed_at
   });
+
+  if (action === "record_finish") {
+    const rawQuery = (body?.query ?? "").trim();
+    const secs = Math.max(1, Math.round(Number(body?.finishSeconds) || 0));
+    if (!rawQuery || secs <= 0) {
+      return NextResponse.json(
+        { error: "Scan a runner QR/bib and start the race timer first." },
+        { status: 400 }
+      );
+    }
+
+    const normalizedCode = rawQuery.toUpperCase();
+    const { data: found } = await admin
+      .from("registrations")
+      .select(
+        "id, full_name, registration_code, bib_number, category_id, gender, status"
+      )
+      .eq("event_id", event.id)
+      .or(
+        `registration_code.eq.${normalizedCode},bib_number.eq.${normalizedCode}`
+      )
+      .limit(1)
+      .maybeSingle();
+
+    if (!found) {
+      return NextResponse.json(
+        { error: `No runner found for "${rawQuery}".` },
+        { status: 404 }
+      );
+    }
+
+    const bibValue = (found.bib_number || found.registration_code).trim();
+    const categoryName = catMap.get(found.category_id) ?? "";
+
+    // Check if runner already has a recorded finish
+    const { data: existingRows } = await admin
+      .from("event_results")
+      .select("id, finish_time, overall_rank, category_rank")
+      .eq("event_id", event.id)
+      .eq("bib", bibValue)
+      .limit(1);
+
+    if (existingRows && existingRows.length > 0) {
+      return NextResponse.json({
+        ok: true,
+        alreadyRecorded: true,
+        finisher: {
+          bib: bibValue,
+          runner_name: found.full_name,
+          category: categoryName,
+          finish_time: existingRows[0].finish_time,
+          overall_rank: existingRows[0].overall_rank,
+          category_rank: existingRows[0].category_rank
+        }
+      });
+    }
+
+    const { data: allRows } = await admin
+      .from("event_results")
+      .select("id, category, finish_seconds")
+      .eq("event_id", event.id);
+
+    const prior = allRows ?? [];
+    const fasterOverall = prior.filter((r) => r.finish_seconds <= secs).length;
+    const fasterCategory = prior.filter(
+      (r) =>
+        r.category.toLowerCase() === categoryName.toLowerCase() &&
+        r.finish_seconds <= secs
+    ).length;
+
+    const finishTime = formatFinishSeconds(secs);
+    const overallRank = fasterOverall + 1;
+    const categoryRank = fasterCategory + 1;
+
+    const { error: insertErr } = await admin.from("event_results").insert({
+      event_id: event.id,
+      bib: bibValue,
+      runner_name: found.full_name,
+      category: categoryName,
+      gender: found.gender ?? "",
+      finish_time: finishTime,
+      finish_seconds: secs,
+      overall_rank: overallRank,
+      category_rank: categoryRank
+    });
+
+    if (insertErr) {
+      return NextResponse.json(
+        { error: insertErr.message || "Could not record finish time." },
+        { status: 500 }
+      );
+    }
+
+    // Recompute ranks for any slower entries that were inserted earlier
+    const slowerOverall = prior.filter((r) => r.finish_seconds > secs);
+    for (const row of slowerOverall) {
+      const nextOverall =
+        prior.filter((p) => p.finish_seconds < row.finish_seconds).length + 2;
+      const nextCat =
+        prior.filter(
+          (p) =>
+            p.category.toLowerCase() === row.category.toLowerCase() &&
+            p.finish_seconds < row.finish_seconds
+        ).length +
+        (row.category.toLowerCase() === categoryName.toLowerCase() ? 2 : 1);
+      await admin
+        .from("event_results")
+        .update({ overall_rank: nextOverall, category_rank: nextCat })
+        .eq("id", row.id);
+    }
+
+    return NextResponse.json({
+      ok: true,
+      alreadyRecorded: false,
+      finisher: {
+        bib: bibValue,
+        runner_name: found.full_name,
+        category: categoryName,
+        finish_time: finishTime,
+        overall_rank: overallRank,
+        category_rank: categoryRank
+      }
+    });
+  }
 
   if (action === "claim") {
     const registrationId = (body?.registrationId ?? "").trim();
