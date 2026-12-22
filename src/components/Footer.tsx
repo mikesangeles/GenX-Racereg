@@ -26,7 +26,7 @@ export function Footer() {
 
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <a
-            href="https://genxrunning.com"
+            href="https://racereg.genxrunning.com"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 font-semibold text-track-300 hover:text-white transition-colors duration-150"
