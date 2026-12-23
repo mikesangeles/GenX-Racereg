@@ -4,6 +4,7 @@ import { slugify } from "@/lib/format";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { cleanCustomApparelItems, cleanStockMap, type CreateOnboardingPayload, type OnboardingStatus } from "@/lib/types";
+import { buildDefaultWaiver } from "@/lib/waiver";
 
 async function assertSuperAdmin() {
   const supabase = await createServerSupabaseClient();
@@ -201,7 +202,10 @@ export async function POST(req: NextRequest) {
       early_bird_until: body.early_bird_until || null,
       waiver_text:
         body.waiver_text?.trim() ||
-        "I confirm that I am physically fit to participate and release the race organizers from liability for any injury or loss during the event.",
+        buildDefaultWaiver(
+          body.event_title,
+          body.event_type === "virtual" ? "virtual" : "regular"
+        ),
       status: "draft"
     })
     .select("id")

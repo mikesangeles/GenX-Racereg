@@ -15,6 +15,7 @@ import { EventQrCard } from "@/components/EventQrCard";
 import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
 import { slugify } from "@/lib/format";
 import type { EventStatus, EventWithConfig, UpsertCategoryInput } from "@/lib/types";
+import { buildDefaultWaiver } from "@/lib/waiver";
 
 interface QuickPitchDemoCardProps {
   onCreated: () => Promise<void> | void;
@@ -284,8 +285,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
         refund_policy:
           "Demo preview only. Registration fees go directly to the organizer's GCash account. Each organizer sets their own refund, cancellation, and postponement policy.",
         early_bird_until: earlyBirdUntil.toISOString(),
-        waiver_text:
-          "Sample waiver: I confirm I am physically fit to participate and release the event organizer from liability for any injury or loss during the event.",
+        waiver_text: buildDefaultWaiver(cleanTitle, "regular"),
         status,
         categories: selectedPreset.categories,
         shirt_sizes: [
