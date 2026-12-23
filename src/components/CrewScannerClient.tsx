@@ -324,7 +324,6 @@ export function CrewScannerClient() {
           entry,
           ...prev.filter((f) => f.bib !== entry.bib)
         ]);
-        setManualQuery("");
         setNotice(
           json.alreadyRecorded
             ? `${entry.runner_name} already finished at ${entry.finish_time} (#${entry.overall_rank}).`
