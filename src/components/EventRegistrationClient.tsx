@@ -179,6 +179,15 @@ export function EventRegistrationClient({
   const [lookupError, setLookupError] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onScroll = () => setShowStickyBar(window.scrollY > 480);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1997,7 +2006,13 @@ export function EventRegistrationClient({
               </div>
             )}
 
-            <div className="sticky bottom-2 sm:bottom-3 z-30 rounded-xl sm:rounded-2xl bg-abyss/95 backdrop-blur-md text-white px-3 py-2 sm:px-5 sm:py-3.5 shadow-lg border border-petroleum-700 flex items-center justify-between gap-2.5 sm:gap-4">
+            <div
+              className={`${
+                showStickyBar
+                  ? "sticky bottom-2 sm:bottom-3 z-30 shadow-lg"
+                  : "relative z-10 shadow-sm"
+              } rounded-xl sm:rounded-2xl bg-abyss/95 backdrop-blur-md text-white px-3 py-2 sm:px-5 sm:py-3.5 border border-petroleum-700 flex items-center justify-between gap-2.5 sm:gap-4`}
+            >
               <div className="min-w-0 tabular-nums">
                 <p className="hidden sm:block text-xs text-slate-300 truncate">
                   {runners.length === 1
