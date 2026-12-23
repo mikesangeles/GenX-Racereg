@@ -101,14 +101,12 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               Submit Race Details &amp; Assets
               <ArrowRight className="w-5 h-5" />
             </Link>
-            <a
-              href="https://racereg.genxrunning.com"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/r/genx-fun-run-2027-demo-6ja"
               className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-600/80 text-slate-200 hover:text-white hover:border-track-400 font-semibold text-sm transition-colors duration-150"
             >
               Preview Live Demo
-            </a>
+            </Link>
           </div>
         </div>
       </section>
