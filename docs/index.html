@@ -298,6 +298,47 @@
       font-weight: 600;
       text-decoration: none;
     }
+    .faq-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .faq-item {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+    .faq-item summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--abyss);
+      font-size: 0.96rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+    .faq-item summary::after {
+      content: "+";
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--teal);
+      flex-shrink: 0;
+    }
+    .faq-item[open] summary::after {
+      content: "−";
+    }
+    .faq-item p {
+      margin: 10px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
   </style>
 </head>
 <body>
@@ -310,8 +351,8 @@
       </div>
       <nav class="topbar-links">
         <a href="https://reg.genxrunning.com" target="_blank" rel="noopener">Live Platform</a>
-        <a href="https://fb.com/RunStrumVlog" target="_blank" rel="noopener">fb.com/RunStrumVlog</a>
-        <a href="./GenX-Racereg_Organizer_Guide.pdf" download>Download Guide (PDF)</a>
+        <a href="https://www.facebook.com/GenXRunning/" target="_blank" rel="noopener">GenX-Racereg Support</a>
+        <a href="./GenX-Racereg_Organizer_Guide.pdf" target="_blank" rel="noopener">Download Guide (PDF)</a>
       </nav>
     </div>
   </header>
@@ -321,7 +362,7 @@
       <div class="eyebrow">Built for Philippine Fun Runs &amp; Running Clubs</div>
       <h1>Upgrade Your Fun Run from Google Forms to Instant QR Race Passes</h1>
       <p>
-        Launch a branded registration page in 5 minutes with <strong>₱0 upfront setup</strong>,
+        5-minute asset handoff — we launch your branded page, organizer login, poster &amp; teaser with <strong>₱0 upfront setup</strong>,
         <strong>0% payment gateway fees</strong> (direct-to-organizer GCash), automatic singlet stock caps,
         and a built-in phone camera QR scanner for race-kit claiming day.
       </p>
@@ -329,11 +370,8 @@
         <a class="btn-primary" href="https://reg.genxrunning.com/onboard" target="_blank" rel="noopener">
           Submit Race Details &amp; Assets
         </a>
-        <a class="btn-secondary" href="./GenX-Racereg_Organizer_Guide.pdf" download>
-          Download Organizer Guide (PDF)
-        </a>
-        <a class="btn-secondary" href="https://reg.genxrunning.com" target="_blank" rel="noopener">
-          View Live Platform
+        <a class="btn-secondary" href="./GenX-Racereg_Organizer_Guide.pdf" target="_blank" rel="noopener">
+          Download Guide (PDF)
         </a>
       </div>
     </div>
@@ -343,7 +381,7 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-value">₱0 Upfront Setup</div>
-        <p class="stat-desc">We build your branded <code>/r/your-event</code> page in 5 minutes at zero setup cost.</p>
+        <p class="stat-desc">5-minute asset handoff — we publish your branded <code>/r/your-event</code> page, login, poster &amp; teaser.</p>
       </div>
       <div class="stat-card">
         <div class="stat-value">0% Gateway Cut</div>
@@ -391,7 +429,7 @@
       </div>
       <div class="feature-card">
         <h3>Optional Race-Kit Shipping</h3>
-        <p>Offer Booth Pickup (₱0) or flat-rate Delivery (+₱X) per checkout, complete with delivery address collection and 1-click CSV export for courier booking.</p>
+        <p>Offer Booth Pickup (₱0) or a configurable flat-rate delivery fee (e.g., +₱150 flat rate) per checkout, complete with delivery address collection and 1-click CSV export for courier booking.</p>
       </div>
       <div class="feature-card">
         <h3>Installable Mobile App (PWA)</h3>
@@ -467,7 +505,7 @@
     <div class="steps-grid">
       <div class="step-card">
         <span class="step-num">STEP 1</span>
-        <h3>5-Minute Setup + Free Promo Kit</h3>
+        <h3>5-Minute Asset Handoff + Free Promo Kit</h3>
         <p>Send us your singlet, medal, and event details, categories, stock caps, and GCash QR. We publish your page, send your organizer login, and deliver a free <strong>Event Poster (with embedded QR code)</strong> plus a <strong>15-second video teaser</strong>.</p>
       </div>
       <div class="step-card">
@@ -487,25 +525,50 @@
       </div>
     </div>
 
+    <h2>Frequently Asked Questions</h2>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary>How does direct GCash verification work?</summary>
+        <p>Runners send payment straight to your own GCash QR or number and upload their GCash Ref # and receipt screenshot. Inside <code>/admin</code>, our system flags duplicate reference numbers automatically and lets you approve with a bib # (sending a confirmation email) or reject to release their slot and singlet stock.</p>
+      </details>
+      <details class="faq-item">
+        <summary>When and how is the ₱30 web admin fee billed?</summary>
+        <p>There is ₱0 upfront setup fee. You are only billed ₱30 per <strong>approved</strong> runner — pending, duplicate, or rejected entries cost ₱0, and complimentary VIP/crew kits are tracked separately at ₱0. Invoices are settled weekly or per milestone within 48 hours of billing notice.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How are Senior/PWD/Student IDs, Organizer IDs, and receipts kept private (RA 10173)?</summary>
+        <p>All uploaded GCash receipts, Senior/PWD/Student IDs, and Organizer Valid IDs are stored in a <strong>private</strong> storage bucket accessible only to authorized event admins via short-lived signed URLs. They are never publicly indexed or shown on runner-facing pages, and public <code>/pass</code> lookups mask personal details unless the exact registration code is provided.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How do refunds, cancellations, and bib transfers work?</summary>
+        <p>Because all registration fees go directly to the organizer's GCash account, each organizer sets and publishes their own Refund &amp; Cancellation Policy directly on the registration page. Runners also confirm a payment-accuracy checkbox before submitting.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Can we run a Virtual Run or track complimentary race kits?</summary>
+        <p>Yes. During onboarding you can select <strong>Virtual Run</strong> (which defaults to shipping and uses a solo-run digital waiver), and <code>/admin</code> includes a separate Complimentary Race Kits tracker for sponsors, VIPs, media, and volunteers.</p>
+      </details>
+    </div>
+
     <div class="bottom-cta">
       <div>
         <h2>Want the Full Step-by-Step Guide &amp; FAQ?</h2>
         <p>Download the client-ready PDF guide or message GEN-X RUNNING to launch a free live preview page for your next race.</p>
       </div>
       <div class="cta-row">
-        <a class="btn-primary" href="./GenX-Racereg_Organizer_Guide.pdf" download>
-          Download PDF Guide
+        <a class="btn-primary" href="./GenX-Racereg_Organizer_Guide.pdf" target="_blank" rel="noopener">
+          Download Guide (PDF)
         </a>
-        <a class="btn-secondary" href="https://fb.com/RunStrumVlog" target="_blank" rel="noopener">
-          Message GEN-X RUNNING
+        <a class="btn-secondary" href="https://www.facebook.com/GenXRunning/" target="_blank" rel="noopener">
+          Message GenX-Racereg Support
         </a>
       </div>
     </div>
   </main>
 
   <footer>
-    GenX-Racereg by <a href="https://fb.com/RunStrumVlog" target="_blank" rel="noopener">GEN-X RUNNING</a> ·
-    <a href="https://reg.genxrunning.com" target="_blank" rel="noopener">reg.genxrunning.com</a>
+    GenX-Racereg by <a href="https://www.facebook.com/GenXRunning/" target="_blank" rel="noopener">GEN-X RUNNING</a> ·
+    Organizer overview: <strong>racereg.genxrunning.com</strong> ·
+    Live platform: <a href="https://reg.genxrunning.com" target="_blank" rel="noopener">reg.genxrunning.com</a>
   </footer>
 
 </body>
