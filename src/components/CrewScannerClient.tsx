@@ -12,7 +12,6 @@ import {
   QrCode,
   RefreshCw,
   RotateCcw,
-  Search,
   Timer
 } from "lucide-react";
 import Link from "next/link";
@@ -101,7 +100,6 @@ export function CrewScannerClient() {
   const [stats, setStats] = useState<CrewStats | null>(null);
   const [mode, setMode] = useState<"claim" | "timer">("claim");
   const [matches, setMatches] = useState<SafeRunner[]>([]);
-  const [manualQuery, setManualQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -112,6 +110,8 @@ export function CrewScannerClient() {
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [tickNowMs, setTickNowMs] = useState(() => Date.now());
   const [timerBusyId, setTimerBusyId] = useState<string | null>(null);
+  const [confirmStartTimer, setConfirmStartTimer] =
+    useState<CategoryTimer | null>(null);
   const [syncingTimers, setSyncingTimers] = useState(false);
   const [recentFinishers, setRecentFinishers] = useState<RecordedFinisher[]>([]);
 
@@ -683,7 +683,13 @@ export function CrewScannerClient() {
                         <button
                           type="button"
                           disabled={busyCat}
-                          onClick={() => handleTimerControl(t, "start")}
+                          onClick={() => {
+                            if (secs > 0) {
+                              handleTimerControl(t, "start");
+                            } else {
+                              setConfirmStartTimer(t);
+                            }
+                          }}
                           className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-abyss text-xs font-extrabold disabled:opacity-50"
                         >
                           <Play className="w-3.5 h-3.5" />
@@ -725,47 +731,73 @@ export function CrewScannerClient() {
         )}
       </div>
 
-      {/* QR Camera Scanner */}
-      <div className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 space-y-4">
+      {/* QR Camera Scanner & Unified Lookup */}
+      <div className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5">
         <QrScanner
           onCodeDetected={handleLookup}
-          placeholder={
+          busy={busy}
+          helperText={
             mode === "timer"
-              ? "Scan QR or type bib # to record finish..."
-              : "Paste code or bib #..."
+              ? "Scans record finish time using the category's live Start Gun clock — online sync required."
+              : "Works offline on race kit claiming day with instant verification."
           }
+          inputPlaceholder={
+            mode === "timer"
+              ? "Runner name, bib #, or code to record finish"
+              : "Runner name, bib #, or code (e.g. GENX-XXXXXX)"
+          }
+          submitLabel={mode === "timer" ? "Record" : "Find"}
         />
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleLookup(manualQuery);
-          }}
-          className="flex gap-2 pt-2 border-t border-paper-200"
-        >
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={manualQuery}
-              onChange={(e) => setManualQuery(e.target.value)}
-              placeholder={
-                mode === "timer"
-                  ? "Type bib # or code to record finish time..."
-                  : "Search runner name, bib #, or code..."
-              }
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={busy || !manualQuery.trim()}
-            className="px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-900 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
-          >
-            {mode === "timer" ? "Record" : "Find"}
-          </button>
-        </form>
       </div>
+
+      {confirmStartTimer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Start Gun"
+          className="fixed inset-0 z-50 bg-abyss/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-paper-200 space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-display font-bold text-xl text-slate-900">
+                Start Gun for {confirmStartTimer.name}?
+              </h3>
+              <p className="text-sm text-slate-600">
+                This starts the live race clock for{" "}
+                <strong>
+                  {confirmStartTimer.name}
+                  {confirmStartTimer.distance_label
+                    ? ` (${confirmStartTimer.distance_label})`
+                    : ""}
+                </strong>{" "}
+                across all synced crew phones.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmStartTimer(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-paper-100 text-slate-700 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={timerBusyId === confirmStartTimer.category_id}
+                onClick={async () => {
+                  const target = confirmStartTimer;
+                  setConfirmStartTimer(null);
+                  await handleTimerControl(target, "start");
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold disabled:opacity-50"
+              >
+                <Play className="w-4 h-4" />
+                Yes, Start Gun
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {notice && (
         <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-900 flex items-center gap-2">

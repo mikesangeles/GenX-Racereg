@@ -20,6 +20,10 @@ interface BarcodeDetectorLike {
 interface QrScannerProps {
   onCodeDetected: (code: string) => void;
   placeholder?: string;
+  inputPlaceholder?: string;
+  helperText?: string;
+  submitLabel?: string;
+  busy?: boolean;
 }
 
 function playScanChime() {
@@ -67,7 +71,11 @@ function decodeCanvasQr(
 
 export function QrScanner({
   onCodeDetected,
-  placeholder = "GENX-XXXXXX"
+  placeholder = "GENX-XXXXXX",
+  inputPlaceholder,
+  helperText = "Works offline on race kit claiming day with instant verification.",
+  submitLabel = "Look up",
+  busy = false
 }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -402,7 +410,7 @@ export function QrScanner({
                 Point phone camera at runner QR Race Pass
               </p>
               <p className="text-sm text-slate-300">
-                Works offline on race kit claiming day with instant verification.
+                {helperText}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
@@ -471,17 +479,17 @@ export function QrScanner({
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             spellCheck={false}
-            placeholder={`Code or bib # (e.g. ${placeholder})`}
-            aria-label="Enter registration code or bib number manually"
+            placeholder={inputPlaceholder ?? `Code or bib # (e.g. ${placeholder})`}
+            aria-label="Search runner name, bib number, or registration code"
             className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-track-600 tabular-nums"
           />
         </div>
         <button
           type="submit"
-          disabled={!manualCode.trim()}
+          disabled={busy || !manualCode.trim()}
           className="px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150 shrink-0 disabled:opacity-50"
         >
-          Look up
+          {busy ? "..." : submitLabel}
         </button>
       </form>
     </div>
