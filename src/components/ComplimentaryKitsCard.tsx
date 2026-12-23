@@ -12,6 +12,7 @@ import {
   createBrowserSupabaseClient,
   isSupabaseConfigured
 } from "@/lib/supabase/client";
+import { formatPhp } from "@/lib/format";
 import type { ComplimentaryKitRecord, EventWithConfig } from "@/lib/types";
 
 const DEMO_PREFIX = "genx-racereg-comp-kits-";
@@ -224,7 +225,11 @@ export function ComplimentaryKitsCard({ event }: { event: EventWithConfig }) {
             </h3>
             <p className="text-xs text-slate-500">
               Track VIP, sponsor, media, crew, and giveaway kits separately from
-              paid registrations and ₱30 billing.
+              paid registrations and{" "}
+              {event.admin_fee_php > 0
+                ? `${formatPhp(event.admin_fee_php)} web fee billing`
+                : "billing"}
+              .
             </p>
           </div>
         </div>

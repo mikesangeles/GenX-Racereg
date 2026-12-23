@@ -145,11 +145,16 @@ export function OrganizerWorkspace({
   const loadEventData = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     if (!activeEventId) {
+      setRegistrations([]);
+      setAvailability({ categories: [], shirt_sizes: [] });
       setLoading(false);
       return;
     }
     setLoading(true);
     setActionError("");
+    setRegistrations([]);
+    setAvailability({ categories: [], shirt_sizes: [] });
+    setInspectReg(null);
     try {
       const [regs, avail] = await Promise.all([
         listEventRegistrations(activeEventId),
@@ -519,8 +524,69 @@ export function OrganizerWorkspace({
     }
   };
 
+  const totalSlotCap = activeEvent.categories.reduce(
+    (sum, c) => sum + (Number(c.slot_cap) || 0),
+    0
+  );
+  const totalShirtStock = activeEvent.shirt_sizes.reduce(
+    (sum, s) => sum + (Number(s.stock_cap) || 0),
+    0
+  );
+  const shirtShortfall = totalSlotCap - totalShirtStock;
+
   return (
     <div className="space-y-6">
+      <div className="sticky top-16 z-20 rounded-2xl bg-white/95 backdrop-blur-sm border border-paper-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          {events.length > 1 ? (
+            <select
+              value={activeEvent.id}
+              onChange={(e) => setSelectedEventId(e.target.value)}
+              aria-label="Select race event"
+              className="max-w-full px-3.5 py-2 rounded-xl border border-slate-300 text-base font-bold text-slate-900 bg-white"
+            >
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h2 className="font-display font-bold text-3xl text-slate-900 truncate">
+              {activeEvent.title}
+            </h2>
+          )}
+          <p className="text-sm text-slate-600 truncate">
+            {formatEventDate(activeEvent.event_date)} · {activeEvent.venue},{" "}
+            {activeEvent.city}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={copyRegistrationLink}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+          >
+            {copiedSlug ? (
+              <Check className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+            {copiedSlug ? "Link copied" : `Copy /r/${activeEvent.slug}`}
+          </button>
+
+          <Link
+            href={`/r/${activeEvent.slug}`}
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
+          >
+            View race page
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
       {draftNotice && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-950 font-medium flex items-center gap-2.5">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -536,6 +602,76 @@ export function OrganizerWorkspace({
           <span>This event is set up as a Virtual Run.</span>
         </div>
       )}
+
+      {activeEvent.categories.length > 0 &&
+        activeEvent.shirt_sizes.length > 0 &&
+        shirtShortfall > 0 && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-amber-50 border border-amber-300 px-5 py-3.5 text-sm text-amber-950 flex items-start gap-2.5"
+          >
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">
+                Oversell Warning: Singlet stock is {shirtShortfall}{" "}
+                {shirtShortfall === 1 ? "unit" : "units"} short of category slot
+                caps
+              </p>
+              <p className="text-xs text-amber-900 mt-0.5">
+                Total singlet stock is <strong>{totalShirtStock}</strong> vs.{" "}
+                <strong>{totalSlotCap}</strong> total race slots. Update singlet
+                size caps or category slot caps in Edit Event to avoid running
+                out of sizes before slots sell out.
+              </p>
+            </div>
+          </div>
+        )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl bg-white border border-paper-200 p-4">
+          <p className="text-xs font-medium text-slate-500">Pending Review</p>
+          {loading ? (
+            <div className="h-9 w-16 mt-1 rounded-lg bg-paper-200 animate-pulse" />
+          ) : (
+            <p className="font-display font-extrabold text-3xl text-amber-600 tabular-nums mt-1">
+              {stats.pending}
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-white border border-paper-200 p-4">
+          <p className="text-xs font-medium text-slate-500">Approved Runners</p>
+          {loading ? (
+            <div className="h-9 w-16 mt-1 rounded-lg bg-paper-200 animate-pulse" />
+          ) : (
+            <p className="font-display font-extrabold text-3xl text-emerald-700 tabular-nums mt-1">
+              {stats.approved}
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-white border border-paper-200 p-4">
+          <p className="text-xs font-medium text-slate-500">Kits Claimed</p>
+          {loading ? (
+            <div className="h-9 w-24 mt-1 rounded-lg bg-paper-200 animate-pulse" />
+          ) : (
+            <p className="font-display font-extrabold text-3xl text-track-700 tabular-nums mt-1">
+              {stats.claimed} / {stats.approved}
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-abyss text-white p-4">
+          <p className="text-xs text-slate-300">
+            Web Admin Fee Due ({loading ? "…" : stats.approved} ×{" "}
+            {formatPhp(stats.adminFee)})
+          </p>
+          {loading ? (
+            <div className="h-9 w-24 mt-1 rounded-lg bg-petroleum-700 animate-pulse" />
+          ) : (
+            <p className="font-display font-extrabold text-3xl text-track-300 tabular-nums mt-1">
+              {formatPhp(stats.feeDue)}
+            </p>
+          )}
+        </div>
+      </div>
 
       <CrewScannerCard event={activeEvent} registrations={registrations} />
 
@@ -635,86 +771,6 @@ export function OrganizerWorkspace({
           )}
         </div>
       )}
-
-      <div className="rounded-2xl bg-white border border-paper-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          {events.length > 1 ? (
-            <select
-              value={activeEvent.id}
-              onChange={(e) => setSelectedEventId(e.target.value)}
-              aria-label="Select race event"
-              className="px-3.5 py-2 rounded-xl border border-slate-300 text-base font-bold text-slate-900 bg-white"
-            >
-              {events.map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <h2 className="font-display font-bold text-3xl text-slate-900">
-              {activeEvent.title}
-            </h2>
-          )}
-          <p className="text-sm text-slate-600">
-            {formatEventDate(activeEvent.event_date)} · {activeEvent.venue},{" "}
-            {activeEvent.city}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={copyRegistrationLink}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
-          >
-            {copiedSlug ? (
-              <Check className="w-4 h-4 text-emerald-600" />
-            ) : (
-              <Copy className="w-4 h-4" />
-            )}
-            {copiedSlug ? "Link copied" : `Copy /r/${activeEvent.slug}`}
-          </button>
-
-          <Link
-            href={`/r/${activeEvent.slug}`}
-            target="_blank"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
-          >
-            View race page
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-white border border-paper-200 p-4">
-          <p className="text-xs font-medium text-slate-500">Pending Review</p>
-          <p className="font-display font-extrabold text-3xl text-amber-600 tabular-nums mt-1">
-            {stats.pending}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-white border border-paper-200 p-4">
-          <p className="text-xs font-medium text-slate-500">Approved Runners</p>
-          <p className="font-display font-extrabold text-3xl text-emerald-700 tabular-nums mt-1">
-            {stats.approved}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-white border border-paper-200 p-4">
-          <p className="text-xs font-medium text-slate-500">Kits Claimed</p>
-          <p className="font-display font-extrabold text-3xl text-track-700 tabular-nums mt-1">
-            {stats.claimed} / {stats.approved}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-abyss text-white p-4">
-          <p className="text-xs text-slate-300">
-            Web Admin Fee Due ({stats.approved} × {formatPhp(stats.adminFee)})
-          </p>
-          <p className="font-display font-extrabold text-3xl text-track-300 tabular-nums mt-1">
-            {formatPhp(stats.feeDue)}
-          </p>
-        </div>
-      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
@@ -1282,11 +1338,32 @@ export function OrganizerWorkspace({
         >
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-paper-200">
             <div className="sticky top-0 bg-white border-b border-paper-200 px-5 py-4 flex items-center justify-between gap-4 z-10">
-              <div>
-                <h3 className="font-display font-bold text-2xl text-slate-900">
-                  {inspectReg.full_name}
-                </h3>
-                <p className="text-xs text-slate-500 tabular-nums">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display font-bold text-2xl text-slate-900">
+                    {inspectReg.full_name}
+                  </h3>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                      inspectReg.kit_claimed
+                        ? "bg-track-100 text-track-800 border border-track-300"
+                        : inspectReg.status === "approved"
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        : inspectReg.status === "rejected"
+                        ? "bg-rose-50 text-rose-800 border border-rose-200"
+                        : "bg-amber-50 text-amber-800 border border-amber-200"
+                    }`}
+                  >
+                    {inspectReg.kit_claimed
+                      ? "Kit Claimed"
+                      : inspectReg.status === "approved"
+                      ? "Approved"
+                      : inspectReg.status === "rejected"
+                      ? "Rejected"
+                      : "Pending Review"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 tabular-nums mt-0.5">
                   {inspectReg.registration_code} · Registered{" "}
                   {formatTimestamp(inspectReg.created_at)}
                 </p>
@@ -1416,8 +1493,9 @@ export function OrganizerWorkspace({
                   <input
                     type="text"
                     value={bibInput}
+                    disabled={inspectReg.kit_claimed}
                     onChange={(e) => setBibInput(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold tabular-nums"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold tabular-nums disabled:bg-paper-100 disabled:text-slate-500"
                   />
                 </div>
 
@@ -1433,27 +1511,38 @@ export function OrganizerWorkspace({
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={processingId === inspectReg.id}
-                    onClick={() => handleApprove(inspectReg, bibInput)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Approve &amp; Assign Bib
-                  </button>
-                  {inspectReg.status === "approved" && !inspectReg.kit_claimed && (
+                {inspectReg.kit_claimed ? (
+                  <div className="rounded-xl bg-track-50 border border-track-200 p-3.5 text-xs text-track-900 font-medium">
+                    Race kit already claimed on{" "}
+                    <span className="font-bold">
+                      {formatTimestamp(inspectReg.kit_claimed_at)}
+                    </span>
+                    . Approve and Reject actions are locked to prevent accidental
+                    changes.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      disabled={claimingId === inspectReg.id}
-                      onClick={() => handleClaimKit(inspectReg)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                      disabled={processingId === inspectReg.id}
+                      onClick={() => handleApprove(inspectReg, bibInput)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
                     >
-                      Mark Kit Claimed ✓
+                      <CheckCircle2 className="w-4 h-4" />
+                      Approve &amp; Assign Bib
                     </button>
-                  )}
-                </div>
+                    {inspectReg.status === "approved" && (
+                      <button
+                        type="button"
+                        disabled={claimingId === inspectReg.id}
+                        onClick={() => handleClaimKit(inspectReg)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                      >
+                        Mark Kit Claimed ✓
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {(inspectReg.status === "approved" ||
                   inspectReg.status === "rejected") && (
@@ -1479,39 +1568,41 @@ export function OrganizerWorkspace({
                   </button>
                 )}
 
-                <div className="pt-3 border-t border-paper-200 space-y-2">
-                  <label className="block text-xs font-semibold text-slate-600">
-                    Rejection Reason (if invalid or duplicate)
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {QUICK_REJECTION_REASONS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setRejectReason(preset)}
-                        className="px-2.5 py-1 rounded-lg bg-paper-100 hover:bg-paper-200 text-xs text-slate-700"
-                      >
-                        {preset}
-                      </button>
-                    ))}
+                {!inspectReg.kit_claimed && (
+                  <div className="pt-3 border-t border-paper-200 space-y-2">
+                    <label className="block text-xs font-semibold text-slate-600">
+                      Rejection Reason (if invalid or duplicate)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_REJECTION_REASONS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setRejectReason(preset)}
+                          className="px-2.5 py-1 rounded-lg bg-paper-100 hover:bg-paper-200 text-xs text-slate-700"
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                      placeholder="Reason shown on runner's Race Pass"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                    <button
+                      type="button"
+                      disabled={processingId === inspectReg.id}
+                      onClick={() => handleReject(inspectReg)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      Reject Registration
+                    </button>
                   </div>
-                  <input
-                    type="text"
-                    value={rejectReason}
-                    onChange={(e) => setRejectReason(e.target.value)}
-                    placeholder="Reason shown on runner's Race Pass"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                  <button
-                    type="button"
-                    disabled={processingId === inspectReg.id}
-                    onClick={() => handleReject(inspectReg)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-sm font-bold transition-colors duration-150 disabled:opacity-50"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Reject Registration
-                  </button>
-                </div>
+                )}
               </div>
             </div>
           </div>
