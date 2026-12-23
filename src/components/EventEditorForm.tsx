@@ -21,14 +21,13 @@ import type {
   UpsertShirtSizeInput
 } from "@/lib/types";
 
+import { buildDefaultWaiver } from "@/lib/waiver";
+
 interface EventEditorFormProps {
   initialEvent?: EventWithConfig | null;
   onSaved: (saved: EventWithConfig) => void;
   onCancel: () => void;
 }
-
-const DEFAULT_WAIVER =
-  "I hereby waive and release the event organizers, GEN-X RUNNING, sponsors, marshals, and local government partners from any liability for injury, illness, or property loss arising from my participation in this race. I confirm I am physically fit to complete my chosen distance and consent to processing of my registration data under RA 10173 (Philippine Data Privacy Act).";
 
 function defaultCategories(): UpsertCategoryInput[] {
   return [
@@ -178,8 +177,13 @@ export function EventEditorForm({
       stockText: formatStockCapsText(item.stock_caps)
     }))
   );
+  const [waiverCustomized, setWaiverCustomized] = useState(() =>
+    Boolean(initialEvent?.waiver_text?.trim())
+  );
   const [waiverText, setWaiverText] = useState(
-    initialEvent?.waiver_text ?? DEFAULT_WAIVER
+    () =>
+      initialEvent?.waiver_text?.trim() ||
+      buildDefaultWaiver(initialEvent?.title, initialEvent?.event_type ?? "regular")
   );
 
   const [categories, setCategories] = useState<UpsertCategoryInput[]>(
@@ -221,6 +225,9 @@ export function EventEditorForm({
     setTitle(val);
     if (!slugTouched) {
       setSlug(slugify(val));
+    }
+    if (!waiverCustomized) {
+      setWaiverText(buildDefaultWaiver(val, eventType));
     }
   };
 
@@ -346,7 +353,7 @@ export function EventEditorForm({
         discount_percent: Math.min(100, Math.max(0, Number(discountPercent) || 0)),
         bulk_promo_enabled: bulkPromoEnabled,
         bulk_promo_buy_count: Math.max(1, Number(bulkPromoBuyCount) || 10),
-        waiver_text: waiverText.trim() || DEFAULT_WAIVER,
+        waiver_text: waiverText.trim() || buildDefaultWaiver(title, eventType),
         photo_links: photoLinks.filter((p) => p.url.trim()),
         refund_policy: refundPolicy.trim(),
         event_type: eventType,
@@ -1294,14 +1301,34 @@ export function EventEditorForm({
       </div>
 
       <div className="pt-4 border-t border-paper-200 space-y-2">
-        <label className="block text-sm font-medium text-slate-700">
-          Digital Waiver Text
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <label className="block text-sm font-medium text-slate-700">
+              Digital Waiver Text
+            </label>
+            <p className="text-xs text-slate-500">
+              Auto-tailored with your event name and format ({eventType === "virtual" ? "Virtual Run" : "Regular In-Person"}). Edit freely if you have your own waiver.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWaiverText(buildDefaultWaiver(title, eventType));
+              setWaiverCustomized(false);
+            }}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {waiverCustomized ? "Use Default Template" : "Refresh Template"}
+          </button>
+        </div>
         <textarea
-          rows={3}
+          rows={8}
           value={waiverText}
-          onChange={(e) => setWaiverText(e.target.value)}
-          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+          onChange={(e) => {
+            setWaiverText(e.target.value);
+            setWaiverCustomized(true);
+          }}
+          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm leading-relaxed"
         />
       </div>
 
@@ -1404,7 +1431,12 @@ export function EventEditorForm({
           <div className="inline-flex p-1 rounded-xl bg-paper-100 border border-paper-200">
             <button
               type="button"
-              onClick={() => setEventType("regular")}
+              onClick={() => {
+                setEventType("regular");
+                if (!waiverCustomized) {
+                  setWaiverText(buildDefaultWaiver(title, "regular"));
+                }
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
                 eventType === "regular"
                   ? "bg-abyss text-track-300"
@@ -1418,6 +1450,9 @@ export function EventEditorForm({
               onClick={() => {
                 setEventType("virtual");
                 setShippingEnabled(true);
+                if (!waiverCustomized) {
+                  setWaiverText(buildDefaultWaiver(title, "virtual"));
+                }
               }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
                 eventType === "virtual"

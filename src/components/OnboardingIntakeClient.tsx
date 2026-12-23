@@ -29,8 +29,7 @@ import type {
   UpsertShirtSizeInput
 } from "@/lib/types";
 
-const DEFAULT_WAIVER =
-  "I confirm that I am physically fit to participate in this running event. I voluntarily assume all risks associated with running and release the event organizers, sponsors, and GEN-X RUNNING from any liability for injury, illness, or loss. I consent to the collection of my registration data under RA 10173 (Data Privacy Act of 2012) solely for race management and timing.";
+import { buildDefaultWaiver } from "@/lib/waiver";
 
 const DEFAULT_SHIRTS: UpsertShirtSizeInput[] = [
   { size_code: "XS", size_label: "Extra Small", stock_cap: 30, sort_order: 1 },
@@ -84,7 +83,10 @@ export function OnboardingIntakeClient() {
 
   const [requestPromoKit, setRequestPromoKit] = useState(true);
   const [notes, setNotes] = useState("");
-  const [waiverText, setWaiverText] = useState(DEFAULT_WAIVER);
+  const [waiverCustomized, setWaiverCustomized] = useState(false);
+  const [waiverText, setWaiverText] = useState(() =>
+    buildDefaultWaiver("", "regular")
+  );
 
   const [categories, setCategories] = useState<UpsertCategoryInput[]>([
     {
@@ -255,7 +257,8 @@ export function OnboardingIntakeClient() {
         discount_percent: discountPercent,
         bulk_promo_enabled: bulkPromoEnabled,
         bulk_promo_buy_count: bulkPromoBuyCount,
-        waiver_text: waiverText,
+        waiver_text:
+          waiverText.trim() || buildDefaultWaiver(eventTitle, eventType),
         request_promo_kit: requestPromoKit,
         notes,
         agreement_accepted: true,
@@ -490,7 +493,12 @@ export function OnboardingIntakeClient() {
             <div className="inline-flex p-1 rounded-xl bg-white border border-paper-200">
               <button
                 type="button"
-                onClick={() => setEventType("regular")}
+                onClick={() => {
+                  setEventType("regular");
+                  if (!waiverCustomized) {
+                    setWaiverText(buildDefaultWaiver(eventTitle, "regular"));
+                  }
+                }}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
                   eventType === "regular"
                     ? "bg-abyss text-track-300"
@@ -506,6 +514,9 @@ export function OnboardingIntakeClient() {
                   setShippingEnabled(true);
                   if (!venue.trim()) setVenue("Anywhere (Virtual Run)");
                   if (!city.trim()) setCity("Nationwide, Philippines");
+                  if (!waiverCustomized) {
+                    setWaiverText(buildDefaultWaiver(eventTitle, "virtual"));
+                  }
                 }}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
                   eventType === "virtual"
@@ -527,7 +538,13 @@ export function OnboardingIntakeClient() {
                 type="text"
                 required
                 value={eventTitle}
-                onChange={(e) => setEventTitle(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEventTitle(val);
+                  if (!waiverCustomized) {
+                    setWaiverText(buildDefaultWaiver(val, eventType));
+                  }
+                }}
                 placeholder="e.g. Mayon Sunrise Charity Run 2026"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
@@ -1344,15 +1361,35 @@ export function OnboardingIntakeClient() {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Digital Waiver Text
-            </label>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Digital Waiver Text
+                </label>
+                <p className="text-xs text-slate-500">
+                  Auto-tailored with your event name and format ({eventType === "virtual" ? "Virtual Run" : "Regular In-Person"}). Edit freely if you have your own waiver.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setWaiverText(buildDefaultWaiver(eventTitle, eventType));
+                  setWaiverCustomized(false);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {waiverCustomized ? "Use Default Template" : "Refresh Template"}
+              </button>
+            </div>
             <textarea
-              rows={3}
+              rows={8}
               value={waiverText}
-              onChange={(e) => setWaiverText(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              onChange={(e) => {
+                setWaiverText(e.target.value);
+                setWaiverCustomized(true);
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm leading-relaxed"
             />
           </div>
         </section>

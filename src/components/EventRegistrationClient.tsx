@@ -25,6 +25,7 @@ import {
   ZoomOut
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { buildDefaultWaiver } from "@/lib/waiver";
 import {
   getEventAvailability,
   getExtraApparelAvailability,
@@ -1622,8 +1623,9 @@ export function EventRegistrationClient({
                 </h2>
               </div>
 
-              <div className="max-h-36 overflow-y-auto rounded-xl bg-paper-50 border border-paper-200 p-4 text-sm text-slate-700 leading-relaxed">
-                {event.waiver_text}
+              <div className="max-h-56 overflow-y-auto rounded-xl bg-paper-50 border border-paper-200 p-4 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                {event.waiver_text?.trim() ||
+                  buildDefaultWaiver(event.title, event.event_type)}
               </div>
 
               {event.refund_policy && event.refund_policy.trim() && (
