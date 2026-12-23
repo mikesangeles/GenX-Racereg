@@ -71,7 +71,7 @@ function defaultShirts(): UpsertShirtSizeInput[] {
     { size_code: "M", size_label: "Medium (40\" chest)", stock_cap: 120, sort_order: 3 },
     { size_code: "L", size_label: "Large (42\" chest)", stock_cap: 100, sort_order: 4 },
     { size_code: "XL", size_label: "Extra Large (44\" chest)", stock_cap: 50, sort_order: 5 },
-    { size_code: "2XL", size_label: "2XL (46\" chest)", stock_cap: 20, sort_order: 6 }
+    { size_code: "2XL", size_label: "2X Large", stock_cap: 20, sort_order: 6 }
   ];
 }
 

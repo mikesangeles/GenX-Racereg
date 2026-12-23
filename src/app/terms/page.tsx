@@ -70,7 +70,7 @@ export default function TermsPage() {
       </LegalSection>
       <LegalSection heading="9. Contact">
         <p>
-          Questions or reports: <a href="https://genxrunning.com" target="_blank" rel="noopener noreferrer" className="underline">genxrunning.com</a>, <a href="mailto:hello@genxrunning.com" className="underline">hello@genxrunning.com</a>, or <a href="https://fb.com/RunStrumVlog" target="_blank" rel="noopener noreferrer" className="underline">fb.com/RunStrumVlog</a>. These terms may be
+          Questions or reports: <a href="https://genxrunning.com" target="_blank" rel="noopener noreferrer" className="underline">genxrunning.com</a>, <a href="mailto:hello@genxrunning.com" className="underline">hello@genxrunning.com</a>, or <a href="https://www.facebook.com/GenXRunning/" target="_blank" rel="noopener noreferrer" className="underline">GenX-Racereg Support</a>. These terms may be
           updated; the latest version is always on this page.
         </p>
       </LegalSection>

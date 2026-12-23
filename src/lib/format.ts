@@ -341,7 +341,7 @@ export function buildOrganizerInvoiceText(
     `Remaining Balance Due: ${formatPhp(billing.balance_due_php)}`,
     ``,
     `Pending Review: ${billing.pending_count} | Kits Claimed: ${billing.claimed_count}`,
-    `Thank you for partnering with GEN-X RUNNING (fb.com/RunStrumVlog).`
+    `Thank you for partnering with GEN-X RUNNING (https://www.facebook.com/GenXRunning/).`
   ].join("\n");
 }
 

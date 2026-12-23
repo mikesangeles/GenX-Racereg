@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CrewScannerClient } from "@/components/CrewScannerClient";
 
 export const metadata: Metadata = {
-  title: "Crew QR Kit Scanner | GenX-Racereg"
+  title: "Crew QR Kit Scanner"
 };
 
 export default function CrewScanPage() {

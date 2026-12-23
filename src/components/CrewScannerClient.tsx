@@ -613,16 +613,18 @@ export function CrewScannerClient() {
                 style={{ transform: `scaleX(${Math.min(1, pct / 100)})` }}
               />
             </div>
-            {stats.byShirtSize.length > 0 && (
+            {stats.byShirtSize.some((s) => s.approved > 0 || s.claimed > 0) && (
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {stats.byShirtSize.map((s) => (
-                  <span
-                    key={s.code}
-                    className="px-2 py-0.5 rounded-md bg-petroleum-900 border border-petroleum-700 text-[11px] font-semibold text-slate-200 tabular-nums"
-                  >
-                    {s.code}: {s.claimed}/{s.approved}
-                  </span>
-                ))}
+                {stats.byShirtSize
+                  .filter((s) => s.approved > 0 || s.claimed > 0)
+                  .map((s) => (
+                    <span
+                      key={s.code}
+                      className="px-2 py-0.5 rounded-md bg-petroleum-900 border border-petroleum-700 text-[11px] font-semibold text-slate-200 tabular-nums"
+                    >
+                      {s.code}: {s.claimed}/{s.approved}
+                    </span>
+                  ))}
               </div>
             )}
           </div>

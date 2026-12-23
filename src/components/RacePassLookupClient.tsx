@@ -4,12 +4,14 @@ import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { lookupRacePasses } from "@/lib/data-service";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { RacePassRecord } from "@/lib/types";
 import { RacePassCard } from "./RacePassCard";
 
 function LookupInner() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
+  const isDemoMode = !isSupabaseConfigured();
 
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<RacePassRecord[] | null>(null);
@@ -66,7 +68,12 @@ function LookupInner() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Try GENX-9P3R8V, email, mobile, or GCash ref #"
+            spellCheck={false}
+            placeholder={
+              isDemoMode
+                ? "Try GENX-9P3R8V, email, mobile, or GCash ref #"
+                : "Registration code, email, mobile, or GCash ref #"
+            }
             className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
           />
         </div>
@@ -79,22 +86,24 @@ function LookupInner() {
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-        <span>Sample codes to test:</span>
-        {["GENX-9P3R8V", "GENX-6D9X3L", "GENX-7K4M2P"].map((sample) => (
-          <button
-            key={sample}
-            type="button"
-            onClick={() => {
-              setQuery(sample);
-              runSearch(sample);
-            }}
-            className="px-2.5 py-1 rounded-lg bg-white border border-paper-200 hover:border-track-600 font-semibold text-slate-800 tabular-nums transition-colors duration-150"
-          >
-            {sample}
-          </button>
-        ))}
-      </div>
+      {isDemoMode && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <span>Sample codes to test:</span>
+          {["GENX-9P3R8V", "GENX-6D9X3L", "GENX-7K4M2P"].map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => {
+                setQuery(sample);
+                runSearch(sample);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white border border-paper-200 hover:border-track-600 font-semibold text-slate-800 tabular-nums transition-colors duration-150"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">

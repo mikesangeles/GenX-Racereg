@@ -815,7 +815,7 @@ export function OrganizerWorkspace({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search runner, code, bib, GCash ref"
+                placeholder="Search name, code, or bib"
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -1095,15 +1095,8 @@ export function OrganizerWorkspace({
 
             {!scannedReg ? (
               <div className="rounded-xl bg-paper-50 border border-paper-200 p-8 text-center text-sm text-slate-500">
-                Scan a QR pass or try sample code{" "}
-                <button
-                  type="button"
-                  onClick={() => handleQrDetected("GENX-9P3R8V")}
-                  className="font-bold text-track-700 underline"
-                >
-                  GENX-9P3R8V
-                </button>
-                .
+                Scan a runner&apos;s QR Race Pass or enter a registration code (e.g.{" "}
+                <span className="font-mono font-semibold text-slate-700">GENX-XXXXXX</span>) above.
               </div>
             ) : (
               <div className="space-y-5">
@@ -1309,12 +1302,12 @@ export function OrganizerWorkspace({
             </div>
 
             <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-              <div className="rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col items-center">
+              <div className="min-w-0 w-full rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col items-center justify-center min-h-[280px]">
                 {inspectReg.receipt_url ? (
                   <img
                     src={inspectReg.receipt_url}
                     alt={`GCash receipt for ${inspectReg.full_name}`}
-                    className="w-full max-h-[420px] object-contain rounded-lg bg-white"
+                    className="block w-full h-auto min-h-[240px] max-h-[480px] object-contain rounded-lg bg-white"
                   />
                 ) : (
                   <div className="py-20 text-sm text-slate-500">
@@ -1323,7 +1316,7 @@ export function OrganizerWorkspace({
                 )}
               </div>
 
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <div className="rounded-xl bg-gcash-soft border border-blue-200 p-4 space-y-1 tabular-nums">
                   <p className="text-xs text-gcash-dark font-semibold">
                     Submitted GCash Reference &amp; Total

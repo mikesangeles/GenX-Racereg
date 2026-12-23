@@ -470,7 +470,7 @@ export async function sendOnboardingNotificationEmails(params: {
             ? `<p style="margin:0 0 12px;">Because you requested our <strong>Free Onboarding Bonus</strong>, we will also prepare your custom Event Poster (with embedded QR code) and 15-second video teaser.</p>`
             : ""
         }
-        <p style="margin:0;color:#64748B;font-size:12px;">Need to send extra files? Reply to this email or message us at fb.com/RunStrumVlog.</p>
+        <p style="margin:0;color:#64748B;font-size:12px;">Need to send extra files? Reply to this email or message <a href="https://www.facebook.com/GenXRunning/" style="color:#0B3544;">GenX-Racereg Support</a> on Facebook.</p>
       </div>
     </div>
   </div>`;

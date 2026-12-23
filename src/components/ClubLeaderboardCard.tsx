@@ -85,7 +85,7 @@ export function ClubLeaderboardCard({ eventSlug }: { eventSlug: string }) {
           type="text"
           value={inviteClub}
           onChange={(e) => setInviteClub(e.target.value)}
-          placeholder="Enter your club or barkada name..."
+          placeholder="Club or barkada name"
           className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
         />
         <button
