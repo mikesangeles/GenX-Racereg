@@ -444,35 +444,16 @@ export function QrScanner({
               ? "Scanner active. Center the QR code inside the box."
               : "Camera standby."}
           </span>
-          <div className="flex items-center gap-2">
+          {scanning && (
             <button
               type="button"
-              onClick={() => photoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-slate-200 text-xs font-medium transition-colors duration-150"
+              onClick={stopCamera}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-white text-sm font-medium transition-colors duration-150"
             >
-              <ImageUp className="w-3.5 h-3.5" />
-              Photo
+              <CameraOff className="w-4 h-4" />
+              Stop Camera
             </button>
-            {scanning ? (
-              <button
-                type="button"
-                onClick={stopCamera}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-petroleum-800 hover:bg-petroleum-700 text-white text-sm font-medium transition-colors duration-150"
-              >
-                <CameraOff className="w-4 h-4" />
-                Stop Camera
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={startCamera}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-track-400 hover:bg-track-300 text-abyss text-sm font-semibold transition-colors duration-150"
-              >
-                <Camera className="w-4 h-4" />
-                Open Camera
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
@@ -483,20 +464,22 @@ export function QrScanner({
       )}
 
       <form onSubmit={handleManualSubmit} className="flex gap-2">
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
-            placeholder={`Enter code manually (e.g. ${placeholder})`}
-            aria-label="Enter registration code manually"
+            spellCheck={false}
+            placeholder={`Code or bib # (e.g. ${placeholder})`}
+            aria-label="Enter registration code or bib number manually"
             className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-track-600 tabular-nums"
           />
         </div>
         <button
           type="submit"
-          className="px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150 shrink-0"
+          disabled={!manualCode.trim()}
+          className="px-4 py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150 shrink-0 disabled:opacity-50"
         >
           Look up
         </button>

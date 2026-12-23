@@ -145,7 +145,7 @@ export function PhotoLinksManager({ event }: { event: EventWithConfig }) {
       <button
         type="button"
         onClick={save}
-        disabled={saving}
+        disabled={saving || links.length === 0}
         className="px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-900 text-white text-xs font-bold transition-colors duration-150 disabled:opacity-50"
       >
         {saving ? "Saving..." : "Save photo links"}

@@ -315,13 +315,13 @@ export function OnboardingIntakeClient() {
             Back to Home
           </Link>
           <a
-            href="https://fb.com/RunStrumVlog"
+            href="https://www.facebook.com/GenXRunning/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-paper-50 text-slate-800 text-sm font-semibold"
           >
             <MessageCircle className="w-4 h-4 text-gcash" />
-            Message GEN-X RUNNING on Messenger
+            Message GenX-Racereg Support
           </a>
         </div>
       </div>
@@ -338,9 +338,10 @@ export function OnboardingIntakeClient() {
           Launch Your Race on GenX-Racereg
         </h1>
         <p className="text-sm sm:text-base text-slate-300 max-w-2xl">
-          Fill out your race details and upload your singlet, medal, and GCash
-          QR below. We&apos;ll build your draft page automatically and send your
-          live link + organizer login.
+          Fill out your race details and GCash QR below. Singlet and medal
+          photos are optional at initial submission and can be sent via
+          Messenger later. We&apos;ll build your draft page automatically and
+          send your live link + organizer login.
         </p>
       </div>
 
@@ -368,7 +369,7 @@ export function OnboardingIntakeClient() {
             {copiedTemplate ? "Template Copied!" : "Copy Messenger Template"}
           </button>
           <a
-            href="https://fb.com/RunStrumVlog"
+            href="https://www.facebook.com/GenXRunning/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gcash hover:bg-gcash-dark text-white text-xs font-bold transition-colors duration-150"
@@ -427,14 +428,14 @@ export function OnboardingIntakeClient() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Facebook / Messenger Link (so we can message you) *
+                Facebook / Messenger Name or Link *
               </label>
               <input
-                type="url"
+                type="text"
                 required
                 value={organizerMessengerUrl}
                 onChange={(e) => setOrganizerMessengerUrl(e.target.value)}
-                placeholder="https://m.me/yourname or https://fb.com/yourpage"
+                placeholder="Page/Profile name or https://m.me/yourname"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -464,6 +465,9 @@ export function OnboardingIntakeClient() {
                   className="sr-only"
                 />
               </label>
+              <p className="text-xs text-slate-500">
+                Stored privately for GCash verification only. Never shown publicly. Deleted on request under RA 10173.
+              </p>
               {organizerIdUrl && (
                 <img
                   src={organizerIdUrl}
@@ -1454,13 +1458,13 @@ export function OnboardingIntakeClient() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <a
-            href="https://fb.com/RunStrumVlog"
+            href="https://www.facebook.com/GenXRunning/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 text-sm font-semibold text-gcash-dark hover:underline"
           >
             <MessageCircle className="w-4 h-4" />
-            Prefer Messenger? Send assets to fb.com/RunStrumVlog
+            Prefer Messenger? Send assets to GenX-Racereg Support
           </a>
 
           <button

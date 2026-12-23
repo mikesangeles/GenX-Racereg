@@ -93,7 +93,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
             Branded race pages, direct GCash payments with zero gateway cuts, live singlet stock limits, and QR race-kit claiming for community runs.
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/onboard"
               className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-base transition-colors duration-150"
@@ -101,11 +101,24 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               Submit Race Details &amp; Assets
               <ArrowRight className="w-5 h-5" />
             </Link>
+            <a
+              href="https://racereg.genxrunning.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-600/80 text-slate-200 hover:text-white hover:border-track-400 font-semibold text-sm transition-colors duration-150"
+            >
+              Preview Live Demo
+            </a>
           </div>
         </div>
       </section>
 
       <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-8">
+        <div className="rounded-xl bg-white border border-paper-200 px-4 py-3 text-xs sm:text-sm text-slate-700 font-medium text-center">
+          <span className="font-bold text-abyss">How it works:</span>{" "}
+          1) Pay organizer GCash directly &middot; 2) Get verified QR Race Pass &middot; 3) Bring QR on kit-claiming day.
+        </div>
+
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 className="font-display font-bold text-3xl sm:text-4xl text-slate-900 tracking-tight">
@@ -277,11 +290,11 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                           Early bird rates active
                         </span>
                       )}
-                      {ev.admin_fee_php > 0 && (
-                        <span className="block text-xs text-slate-400">
-                          Web admin fee applies at checkout
-                        </span>
-                      )}
+                      <span className="block text-xs text-slate-500">
+                        {ev.admin_fee_php > 0
+                          ? `${formatPhp(ev.admin_fee_php)} flat web fee`
+                          : "All-in price · no hidden fee"}
+                      </span>
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-bold text-abyss group-hover:text-track-700 transition-colors duration-150 shrink-0">
                       {isClosed ? "View Race Pass" : "Register"}
@@ -391,6 +404,15 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 Downloadable high-res QR codes for posters, photographer album credits, and 1-click reminder templates.
               </p>
             </div>
+          </div>
+
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+            <span className="font-bold text-emerald-950">
+              Simple, transparent fee: ₱30 flat per approved runner
+            </span>
+            <span className="text-emerald-800 text-xs sm:text-sm">
+              vs. ₱60–₱190+ on big PH platforms &middot; ₱0 setup &amp; ₱0 for pending/rejected entries
+            </span>
           </div>
 
           <div className="rounded-2xl bg-abyss text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-petroleum-800">

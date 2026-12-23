@@ -61,7 +61,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
 
   if (pass.kit_claimed) {
     statusBannerClass = "bg-emerald-50 border-emerald-200 text-emerald-950";
-    statusTitle = "Approved · Race Kit Claimed ✓";
+    statusTitle = "Approved · Race Kit Claimed";
     statusSub = `Claimed on ${formatTimestamp(pass.kit_claimed_at)}. See you at the starting line!`;
     StatusIcon = CheckCircle2;
   } else if (pass.status === "approved") {
@@ -78,6 +78,8 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
       "Please contact the race organizer with your GCash receipt.";
     StatusIcon = XCircle;
   }
+
+  const isPending = pass.status === "pending" && !pass.kit_claimed;
 
   return (
     <article className="print-pass-sheet rounded-2xl bg-white border border-paper-200 shadow-sm overflow-hidden">
@@ -116,13 +118,17 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
 
       <div className="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6 items-start">
         <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-paper-50 border border-paper-200">
-          <QrCodeCanvas
-            value={fullPassUrl}
-            size={196}
-            downloadName={`${pass.registration_code}-race-pass.png`}
-          />
+          <div className={isPending ? "opacity-40 grayscale pointer-events-none select-none" : ""}>
+            <QrCodeCanvas
+              value={fullPassUrl}
+              size={196}
+              downloadName={`${pass.registration_code}-race-pass.png`}
+            />
+          </div>
           <p className="text-xs text-slate-500 text-center mt-2">
-            Scan at Race-Kit Claiming Booth
+            {isPending
+              ? "QR activates after GCash approval"
+              : "Scan at Race-Kit Claiming Booth"}
           </p>
         </div>
 
@@ -149,7 +155,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
             <div>
               <p className="text-xs text-slate-500">Race Bib #</p>
               <p className="text-base font-bold text-slate-900 tabular-nums mt-0.5">
-                {pass.bib_number || "Assigned on approval"}
+                {pass.bib_number || "Pending"}
               </p>
             </div>
             <div>

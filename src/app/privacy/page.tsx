@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <LegalSection heading="5. Your rights">
         <p>
           You may ask to access, correct or delete your data, or object to its processing, by
-          contacting us at <a href="mailto:hello@genxrunning.com" className="underline">hello@genxrunning.com</a>, <a href="https://genxrunning.com" target="_blank" rel="noopener noreferrer" className="underline">genxrunning.com</a>, or <a href="https://fb.com/RunStrumVlog" target="_blank" rel="noopener noreferrer" className="underline">fb.com/RunStrumVlog</a>. You may also complain to the
+          contacting us at <a href="mailto:hello@genxrunning.com" className="underline">hello@genxrunning.com</a>, <a href="https://genxrunning.com" target="_blank" rel="noopener noreferrer" className="underline">genxrunning.com</a>, or <a href="https://www.facebook.com/GenXRunning/" target="_blank" rel="noopener noreferrer" className="underline">GenX-Racereg Support</a>. You may also complain to the
           National Privacy Commission.
         </p>
       </LegalSection>

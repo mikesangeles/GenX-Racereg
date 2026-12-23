@@ -66,7 +66,7 @@ interface RunnerDraft {
   full_name: string;
   email: string;
   phone: string;
-  gender: RunnerGender;
+  gender: RunnerGender | "";
   birthdate: string;
   club_name: string;
   emergency_contact_name: string;
@@ -91,7 +91,7 @@ function createEmptyRunner(
     full_name: "",
     email: "",
     phone: "",
-    gender: "Male",
+    gender: "",
     birthdate: "",
     club_name: "",
     emergency_contact_name: "",
@@ -154,6 +154,7 @@ export function EventRegistrationClient({
   const [shippingAddress, setShippingAddress] = useState("");
 
   const [waiverAccepted, setWaiverAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [waiverTimestamp, setWaiverTimestamp] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [paymentConfirmedAt, setPaymentConfirmedAt] = useState("");
@@ -526,8 +527,22 @@ export function EventRegistrationClient({
       return;
     }
 
+    const missingGenderIdx = runners.findIndex((r) => !r.gender);
+    if (missingGenderIdx !== -1) {
+      setSubmitError(
+        `Please select a gender for Runner #${missingGenderIdx + 1}.`
+      );
+      return;
+    }
+
     if (!waiverAccepted || !waiverTimestamp) {
       setSubmitError("You must accept the Digital Waiver before submitting.");
+      return;
+    }
+    if (!privacyAccepted) {
+      setSubmitError(
+        "Please accept the RA 10173 Data Privacy notice before submitting."
+      );
       return;
     }
     if (!paymentConfirmed || !paymentConfirmedAt) {
@@ -561,21 +576,26 @@ export function EventRegistrationClient({
           event.shipping_enabled && claimingMethod === "shipping"
             ? shippingAddress.trim()
             : "",
-        runners: runners.map((r) => ({
-          category_id: r.category_id,
-          shirt_size_id: r.shirt_size_id,
-          finisher_shirt_size:
-            event.finisher_shirt_enabled !== false
-              ? r.finisher_shirt_size ||
-                event.shirt_sizes.find((s) => s.id === r.shirt_size_id)
-                  ?.size_code ||
-                ""
-              : "",
-          custom_item_selections: r.custom_item_selections ?? {},
-          full_name: r.full_name.trim(),
-          email: r.email.trim(),
-          phone: r.phone.trim(),
-          gender: r.gender,
+        runners: runners.map((r) => {
+          const selectedCat = event.categories.find((c) => c.id === r.category_id);
+          const includesFinisherShirt = Boolean(
+            selectedCat && /finisher\s*shirt|f-?shirt/i.test(selectedCat.inclusions || "")
+          );
+          return {
+            category_id: r.category_id,
+            shirt_size_id: r.shirt_size_id,
+            finisher_shirt_size:
+              event.finisher_shirt_enabled !== false && includesFinisherShirt
+                ? r.finisher_shirt_size ||
+                  event.shirt_sizes.find((s) => s.id === r.shirt_size_id)
+                    ?.size_code ||
+                  ""
+                : "",
+            custom_item_selections: r.custom_item_selections ?? {},
+            full_name: r.full_name.trim(),
+            email: r.email.trim(),
+            phone: r.phone.trim(),
+            gender: (r.gender || "Prefer not to say") as RunnerGender,
           birthdate: r.birthdate,
           club_name: r.club_name.trim(),
           emergency_contact_name: r.emergency_contact_name.trim(),
@@ -589,7 +609,8 @@ export function EventRegistrationClient({
             event.discount_enabled && r.discount_type !== "none"
               ? r.discount_id_url
               : ""
-        }))
+          };
+        })
       });
       setCreatedPasses(passes);
       if (typeof window !== "undefined" && passes.length === 1) {
@@ -645,15 +666,21 @@ export function EventRegistrationClient({
   };
 
   return (
-    <div className="flex flex-col pb-24 sm:pb-14">
+    <div className="flex flex-col pb-28 sm:pb-24">
       <section className="relative bg-abyss text-white">
-        <div className="relative h-60 sm:h-80 w-full overflow-hidden">
+        <div className="relative h-64 sm:h-96 w-full overflow-hidden bg-abyss">
+          <img
+            src={event.poster_url || "/images/event-tagaytay-sunrise.jpg"}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35"
+          />
           <img
             src={event.poster_url || "/images/event-tagaytay-sunrise.jpg"}
             alt={event.title}
-            className="w-full h-full object-cover"
+            className="relative w-full h-full object-contain"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-abyss via-abyss/60 to-abyss/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-abyss via-abyss/55 to-abyss/10" />
           <div className="absolute bottom-0 left-0 right-0 max-w-4xl mx-auto px-4 sm:px-6 pb-6">
             <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tight text-white leading-[0.98]">
               {event.title}
@@ -675,11 +702,26 @@ export function EventRegistrationClient({
           <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-0.5 text-sm">
               <p className="text-slate-200">
-                Organized by{" "}
-                <span className="font-semibold text-white">
-                  {event.organizer_name}
-                </span>
-                {event.organizer_contact ? ` · ${event.organizer_contact}` : ""}
+                {event.organizer_name &&
+                event.organizer_name.trim().toLowerCase() !==
+                  event.title.trim().toLowerCase() ? (
+                  <>
+                    Organized by{" "}
+                    <span className="font-semibold text-white">
+                      {event.organizer_name}
+                    </span>
+                    {event.organizer_contact ? ` · ${event.organizer_contact}` : ""}
+                  </>
+                ) : (
+                  event.organizer_contact || (
+                    <>
+                      Hosted on{" "}
+                      <span className="font-semibold text-white">
+                        GenX-Racereg
+                      </span>
+                    </>
+                  )
+                )}
               </p>
               {event.gun_start_note && (
                 <p className="text-xs text-track-300">{event.gun_start_note}</p>
@@ -1040,7 +1082,13 @@ export function EventRegistrationClient({
                     </div>
 
                     {/* Category */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      className={
+                        event.categories.length === 3
+                          ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"
+                          : "grid grid-cols-1 sm:grid-cols-2 gap-3"
+                      }
+                    >
                       {event.categories.map((cat) => {
                         const remaining =
                           catAvailMap.get(cat.id) ?? cat.slot_cap;
@@ -1181,11 +1229,25 @@ export function EventRegistrationClient({
                       </div>
                     </div>
 
-                    {/* Finisher Shirt Size (Default ON) & Custom Apparel Items */}
-                    {(event.finisher_shirt_enabled !== false ||
-                      (event.custom_apparel_items?.length ?? 0) > 0) && (
+                    {/* Finisher Shirt Size (Default ON, only if category includes it) & Custom Apparel Items */}
+                    {(() => {
+                      const selectedCat = event.categories.find(
+                        (c) => c.id === r.category_id
+                      );
+                      const showFinisherShirt =
+                        event.finisher_shirt_enabled !== false &&
+                        Boolean(
+                          selectedCat &&
+                            /finisher\s*shirt|f-?shirt/i.test(
+                              selectedCat.inclusions || ""
+                            )
+                        );
+                      const hasCustomApparel =
+                        (event.custom_apparel_items?.length ?? 0) > 0;
+                      if (!showFinisherShirt && !hasCustomApparel) return null;
+                      return (
                       <div className="pt-2 border-t border-paper-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {event.finisher_shirt_enabled !== false && (
+                        {showFinisherShirt && (
                           <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">
                               Finisher Shirt Size
@@ -1282,7 +1344,8 @@ export function EventRegistrationClient({
                           </div>
                         ))}
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Runner Personal Fields */}
                     <div className="pt-2 border-t border-paper-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1339,6 +1402,7 @@ export function EventRegistrationClient({
                           Gender *
                         </label>
                         <select
+                          required
                           value={r.gender}
                           onChange={(e) =>
                             updateRunner(idx, {
@@ -1347,6 +1411,9 @@ export function EventRegistrationClient({
                           }
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-track-600"
                         >
+                          <option value="" disabled>
+                            Select gender
+                          </option>
                           <option value="Male">Male</option>
                           <option value="Female">Female</option>
                           <option value="Prefer not to say">
@@ -1657,7 +1724,24 @@ export function EventRegistrationClient({
                   className="mt-1 h-4 w-4 rounded border-slate-300 text-track-700 focus:ring-track-600"
                 />
                 <span className="text-sm text-slate-800">
-                  I have read and agree to the official event waiver, physical fitness declaration, and RA 10173 Data Privacy notice.
+                  I have read and agree to the official event waiver and physical fitness declaration.
+                </span>
+              </label>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  required
+                  checked={privacyAccepted}
+                  onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-track-700 focus:ring-track-600"
+                />
+                <span className="text-sm text-slate-800">
+                  I consent to the collection and processing of my personal data for race registration, verification, and results in accordance with RA 10173 (Philippine Data Privacy Act of 2012) and the{" "}
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline font-medium">
+                    Privacy Notice
+                  </a>
+                  .
                 </span>
               </label>
 
@@ -1934,6 +2018,15 @@ export function EventRegistrationClient({
                 <p className="font-display font-extrabold text-xl sm:text-2xl text-track-300 leading-tight">
                   <span className="hidden sm:inline">Total </span>
                   {formatPhp(totalFeePhp)}
+                </p>
+                <p className="text-[11px] text-slate-300 leading-tight truncate">
+                  {formatPhp(totalRaceFeesPhp)}
+                  {totalAdminFeePhp > 0
+                    ? ` + ${formatPhp(totalAdminFeePhp)} web fee`
+                    : ""}
+                  {shippingFeePhp > 0
+                    ? ` + ${formatPhp(shippingFeePhp)} shipping`
+                    : ""}
                 </p>
               </div>
               <button
