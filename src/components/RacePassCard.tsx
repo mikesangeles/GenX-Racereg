@@ -118,21 +118,46 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
 
       <div className="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6 items-start">
         <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-paper-50 border border-paper-200">
-          <div className={isPending ? "opacity-40 grayscale pointer-events-none select-none" : ""}>
-            <QrCodeCanvas
-              value={fullPassUrl}
-              size={196}
-              downloadName={`${pass.registration_code}-race-pass.png`}
-            />
-          </div>
+          {pass.is_masked ? (
+            <div className="w-[196px] h-[196px] rounded-xl bg-paper-100 border border-dashed border-slate-300 flex flex-col items-center justify-center p-4 text-center gap-2">
+              <ShieldCheck className="w-8 h-8 text-slate-400" />
+              <p className="text-xs font-bold text-slate-700">
+                QR Hidden for Privacy
+              </p>
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Enter your exact Registration Code to unlock your claiming QR.
+              </p>
+            </div>
+          ) : (
+            <div className={isPending ? "opacity-40 grayscale pointer-events-none select-none" : ""}>
+              <QrCodeCanvas
+                value={fullPassUrl}
+                size={196}
+                downloadName={`${pass.registration_code}-race-pass.png`}
+              />
+            </div>
+          )}
           <p className="text-xs text-slate-500 text-center mt-2">
-            {isPending
+            {pass.is_masked
+              ? "Protected under RA 10173"
+              : isPending
               ? "QR activates after GCash approval"
               : "Scan at Race-Kit Claiming Booth"}
           </p>
         </div>
 
         <div className="space-y-5">
+          {pass.is_masked && (
+            <div className="rounded-xl bg-sky-50 border border-sky-200 p-3.5 text-xs sm:text-sm text-sky-950">
+              For your privacy (<strong>RA 10173</strong>), personal details,
+              payment amounts, and the claiming QR are masked when searching by
+              email, mobile, or GCash ref #. Enter your exact{" "}
+              <strong>Registration Code</strong> (e.g.{" "}
+              <span className="font-mono font-semibold">GENX-XXXXXX</span>)
+              from your confirmation email to view your full Race Pass.
+            </div>
+          )}
+
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pb-5 border-b border-paper-200">
             <div>
               <p className="text-xs text-slate-500">Runner</p>
@@ -172,101 +197,107 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div className="space-y-1">
-              <p className="text-xs text-slate-500">Payment Breakdown</p>
-              <p className="text-slate-700 tabular-nums">
-                Race fee ({pass.pricing_tier === "early_bird" ? "Early Bird" : "Regular"}):{" "}
-                <span className="font-semibold text-slate-900">
-                  {formatPhp(pass.race_fee_php)}
-                </span>
-                {pass.promo_free_slot && (
-                  <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                    10+1 Free Slot
-                  </span>
-                )}
-              </p>
-              {pass.discount_type && pass.discount_type !== "none" && (
-                <p className="text-emerald-700 tabular-nums">
-                  Discount ({pass.discount_type.toUpperCase()}):{" "}
-                  <span className="font-semibold">
-                    -{formatPhp(pass.discount_amount_php ?? 0)}
-                  </span>
-                  {pass.discount_id_number ? ` (ID #${pass.discount_id_number})` : ""}
-                </p>
-              )}
-              <p className="text-slate-700 tabular-nums">
-                Web admin fee:{" "}
-                <span className="font-semibold text-slate-900">
-                  {formatPhp(pass.admin_fee_php)}
-                </span>
-              </p>
-              {(pass.shipping_fee_php ?? 0) > 0 && (
+          {!pass.is_masked && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div className="space-y-1">
+                <p className="text-xs text-slate-500">Payment Breakdown</p>
                 <p className="text-slate-700 tabular-nums">
-                  Shipping fee:{" "}
+                  Race fee ({pass.pricing_tier === "early_bird" ? "Early Bird" : "Regular"}):{" "}
                   <span className="font-semibold text-slate-900">
-                    {formatPhp(pass.shipping_fee_php ?? 0)}
+                    {formatPhp(pass.race_fee_php)}
+                  </span>
+                  {pass.promo_free_slot && (
+                    <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                      10+1 Free Slot
+                    </span>
+                  )}
+                </p>
+                {pass.discount_type && pass.discount_type !== "none" && (
+                  <p className="text-emerald-700 tabular-nums">
+                    Discount ({pass.discount_type.toUpperCase()}):{" "}
+                    <span className="font-semibold">
+                      -{formatPhp(pass.discount_amount_php ?? 0)}
+                    </span>
+                    {pass.discount_id_number ? ` (ID #${pass.discount_id_number})` : ""}
+                  </p>
+                )}
+                <p className="text-slate-700 tabular-nums">
+                  Web admin fee:{" "}
+                  <span className="font-semibold text-slate-900">
+                    {formatPhp(pass.admin_fee_php)}
                   </span>
                 </p>
-              )}
-              <p className="text-slate-900 font-bold tabular-nums">
-                Total paid via GCash: {formatPhp(pass.total_fee_php)}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <p className="text-xs text-slate-500">Claiming, Waiver &amp; Organizer</p>
-              <p className="text-slate-700">
-                Kit Claiming:{" "}
-                <span className="font-semibold text-slate-900">
-                  {pass.claiming_method === "shipping" ? "Ship Race Kit" : "Booth Pickup"}
-                </span>
-              </p>
-              {pass.claiming_method === "shipping" && pass.shipping_address && (
-                <p className="text-xs text-slate-600">
-                  Delivery: {pass.shipping_address}
+                {(pass.shipping_fee_php ?? 0) > 0 && (
+                  <p className="text-slate-700 tabular-nums">
+                    Shipping fee:{" "}
+                    <span className="font-semibold text-slate-900">
+                      {formatPhp(pass.shipping_fee_php ?? 0)}
+                    </span>
+                  </p>
+                )}
+                <p className="text-slate-900 font-bold tabular-nums">
+                  Total paid via GCash: {formatPhp(pass.total_fee_php)}
                 </p>
-              )}
-              <p className="text-slate-700 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Accepted {formatTimestamp(pass.waiver_accepted_at)}</span>
-              </p>
-              <p className="text-slate-700">
-                Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
-              </p>
-              {pass.organizer_contact && (
-                <p className="text-slate-600">{pass.organizer_contact}</p>
-              )}
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-slate-500">Claiming, Waiver &amp; Organizer</p>
+                <p className="text-slate-700">
+                  Kit Claiming:{" "}
+                  <span className="font-semibold text-slate-900">
+                    {pass.claiming_method === "shipping" ? "Ship Race Kit" : "Booth Pickup"}
+                  </span>
+                </p>
+                {pass.claiming_method === "shipping" && pass.shipping_address && (
+                  <p className="text-xs text-slate-600">
+                    Delivery: {pass.shipping_address}
+                  </p>
+                )}
+                <p className="text-slate-700 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Accepted {formatTimestamp(pass.waiver_accepted_at)}</span>
+                </p>
+                <p className="text-slate-700">
+                  Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
+                </p>
+                {pass.organizer_contact && (
+                  <p className="text-slate-600">{pass.organizer_contact}</p>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="no-print pt-2 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowSendOff(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150"
-            >
-              <Sparkles className="w-4 h-4" />
-              Create &ldquo;I&apos;m Running!&rdquo; Photo
-            </button>
+            {!pass.is_masked && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowSendOff(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Create &ldquo;I&apos;m Running!&rdquo; Photo
+                </button>
 
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
-            >
-              {copied ? <Check className="w-4 h-4 text-track-300" /> : <Copy className="w-4 h-4" />}
-              {copied ? "Pass link copied" : "Copy pass link"}
-            </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
+                >
+                  {copied ? <Check className="w-4 h-4 text-track-300" /> : <Copy className="w-4 h-4" />}
+                  {copied ? "Pass link copied" : "Copy pass link"}
+                </button>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
-            >
-              <Printer className="w-4 h-4" />
-              Print / Save PDF
-            </button>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+                >
+                  <Printer className="w-4 h-4" />
+                  Print / Save PDF
+                </button>
+              </>
+            )}
 
             {showEventLink && (
               <Link

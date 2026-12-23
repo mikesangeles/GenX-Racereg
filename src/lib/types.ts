@@ -268,6 +268,7 @@ export interface RegistrationRecord {
 
 export interface RacePassRecord {
   id: string;
+  is_masked?: boolean;
   registration_code: string;
   group_id?: string | null;
   event_slug: string;

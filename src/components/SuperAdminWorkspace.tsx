@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SignedPrivateImage } from "@/components/SignedPrivateImage";
 import {
   deleteEventById,
   deleteOnboardingSubmission,
@@ -1029,21 +1030,19 @@ export function SuperAdminWorkspace({
                         sub.entitlement_images.length > 0)) && (
                       <div className="flex flex-wrap gap-3 pt-1">
                         {sub.organizer_id_url && (
-                          <a
-                            href={sub.organizer_id_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block rounded-xl border border-emerald-200 p-1.5 bg-emerald-50 text-center"
+                          <SignedPrivateImage
+                            urlOrPath={sub.organizer_id_url}
+                            alt="Organizer Valid ID"
+                            asLink
+                            linkClassName="block rounded-xl border border-emerald-200 p-1.5 bg-emerald-50 text-center"
+                            imgClassName="w-20 h-20 object-cover rounded-lg"
+                            loadingClassName="w-20 h-20 rounded-lg bg-emerald-100 animate-pulse"
+                            fallbackText="Gov ID unavailable"
                           >
-                            <img
-                              src={sub.organizer_id_url}
-                              alt="Organizer Valid ID"
-                              className="w-20 h-20 object-cover rounded-lg"
-                            />
                             <span className="block text-xs font-semibold text-emerald-900 mt-1">
                               Gov ID
                             </span>
-                          </a>
+                          </SignedPrivateImage>
                         )}
                         {sub.poster_url && (
                           <a
