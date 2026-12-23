@@ -23,6 +23,7 @@ import { EventQrCard } from "@/components/EventQrCard";
 import { PhotoLinksManager } from "@/components/PhotoLinksManager";
 import { ReminderTemplatesCard } from "@/components/ReminderTemplatesCard";
 import { ResultsManager } from "@/components/ResultsManager";
+import { SignedPrivateImage } from "@/components/SignedPrivateImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveRegistration,
@@ -1381,10 +1382,12 @@ export function OrganizerWorkspace({
             <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
               <div className="min-w-0 w-full rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col items-center justify-center min-h-[280px]">
                 {inspectReg.receipt_url ? (
-                  <img
-                    src={inspectReg.receipt_url}
+                  <SignedPrivateImage
+                    urlOrPath={inspectReg.receipt_url}
                     alt={`GCash receipt for ${inspectReg.full_name}`}
-                    className="block w-full h-auto min-h-[240px] max-h-[480px] object-contain rounded-lg bg-white"
+                    imgClassName="block w-full h-auto min-h-[240px] max-h-[480px] object-contain rounded-lg bg-white"
+                    loadingClassName="w-full min-h-[280px] rounded-lg bg-paper-200 animate-pulse"
+                    fallbackText="Could not load private receipt screenshot. Refresh or check access permissions."
                   />
                 ) : (
                   <div className="py-20 text-sm text-slate-500">
@@ -1464,10 +1467,12 @@ export function OrganizerWorkspace({
                           {inspectReg.discount_id_number}
                         </p>
                         {inspectReg.discount_id_url && (
-                          <img
-                            src={inspectReg.discount_id_url}
+                          <SignedPrivateImage
+                            urlOrPath={inspectReg.discount_id_url}
                             alt="Runner discount ID"
-                            className="w-full max-h-36 object-contain rounded border border-emerald-200 bg-white"
+                            imgClassName="w-full max-h-36 object-contain rounded border border-emerald-200 bg-white"
+                            loadingClassName="w-full h-24 rounded bg-emerald-100 animate-pulse"
+                            fallbackText="Could not load private discount ID."
                           />
                         )}
                       </div>

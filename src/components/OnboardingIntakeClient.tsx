@@ -468,13 +468,19 @@ export function OnboardingIntakeClient() {
               <p className="text-xs text-slate-500">
                 Stored privately for GCash verification only. Never shown publicly. Deleted on request under RA 10173.
               </p>
-              {organizerIdUrl && (
-                <img
-                  src={organizerIdUrl}
-                  alt="Organizer Valid ID"
-                  className="h-28 object-contain rounded-xl border border-paper-200 bg-white p-1"
-                />
-              )}
+              {organizerIdUrl &&
+                (organizerIdUrl.startsWith("data:") ? (
+                  <img
+                    src={organizerIdUrl}
+                    alt="Organizer Valid ID"
+                    className="h-28 object-contain rounded-xl border border-paper-200 bg-white p-1"
+                  />
+                ) : (
+                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    Valid ID uploaded securely to private storage
+                  </div>
+                ))}
             </div>
           </div>
         </section>

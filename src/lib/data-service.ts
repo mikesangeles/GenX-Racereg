@@ -250,6 +250,57 @@ export async function getEventAvailability(
   }
 }
 
+const RACE_RECEIPTS_PUBLIC_MARKER = "/storage/v1/object/public/race-receipts/";
+const RACE_RECEIPTS_SIGN_MARKER = "/storage/v1/object/sign/race-receipts/";
+
+export function extractRaceReceiptPath(urlOrPath: string): string | null {
+  const raw = urlOrPath.trim();
+  if (!raw || raw.startsWith("data:")) return null;
+
+  if (raw.startsWith("receipts/")) {
+    return raw;
+  }
+
+  const pubIdx = raw.indexOf(RACE_RECEIPTS_PUBLIC_MARKER);
+  if (pubIdx !== -1) {
+    const rest = raw.slice(pubIdx + RACE_RECEIPTS_PUBLIC_MARKER.length);
+    return decodeURIComponent(rest.split("?")[0]);
+  }
+
+  const signIdx = raw.indexOf(RACE_RECEIPTS_SIGN_MARKER);
+  if (signIdx !== -1) {
+    const rest = raw.slice(signIdx + RACE_RECEIPTS_SIGN_MARKER.length);
+    return decodeURIComponent(rest.split("?")[0]);
+  }
+
+  return null;
+}
+
+export async function createSignedReceiptUrl(
+  urlOrPath: string,
+  expiresInSeconds = 300
+): Promise<string> {
+  const raw = urlOrPath.trim();
+  if (!raw) return "";
+  if (raw.startsWith("data:")) return raw;
+
+  const objectPath = extractRaceReceiptPath(raw);
+  if (!objectPath) return raw;
+
+  const client = getClientOrNull();
+  if (!client) return raw;
+
+  const { data, error } = await client.storage
+    .from("race-receipts")
+    .createSignedUrl(objectPath, expiresInSeconds);
+
+  if (error || !data?.signedUrl) {
+    throw new Error(error?.message || "Could not create signed URL.");
+  }
+
+  return data.signedUrl;
+}
+
 export async function uploadReceiptImage(
   file: File,
   eventSlug: string
@@ -273,8 +324,7 @@ export async function uploadReceiptImage(
     throw new Error(`Could not upload receipt screenshot: ${error.message}`);
   }
 
-  const { data } = client.storage.from("race-receipts").getPublicUrl(filePath);
-  return data.publicUrl;
+  return filePath;
 }
 
 export async function uploadEventAsset(
@@ -359,8 +409,7 @@ export async function uploadDiscountIdImage(
     throw new Error(`Could not upload ID photo: ${error.message}`);
   }
 
-  const { data } = client.storage.from("race-receipts").getPublicUrl(filePath);
-  return data.publicUrl;
+  return filePath;
 }
 
 export async function submitGroupRegistration(
@@ -1057,9 +1106,25 @@ export async function uploadOnboardingAsset(
     return compressed.dataUrl;
   }
 
-  const filePath = `receipts/onboarding/${folder}/${crypto.randomUUID()}.jpg`;
+  if (folder === "ids") {
+    const filePath = `receipts/onboarding/ids/${crypto.randomUUID()}.jpg`;
+    const { error } = await client.storage
+      .from("race-receipts")
+      .upload(filePath, compressed.blob, {
+        contentType: compressed.contentType,
+        upsert: false
+      });
+
+    if (error) {
+      throw new Error(`Could not upload ID: ${error.message}`);
+    }
+
+    return filePath;
+  }
+
+  const filePath = `onboarding/${folder}/${crypto.randomUUID()}.jpg`;
   const { error } = await client.storage
-    .from("race-receipts")
+    .from("event-assets")
     .upload(filePath, compressed.blob, {
       contentType: compressed.contentType,
       upsert: false
@@ -1069,7 +1134,7 @@ export async function uploadOnboardingAsset(
     throw new Error(`Could not upload asset: ${error.message}`);
   }
 
-  const { data } = client.storage.from("race-receipts").getPublicUrl(filePath);
+  const { data } = client.storage.from("event-assets").getPublicUrl(filePath);
   return data.publicUrl;
 }
 
