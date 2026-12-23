@@ -927,6 +927,7 @@ export function EventRegistrationClient({
               eventDate={event.event_date}
               city={event.city}
               organizerName={event.organizer_name}
+              audience="runner"
             />
 
             {event.event_type === "virtual" && (
