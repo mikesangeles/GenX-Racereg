@@ -12,6 +12,7 @@ interface EventQrCardProps {
   city: string;
   organizerName?: string;
   variant?: "light" | "dark";
+  audience?: "organizer" | "runner";
 }
 
 function getCanonicalEventUrl(slug: string): string {
@@ -71,7 +72,8 @@ export function EventQrCard({
   eventDate,
   city,
   organizerName,
-  variant = "light"
+  variant = "light",
+  audience = "organizer"
 }: EventQrCardProps) {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [copied, setCopied] = useState(false);
@@ -210,6 +212,7 @@ export function EventQrCard({
   };
 
   const isDark = variant === "dark";
+  const isRunner = audience === "runner";
 
   return (
     <section
@@ -243,7 +246,7 @@ export function EventQrCard({
               isDark ? "text-white" : "text-slate-900"
             }`}
           >
-            Event Registration QR Code
+            {isRunner ? "Share This Event" : "Event Registration QR Code"}
           </h3>
         </div>
         <p
@@ -251,8 +254,9 @@ export function EventQrCard({
             isDark ? "text-slate-300" : "text-slate-600"
           }`}
         >
-          High-resolution (1024px) QR ready for event posters, tarpaulins,
-          flyers, and booth displays.
+          {isRunner
+            ? "Scan or share this QR code to invite friends and running buddies to register."
+            : "High-resolution (1024px) QR ready for event posters, tarpaulins, flyers, and booth displays."}
         </p>
         <p
           className={`font-mono text-[11px] truncate ${
@@ -263,7 +267,7 @@ export function EventQrCard({
         </p>
 
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-          {qrDataUrl && (
+          {!isRunner && qrDataUrl && (
             <a
               href={qrDataUrl}
               download={`${slug}-register-qr.png`}
@@ -289,7 +293,11 @@ export function EventQrCard({
             }`}
           >
             <Download className="w-3.5 h-3.5" />
-            {buildingPoster ? "Generating..." : "Scan-to-Register Card"}
+            {buildingPoster
+              ? "Generating..."
+              : isRunner
+                ? "Save Share Card"
+                : "Scan-to-Register Card"}
           </button>
 
           <button
