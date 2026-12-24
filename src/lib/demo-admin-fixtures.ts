@@ -188,6 +188,7 @@ export function createDemoAdminFixtures(): DemoAdminInitialData {
         senderName: "Alex Navarro",
         dateLabel: "Jan 18, 2027 · 9:14 AM"
       }),
+      waiver_accepted: true,
       waiver_accepted_at: "2027-01-18T01:15:00Z",
       payment_confirmed_at: "2027-01-18T01:15:00Z",
       status: "pending",
@@ -241,6 +242,7 @@ export function createDemoAdminFixtures(): DemoAdminInitialData {
         senderName: "Jamie Villanueva",
         dateLabel: "Jan 19, 2027 · 2:40 PM"
       }),
+      waiver_accepted: true,
       waiver_accepted_at: "2027-01-19T06:41:00Z",
       payment_confirmed_at: "2027-01-19T06:41:00Z",
       status: "pending",
@@ -294,6 +296,7 @@ export function createDemoAdminFixtures(): DemoAdminInitialData {
         senderName: "Riley Cruz",
         dateLabel: "Jan 10, 2027 · 8:05 AM"
       }),
+      waiver_accepted: true,
       waiver_accepted_at: "2027-01-10T00:06:00Z",
       payment_confirmed_at: "2027-01-10T00:06:00Z",
       status: "approved",
@@ -347,6 +350,7 @@ export function createDemoAdminFixtures(): DemoAdminInitialData {
         senderName: "Jordan Reyes",
         dateLabel: "Jan 11, 2027 · 6:22 PM"
       }),
+      waiver_accepted: true,
       waiver_accepted_at: "2027-01-11T10:23:00Z",
       payment_confirmed_at: "2027-01-11T10:23:00Z",
       status: "approved",
@@ -400,6 +404,7 @@ export function createDemoAdminFixtures(): DemoAdminInitialData {
         senderName: "Casey Santos",
         dateLabel: "Jan 12, 2027 · 11:10 AM"
       }),
+      waiver_accepted: true,
       waiver_accepted_at: "2027-01-12T03:11:00Z",
       payment_confirmed_at: "2027-01-12T03:11:00Z",
       status: "approved",
@@ -453,6 +458,7 @@ export function createDemoAdminFixtures(): DemoAdminInitialData {
         senderName: "Morgan Tan",
         dateLabel: "Jan 09, 2027 · 4:50 PM"
       }),
+      waiver_accepted: true,
       waiver_accepted_at: "2027-01-09T08:50:00Z",
       payment_confirmed_at: "2027-01-09T08:50:00Z",
       status: "approved",
