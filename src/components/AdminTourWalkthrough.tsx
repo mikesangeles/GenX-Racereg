@@ -1,0 +1,302 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+
+export const ADMIN_TOUR_STORAGE_KEY = "genx_admin_tour_done_v1";
+
+export interface AdminTourStep {
+  selector: string;
+  title: string;
+  description: string;
+}
+
+export const ADMIN_TOUR_STEPS: AdminTourStep[] = [
+  {
+    selector: '[data-tour="event-kpis"]',
+    title: "Switch Events & Track Fees",
+    description:
+      "Use the pinned event switcher to stay oriented, and track Pending Review, Approved Runners, Kits Claimed, and your Web Admin Fee Due at a glance."
+  },
+  {
+    selector: '[data-tour="verify-receipts"]',
+    title: "Verify GCash Receipts",
+    description:
+      "Check the GCash Ref # and private receipt screenshot, then Approve & Assign Bib in one click — or use preset rejection chips to release stock."
+  },
+  {
+    selector: '[data-tour="slots-stock"]',
+    title: "Monitor Slots & Singlet Stock",
+    description:
+      "Sold-out categories and shirt sizes lock automatically so you never oversell. Track complimentary VIP/crew kits separately at ₱0 billing."
+  },
+  {
+    selector: '[data-tour="crew-pin"]',
+    title: "Share Crew PIN for Race Day",
+    description:
+      "Give volunteers the /scan link and this PIN to claim kits by QR and run the finish-line timer — no admin password needed."
+  },
+  {
+    selector: '[data-tour="promote-tools"]',
+    title: "Promote & Wrap Up",
+    description:
+      "Share your scan-to-register QR card, send reminders in one tap, upload results CSV, and link official race photos."
+  }
+];
+
+export function hasCompletedAdminTour(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(ADMIN_TOUR_STORAGE_KEY) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markAdminTourCompleted(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(ADMIN_TOUR_STORAGE_KEY, "1");
+    }
+  } catch {
+    // Ignore storage errors (private browsing / restricted storage)
+  }
+}
+
+interface SpotlightRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+interface AdminTourWalkthroughProps {
+  open: boolean;
+  onClose: () => void;
+  steps?: AdminTourStep[];
+}
+
+export function AdminTourWalkthrough({
+  open,
+  onClose,
+  steps = ADMIN_TOUR_STEPS
+}: AdminTourWalkthroughProps) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [rect, setRect] = useState<SpotlightRect | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  const currentStep = steps[stepIndex] ?? steps[0];
+  const isFirst = stepIndex === 0;
+  const isLast = stepIndex >= steps.length - 1;
+
+  const finishTour = useCallback(() => {
+    markAdminTourCompleted();
+    onClose();
+  }, [onClose]);
+
+  const measureTarget = useCallback(() => {
+    if (typeof window === "undefined" || !currentStep) return;
+    setIsMobile(window.innerWidth < 640);
+    const el = document.querySelector(currentStep.selector);
+    if (!el) {
+      setRect(null);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const pad = 8;
+    setRect({
+      top: Math.max(4, r.top - pad),
+      left: Math.max(4, r.left - pad),
+      width: Math.min(window.innerWidth - 8, r.width + pad * 2),
+      height: Math.min(window.innerHeight - 8, r.height + pad * 2)
+    });
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (!open) {
+      setStepIndex(0);
+      setRect(null);
+      return;
+    }
+    const el = document.querySelector(currentStep.selector);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const t1 = window.setTimeout(measureTarget, 120);
+    const t2 = window.setTimeout(measureTarget, 380);
+    window.addEventListener("resize", measureTarget);
+    window.addEventListener("scroll", measureTarget, { passive: true });
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("resize", measureTarget);
+      window.removeEventListener("scroll", measureTarget);
+    };
+  }, [open, stepIndex, currentStep, measureTarget]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finishTour();
+      } else if (e.key === "ArrowRight" && !isLast) {
+        setStepIndex((i) => Math.min(steps.length - 1, i + 1));
+      } else if (e.key === "ArrowLeft" && !isFirst) {
+        setStepIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, finishTour, isFirst, isLast, steps.length]);
+
+  if (!open || !currentStep) return null;
+
+  // Desktop tooltip placement (clamped cleanly inside viewport)
+  const cardWidth = 340;
+  let desktopStyle: React.CSSProperties | undefined;
+  if (!isMobile && rect && typeof window !== "undefined") {
+    const spaceBelow = window.innerHeight - (rect.top + rect.height);
+    const placeBelow = spaceBelow >= 210 || rect.top < 220;
+    const top = placeBelow
+      ? Math.min(window.innerHeight - 210, rect.top + rect.height + 14)
+      : Math.max(16, rect.top - 200);
+    const left = Math.max(
+      16,
+      Math.min(window.innerWidth - cardWidth - 16, rect.left)
+    );
+    desktopStyle = { top, left, width: cardWidth };
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Quick Guide — Step ${stepIndex + 1} of ${steps.length}`}
+      className="no-print"
+    >
+      {/* Clickable backdrop layer (z-[45]: above sticky header/banner z-40, below Inspect modal z-50) */}
+      <div
+        className="fixed inset-0 z-[45] cursor-pointer"
+        style={
+          rect
+            ? undefined
+            : { backgroundColor: "rgba(4, 21, 30, 0.72)" }
+        }
+        onClick={finishTour}
+        aria-hidden="true"
+      />
+
+      {/* Spotlight highlight box using box-shadow cutout */}
+      {rect && (
+        <div
+          aria-hidden="true"
+          className="fixed z-[45] rounded-2xl ring-2 ring-track-400 pointer-events-none transition-all duration-200"
+          style={{
+            top: rect.top,
+            left: rect.left,
+            width: rect.width,
+            height: rect.height,
+            boxShadow: "0 0 0 9999px rgba(4, 21, 30, 0.72)"
+          }}
+        />
+      )}
+
+      {/* Positioned Tooltip Card (desktop) / Bottom Sheet (mobile) */}
+      <div
+        className={
+          isMobile || !desktopStyle
+            ? "fixed inset-x-3 bottom-3 z-[46] rounded-2xl bg-white border border-paper-200 shadow-2xl p-4 space-y-3"
+            : "fixed z-[46] rounded-2xl bg-white border border-paper-200 shadow-2xl p-5 space-y-3.5 transition-all duration-200"
+        }
+        style={!isMobile && desktopStyle ? desktopStyle : undefined}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-track-700">
+              <Sparkles className="w-3.5 h-3.5" />
+              Step {stepIndex + 1} of {steps.length}
+            </span>
+            <h3 className="font-display font-bold text-xl text-slate-900 leading-tight">
+              {currentStep.title}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={finishTour}
+            aria-label="Close quick guide"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-paper-100 shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-sm text-slate-600 leading-relaxed">
+          {currentStep.description}
+        </p>
+
+        {/* Progress dots */}
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {steps.map((_, idx) => (
+            <span
+              key={idx}
+              className={`h-1.5 rounded-full transition-all duration-200 ${
+                idx === stepIndex
+                  ? "w-6 bg-track-600"
+                  : idx < stepIndex
+                  ? "w-2 bg-track-300"
+                  : "w-2 bg-paper-200"
+              }`}
+            />
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={finishTour}
+            className="text-xs font-semibold text-slate-500 hover:text-slate-900 underline underline-offset-2"
+          >
+            Skip Tour
+          </button>
+
+          <div className="flex items-center gap-2">
+            {!isFirst && (
+              <button
+                type="button"
+                onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-paper-100 text-xs font-semibold text-slate-700"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+            )}
+            {isLast ? (
+              <button
+                type="button"
+                onClick={finishTour}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-track-400 hover:bg-track-300 text-abyss text-xs font-extrabold"
+              >
+                Got it — Let&apos;s go!
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  setStepIndex((i) => Math.min(steps.length - 1, i + 1))
+                }
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold"
+              >
+                Next
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

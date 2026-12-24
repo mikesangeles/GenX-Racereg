@@ -11,6 +11,7 @@ import {
   EyeOff,
   FileSpreadsheet,
   Gift,
+  HelpCircle,
   KeyRound,
   PackageCheck,
   Plus,
@@ -25,7 +26,11 @@ import {
   XCircle
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  AdminTourWalkthrough,
+  hasCompletedAdminTour
+} from "@/components/AdminTourWalkthrough";
 import { EventQrCard } from "@/components/EventQrCard";
 import { ReminderTemplatesCard } from "@/components/ReminderTemplatesCard";
 import { createDemoAdminFixtures } from "@/lib/demo-admin-fixtures";
@@ -63,7 +68,15 @@ function generateNextBib(
 }
 
 export function DemoAdminClient() {
+  const [tourOpen, setTourOpen] = useState(false);
   const [initial] = useState(() => createDemoAdminFixtures());
+
+  useEffect(() => {
+    if (!hasCompletedAdminTour()) {
+      const id = window.setTimeout(() => setTourOpen(true), 450);
+      return () => window.clearTimeout(id);
+    }
+  }, []);
   const [event] = useState(initial.event);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>(
     initial.registrations
@@ -366,7 +379,10 @@ export function DemoAdminClient() {
         )}
 
         {/* Event Header Card */}
-        <div className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div
+          data-tour="event-kpis"
+          className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display font-bold text-3xl text-slate-900 truncate">
@@ -383,6 +399,14 @@ export function DemoAdminClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-paper-200 bg-white hover:bg-paper-100 text-slate-700 text-xs font-bold transition-colors"
+            >
+              <HelpCircle className="w-4 h-4 text-track-700" />
+              Quick Guide
+            </button>
             <button
               type="button"
               onClick={handleCopyLink}
@@ -437,7 +461,10 @@ export function DemoAdminClient() {
         </div>
 
         {/* Mock Crew PIN & Live Progress Card */}
-        <div className="rounded-2xl bg-abyss text-white border border-petroleum-800 p-5 space-y-4">
+        <div
+          data-tour="crew-pin"
+          className="rounded-2xl bg-abyss text-white border border-petroleum-800 p-5 space-y-4"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <KeyRound className="w-5 h-5 text-track-300 mt-0.5 shrink-0" />
@@ -495,7 +522,10 @@ export function DemoAdminClient() {
         </div>
 
         {/* Complimentary Race Kits (Mock In-Memory) */}
-        <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
+        <div
+          data-tour="slots-stock"
+          className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Gift className="w-5 h-5 text-track-700 mt-0.5 shrink-0" />
@@ -645,15 +675,17 @@ export function DemoAdminClient() {
         </div>
 
         {/* Reused Pure Client Components */}
-        <ReminderTemplatesCard event={event} registrations={registrations} />
+        <div data-tour="promote-tools" className="space-y-6">
+          <ReminderTemplatesCard event={event} registrations={registrations} />
 
-        <EventQrCard
-          slug={event.slug}
-          title={event.title}
-          eventDate={event.event_date}
-          city={event.city}
-          organizerName={event.organizer_name}
-        />
+          <EventQrCard
+            slug={event.slug}
+            title={event.title}
+            eventDate={event.event_date}
+            city={event.city}
+            organizerName={event.organizer_name}
+          />
+        </div>
 
         {/* Simulated Photos & CSV Results UI */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -755,7 +787,10 @@ export function DemoAdminClient() {
         </div>
 
         {/* Main Workspace Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          data-tour="verify-receipts"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
           <div
             role="tablist"
             aria-label="Demo organizer tools"
@@ -1285,6 +1320,11 @@ export function DemoAdminClient() {
           </div>
         </div>
       )}
+
+      <AdminTourWalkthrough
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+      />
     </div>
   );
 }

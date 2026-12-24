@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  HelpCircle,
   PackageCheck,
   QrCode,
   RefreshCw,
@@ -17,6 +18,10 @@ import {
   XCircle
 } from "lucide-react";
 import Link from "next/link";
+import {
+  AdminTourWalkthrough,
+  hasCompletedAdminTour
+} from "@/components/AdminTourWalkthrough";
 import { ComplimentaryKitsCard } from "@/components/ComplimentaryKitsCard";
 import { CrewScannerCard } from "@/components/CrewScannerCard";
 import { EventQrCard } from "@/components/EventQrCard";
@@ -53,6 +58,7 @@ interface OrganizerWorkspaceProps {
   initialEventId?: string;
   staffUserId?: string;
   onDataChanged?: () => void;
+  allowAutoTour?: boolean;
 }
 
 const QUICK_REJECTION_REASONS = [
@@ -66,8 +72,10 @@ export function OrganizerWorkspace({
   events,
   initialEventId,
   staffUserId,
-  onDataChanged
+  onDataChanged,
+  allowAutoTour = true
 }: OrganizerWorkspaceProps) {
+  const [tourOpen, setTourOpen] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string>(
     initialEventId || events[0]?.id || ""
   );
@@ -181,6 +189,14 @@ export function OrganizerWorkspace({
     setScannedReg(null);
     setScanNotice("");
   }, [loadEventData]);
+
+  useEffect(() => {
+    if (!allowAutoTour || !activeEventId) return;
+    if (!hasCompletedAdminTour()) {
+      const id = window.setTimeout(() => setTourOpen(true), 450);
+      return () => window.clearTimeout(id);
+    }
+  }, [allowAutoTour, activeEventId]);
 
   const gcashRefCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -537,7 +553,10 @@ export function OrganizerWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-16 z-20 rounded-2xl bg-white/95 backdrop-blur-sm border border-paper-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div
+        data-tour="event-kpis"
+        className="sticky top-16 z-20 rounded-2xl bg-white/95 backdrop-blur-sm border border-paper-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
         <div className="space-y-1 min-w-0">
           {events.length > 1 ? (
             <select
@@ -564,6 +583,14 @@ export function OrganizerWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-paper-200 bg-white hover:bg-paper-100 text-slate-700 text-xs font-bold transition-colors duration-150"
+          >
+            <HelpCircle className="w-4 h-4 text-track-700" />
+            Quick Guide
+          </button>
           <button
             type="button"
             onClick={copyRegistrationLink}
@@ -674,23 +701,29 @@ export function OrganizerWorkspace({
         </div>
       </div>
 
-      <CrewScannerCard event={activeEvent} registrations={registrations} />
+      <div data-tour="crew-pin">
+        <CrewScannerCard event={activeEvent} registrations={registrations} />
+      </div>
 
-      <ComplimentaryKitsCard event={activeEvent} />
+      <div data-tour="slots-stock">
+        <ComplimentaryKitsCard event={activeEvent} />
+      </div>
 
-      <ReminderTemplatesCard event={activeEvent} registrations={registrations} />
+      <div data-tour="promote-tools" className="space-y-6">
+        <ReminderTemplatesCard event={activeEvent} registrations={registrations} />
 
-      <EventQrCard
-        slug={activeEvent.slug}
-        title={activeEvent.title}
-        eventDate={activeEvent.event_date}
-        city={activeEvent.city}
-        organizerName={activeEvent.organizer_name}
-      />
+        <EventQrCard
+          slug={activeEvent.slug}
+          title={activeEvent.title}
+          eventDate={activeEvent.event_date}
+          city={activeEvent.city}
+          organizerName={activeEvent.organizer_name}
+        />
 
-      <ResultsManager event={activeEvent} />
+        <ResultsManager event={activeEvent} />
 
-      <PhotoLinksManager key={activeEvent.id} event={activeEvent} />
+        <PhotoLinksManager key={activeEvent.id} event={activeEvent} />
+      </div>
 
       {activeEvent.status === "draft" && (
         <div className="rounded-2xl bg-sky-50 border-2 border-sky-300 p-5 space-y-4">
@@ -773,7 +806,10 @@ export function OrganizerWorkspace({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="verify-receipts"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div
           role="tablist"
           aria-label="Organizer tools"
@@ -1613,6 +1649,11 @@ export function OrganizerWorkspace({
           </div>
         </div>
       )}
+
+      <AdminTourWalkthrough
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+      />
     </div>
   );
 }
