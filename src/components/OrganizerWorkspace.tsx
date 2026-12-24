@@ -59,6 +59,7 @@ interface OrganizerWorkspaceProps {
   staffUserId?: string;
   onDataChanged?: () => void;
   allowAutoTour?: boolean;
+  isSuperAdmin?: boolean;
 }
 
 const QUICK_REJECTION_REASONS = [
@@ -73,7 +74,8 @@ export function OrganizerWorkspace({
   initialEventId,
   staffUserId,
   onDataChanged,
-  allowAutoTour = true
+  allowAutoTour = true,
+  isSuperAdmin = false
 }: OrganizerWorkspaceProps) {
   const [tourOpen, setTourOpen] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string>(
@@ -670,15 +672,50 @@ export function OrganizerWorkspace({
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold">
-                Oversell Warning: Singlet stock is {shirtShortfall}{" "}
+                Oversell Warning:{" "}
+                {activeEvent.singlet_enabled === false &&
+                activeEvent.finisher_shirt_enabled !== false
+                  ? "Finisher shirt"
+                  : "Singlet"}{" "}
+                stock is {shirtShortfall}{" "}
                 {shirtShortfall === 1 ? "unit" : "units"} short of category slot
                 caps
               </p>
               <p className="text-xs text-amber-900 mt-0.5">
-                Total singlet stock is <strong>{totalShirtStock}</strong> vs.{" "}
-                <strong>{totalSlotCap}</strong> total race slots. Update singlet
-                size caps or category slot caps in Edit Event to avoid running
-                out of sizes before slots sell out.
+                Total{" "}
+                {activeEvent.singlet_enabled === false &&
+                activeEvent.finisher_shirt_enabled !== false
+                  ? "finisher shirt"
+                  : "singlet"}{" "}
+                stock is <strong>{totalShirtStock}</strong> vs.{" "}
+                <strong>{totalSlotCap}</strong> total race slots.{" "}
+                {isSuperAdmin ? (
+                  <>
+                    Update shirt size caps or category slot caps in Edit Event
+                    to avoid running out of sizes before slots sell out.
+                  </>
+                ) : (
+                  <>
+                    Contact GenX-Racereg Support (
+                    <a
+                      href="mailto:hello@genxrunning.com"
+                      className="underline font-semibold hover:text-amber-950"
+                    >
+                      hello@genxrunning.com
+                    </a>{" "}
+                    or{" "}
+                    <a
+                      href="https://www.facebook.com/GenXRunning/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline font-semibold hover:text-amber-950"
+                    >
+                      Facebook
+                    </a>
+                    ) to adjust shirt size caps or category slot caps before
+                    sizes sell out.
+                  </>
+                )}
               </p>
             </div>
           </div>

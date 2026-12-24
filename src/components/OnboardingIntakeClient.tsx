@@ -20,7 +20,7 @@ import {
   uploadOnboardingAsset
 } from "@/lib/data-service";
 import { formatTimestamp, fromDateTimeLocalInputValue } from "@/lib/format";
-import { parseStockCapsText } from "@/lib/types";
+import { distributeStockCaps, parseStockCapsText } from "@/lib/types";
 import type {
   CustomApparelItem,
   EntitlementImage,
@@ -1203,6 +1203,63 @@ export function OnboardingIntakeClient() {
                   </div>
                 ))}
               </div>
+
+              {(() => {
+                const totalSlots = categories.reduce(
+                  (sum, c) => sum + Math.max(0, Number(c.slot_cap) || 0),
+                  0
+                );
+                const totalStock = shirtSizes.reduce(
+                  (sum, s) => sum + Math.max(0, Number(s.stock_cap) || 0),
+                  0
+                );
+                const diff = totalSlots - totalStock;
+                const isShort = diff > 0;
+                const isMatched = diff === 0;
+                return (
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isShort
+                        ? "bg-amber-50 border-amber-300 text-amber-950"
+                        : isMatched
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                          : "bg-paper-50 border-paper-200 text-slate-700"
+                    }`}
+                  >
+                    <p className="tabular-nums">
+                      Total shirt stock: <strong>{totalStock}</strong> vs.{" "}
+                      <strong>{totalSlots}</strong> race slots —{" "}
+                      {isShort ? (
+                        <span className="font-bold text-amber-800">
+                          Short by {diff} {diff === 1 ? "unit" : "units"} (sizes
+                          may sell out before slots)
+                        </span>
+                      ) : isMatched ? (
+                        <span className="font-bold text-emerald-700">
+                          Matched (zero oversell mismatch)
+                        </span>
+                      ) : (
+                        <span className="font-semibold">
+                          +{Math.abs(diff)} extra buffer
+                        </span>
+                      )}
+                    </p>
+                    {diff !== 0 && totalSlots > 0 && shirtSizes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShirtSizes((prev) =>
+                            distributeStockCaps(prev, totalSlots)
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 font-bold transition-colors shrink-0"
+                      >
+                        Auto-match to {totalSlots} slots
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

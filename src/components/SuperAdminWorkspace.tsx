@@ -1148,6 +1148,7 @@ export function SuperAdminWorkspace({
           staffUserId={staffUserId}
           onDataChanged={refreshAll}
           allowAutoTour={false}
+          isSuperAdmin
         />
       )}
     </div>
