@@ -1136,6 +1136,7 @@ export function SuperAdminWorkspace({
           initialEventId={manageEventId}
           staffUserId={staffUserId}
           onDataChanged={refreshAll}
+          allowAutoTour={false}
         />
       )}
     </div>
