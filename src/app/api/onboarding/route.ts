@@ -185,6 +185,7 @@ export async function POST(req: NextRequest) {
       admin_fee_php: 30,
       organizer_absorbs_admin_fee: Boolean(body.organizer_absorbs_admin_fee),
       event_type: body.event_type === "virtual" ? "virtual" : "regular",
+      singlet_enabled: body.singlet_enabled !== false,
       finisher_shirt_enabled: body.finisher_shirt_enabled !== false,
       finisher_shirt_stock: cleanStockMap(body.finisher_shirt_stock),
       custom_apparel_items: cleanCustomApparelItems(body.custom_apparel_items),
@@ -268,6 +269,7 @@ export async function POST(req: NextRequest) {
       gcash_qr_url: body.gcash_qr_url?.trim() || "",
       entitlement_images: body.entitlement_images ?? [],
       organizer_absorbs_admin_fee: Boolean(body.organizer_absorbs_admin_fee),
+      singlet_enabled: body.singlet_enabled !== false,
       agreement_accepted: true,
       agreement_accepted_at: body.agreement_accepted_at,
       status: "pending"

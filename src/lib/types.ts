@@ -145,6 +145,7 @@ export interface EventRecord {
   photo_links?: PhotoLink[];
   has_results?: boolean;
   event_type?: EventType;
+  singlet_enabled?: boolean;
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];
@@ -438,6 +439,7 @@ export interface UpsertEventPayload {
   bulk_promo_buy_count?: number;
   refund_policy?: string;
   event_type?: EventType;
+  singlet_enabled?: boolean;
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];
@@ -501,6 +503,7 @@ export interface CreateOnboardingPayload {
   bulk_promo_buy_count: number;
   refund_policy?: string;
   event_type?: EventType;
+  singlet_enabled?: boolean;
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];

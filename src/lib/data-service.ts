@@ -626,6 +626,7 @@ export async function upsertEventWithConfig(
     waiver_text: payload.waiver_text,
     refund_policy: (payload.refund_policy ?? "").trim(),
     event_type: payload.event_type === "virtual" ? "virtual" : "regular",
+    singlet_enabled: payload.singlet_enabled !== false,
     finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
     finisher_shirt_stock: cleanStockMap(payload.finisher_shirt_stock),
     custom_apparel_items: cleanCustomApparelItems(payload.custom_apparel_items),

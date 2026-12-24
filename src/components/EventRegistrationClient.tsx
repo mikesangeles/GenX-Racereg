@@ -597,8 +597,11 @@ export function EventRegistrationClient({
             category_id: r.category_id,
             shirt_size_id: r.shirt_size_id,
             finisher_shirt_size:
-              event.finisher_shirt_enabled !== false && includesFinisherShirt
-                ? r.finisher_shirt_size ||
+              event.finisher_shirt_enabled !== false &&
+              (event.singlet_enabled === false || includesFinisherShirt)
+                ? (event.singlet_enabled === false
+                    ? ""
+                    : r.finisher_shirt_size) ||
                   event.shirt_sizes.find((s) => s.id === r.shirt_size_id)
                     ?.size_code ||
                   ""
@@ -1179,11 +1182,14 @@ export function EventRegistrationClient({
                       })}
                     </div>
 
-                    {/* Singlet Size */}
+                    {/* Primary Shirt Size (Singlet, or Finisher Shirt when Singlet is toggled off) */}
                     <div className="pt-1 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-semibold text-slate-900">
-                          Event Singlet Size
+                          {event.singlet_enabled === false &&
+                          event.finisher_shirt_enabled !== false
+                            ? "Finisher Shirt Size"
+                            : "Event Singlet Size"}
                         </p>
                         <p className="text-xs text-slate-500">
                           Live inventory per size
@@ -1241,12 +1247,13 @@ export function EventRegistrationClient({
                       </div>
                     </div>
 
-                    {/* Finisher Shirt Size (Default ON, only if category includes it) & Custom Apparel Items */}
+                    {/* Finisher Shirt Size (Default ON when both enabled & category includes it) & Custom Apparel Items */}
                     {(() => {
                       const selectedCat = event.categories.find(
                         (c) => c.id === r.category_id
                       );
                       const showFinisherShirt =
+                        event.singlet_enabled !== false &&
                         event.finisher_shirt_enabled !== false &&
                         Boolean(
                           selectedCat &&
@@ -2029,10 +2036,13 @@ export function EventRegistrationClient({
                 <p className="hidden sm:block text-xs text-slate-300 truncate">
                   {runners.length === 1
                     ? runnerPricing[0]?.cat
-                      ? `${runnerPricing[0].cat.name} · Singlet ${
-                          runnerPricing[0]?.shirt?.size_code || "TBD"
-                        }`
-                      : "Select category & singlet size"
+                      ? `${runnerPricing[0].cat.name} · ${
+                          event.singlet_enabled === false &&
+                          event.finisher_shirt_enabled !== false
+                            ? "Finisher Shirt"
+                            : "Singlet"
+                        } ${runnerPricing[0]?.shirt?.size_code || "TBD"}`
+                      : "Select category & shirt size"
                     : `${runners.length} runners in group${
                         freeSlotsCount > 0
                           ? ` · ${freeSlotsCount} free +1 slot`
