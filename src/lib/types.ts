@@ -152,6 +152,7 @@ export interface EventRecord {
   gcash_number: string;
   gcash_qr_url: string;
   admin_fee_php: number;
+  organizer_absorbs_admin_fee?: boolean;
   referral_partner_name?: string;
   referral_commission_php?: number;
   shipping_enabled?: boolean;
@@ -290,6 +291,7 @@ export interface RacePassRecord {
   pricing_tier: PricingTier;
   race_fee_php: number;
   admin_fee_php: number;
+  organizer_absorbs_admin_fee?: boolean;
   shipping_fee_php?: number;
   claiming_method?: ClaimingMethod;
   shipping_address?: string;
@@ -425,6 +427,7 @@ export interface UpsertEventPayload {
   gcash_number: string;
   gcash_qr_url: string;
   admin_fee_php: number;
+  organizer_absorbs_admin_fee?: boolean;
   referral_partner_name?: string;
   referral_commission_php?: number;
   shipping_enabled?: boolean;
@@ -464,6 +467,7 @@ export interface OnboardingSubmissionRecord {
   poster_url: string;
   gcash_qr_url: string;
   entitlement_images: EntitlementImage[];
+  organizer_absorbs_admin_fee?: boolean;
   agreement_accepted: boolean;
   agreement_accepted_at: string | null;
   status: OnboardingStatus;
@@ -500,6 +504,7 @@ export interface CreateOnboardingPayload {
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
   custom_apparel_items?: CustomApparelItem[];
+  organizer_absorbs_admin_fee?: boolean;
   waiver_text: string;
   request_promo_kit: boolean;
   notes: string;

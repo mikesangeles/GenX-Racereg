@@ -183,6 +183,7 @@ export async function POST(req: NextRequest) {
       gcash_number: body.gcash_number?.trim() || "",
       gcash_qr_url: body.gcash_qr_url?.trim() || "",
       admin_fee_php: 30,
+      organizer_absorbs_admin_fee: Boolean(body.organizer_absorbs_admin_fee),
       event_type: body.event_type === "virtual" ? "virtual" : "regular",
       finisher_shirt_enabled: body.finisher_shirt_enabled !== false,
       finisher_shirt_stock: cleanStockMap(body.finisher_shirt_stock),
@@ -266,6 +267,7 @@ export async function POST(req: NextRequest) {
       poster_url: body.poster_url?.trim() || "",
       gcash_qr_url: body.gcash_qr_url?.trim() || "",
       entitlement_images: body.entitlement_images ?? [],
+      organizer_absorbs_admin_fee: Boolean(body.organizer_absorbs_admin_fee),
       agreement_accepted: true,
       agreement_accepted_at: body.agreement_accepted_at,
       status: "pending"

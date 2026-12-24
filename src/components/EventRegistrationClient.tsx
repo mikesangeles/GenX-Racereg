@@ -348,7 +348,10 @@ export function EventRegistrationClient({
     };
   });
 
-  const totalAdminFeePhp = event.admin_fee_php * runners.length;
+  const organizerAbsorbsFee = Boolean(event.organizer_absorbs_admin_fee);
+  const totalAdminFeePhp = organizerAbsorbsFee
+    ? 0
+    : event.admin_fee_php * runners.length;
   const shippingFeePhp =
     event.shipping_enabled && claimingMethod === "shipping"
       ? (event.shipping_fee_php ?? 0)
@@ -1824,15 +1827,24 @@ export function EventRegistrationClient({
                         </span>
                       </div>
                     )}
-                    <div className="flex justify-between text-slate-700">
-                      <span>
-                        GenX-Racereg web admin fee ({runners.length} &times;{" "}
-                        {formatPhp(event.admin_fee_php)})
-                      </span>
-                      <span className="font-semibold text-slate-900">
-                        {formatPhp(totalAdminFeePhp)}
-                      </span>
-                    </div>
+                    {organizerAbsorbsFee ? (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Web admin fee</span>
+                        <span className="font-semibold">
+                          All-in · No extra web fee
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between text-slate-700">
+                        <span>
+                          GenX-Racereg web admin fee ({runners.length} &times;{" "}
+                          {formatPhp(event.admin_fee_php)})
+                        </span>
+                        <span className="font-semibold text-slate-900">
+                          {formatPhp(totalAdminFeePhp)}
+                        </span>
+                      </div>
+                    )}
                     {shippingFeePhp > 0 && (
                       <div className="flex justify-between text-slate-700">
                         <span>Race-kit shipping fee</span>
@@ -2036,9 +2048,11 @@ export function EventRegistrationClient({
                 </p>
                 <p className="text-[11px] text-slate-300 leading-tight truncate">
                   {formatPhp(totalRaceFeesPhp)}
-                  {totalAdminFeePhp > 0
-                    ? ` + ${formatPhp(totalAdminFeePhp)} web fee`
-                    : ""}
+                  {organizerAbsorbsFee
+                    ? " · All-in · No extra web fee"
+                    : totalAdminFeePhp > 0
+                      ? ` + ${formatPhp(totalAdminFeePhp)} web fee`
+                      : ""}
                   {shippingFeePhp > 0
                     ? ` + ${formatPhp(shippingFeePhp)} shipping`
                     : ""}

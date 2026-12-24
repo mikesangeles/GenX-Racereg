@@ -109,6 +109,7 @@ export function DemoAdminClient() {
   const [rejectReason, setRejectReason] = useState("");
   const [toast, setToast] = useState("");
   const [copiedSlug, setCopiedSlug] = useState(false);
+  const [organizerAbsorbsFee, setOrganizerAbsorbsFee] = useState(false);
 
   // Mock Scanner & Finish-Line Timer (lifted so Reset Demo resets everything)
   const [clocks, setClocks] = useState<Record<string, DemoClockState>>(() =>
@@ -138,6 +139,7 @@ export function DemoAdminClient() {
     setCompKits(fresh.compKits);
     setPhotoLinks(fresh.photoLinks);
     setCrewPin(fresh.crewPin);
+    setOrganizerAbsorbsFee(false);
     setShowPin(false);
     setInspectReg(null);
     setClocks(createInitialDemoClocks(fresh.event));
@@ -379,8 +381,39 @@ export function DemoAdminClient() {
             </div>
             <p className="text-sm text-slate-600 truncate">
               {formatEventDate(event.event_date)} · {event.venue}, {event.city} ·{" "}
-              {formatPhp(event.admin_fee_php)} flat web fee
+              {organizerAbsorbsFee
+                ? "All-in price · no extra web fee"
+                : `${formatPhp(event.admin_fee_php)} flat web fee`}
             </p>
+            <div className="pt-1 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-500">
+                Fee Mode Preview:
+              </span>
+              <div className="inline-flex rounded-lg border border-paper-200 bg-paper-50 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setOrganizerAbsorbsFee(false)}
+                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                    !organizerAbsorbsFee
+                      ? "bg-white text-abyss shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Runner Pays (+{formatPhp(event.admin_fee_php)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrganizerAbsorbsFee(true)}
+                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                    organizerAbsorbsFee
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  All-in (Organizer Absorbs)
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1115,10 +1148,20 @@ export function DemoAdminClient() {
                   <p className="text-sm text-slate-700">
                     Runner total:{" "}
                     <span className="font-bold text-slate-900">
-                      {formatPhp(inspectReg.total_fee_php)}
+                      {formatPhp(
+                        organizerAbsorbsFee
+                          ? Math.max(
+                              0,
+                              inspectReg.total_fee_php -
+                                inspectReg.admin_fee_php
+                            )
+                          : inspectReg.total_fee_php
+                      )}
                     </span>{" "}
-                    ({formatPhp(inspectReg.race_fee_php)} +{" "}
-                    {formatPhp(inspectReg.admin_fee_php)} web fee
+                    ({formatPhp(inspectReg.race_fee_php)}
+                    {organizerAbsorbsFee
+                      ? " · all-in"
+                      : ` + ${formatPhp(inspectReg.admin_fee_php)} web fee`}
                     {(inspectReg.shipping_fee_php ?? 0) > 0
                       ? ` + ${formatPhp(inspectReg.shipping_fee_php ?? 0)} shipping`
                       : ""}

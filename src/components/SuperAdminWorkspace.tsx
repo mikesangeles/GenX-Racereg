@@ -550,6 +550,17 @@ export function SuperAdminWorkspace({
                           <span className="text-xs font-semibold text-slate-500 capitalize">
                             ({ev.status})
                           </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                              ev.organizer_absorbs_admin_fee
+                                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                : "bg-slate-100 text-slate-700 border border-slate-200"
+                            }`}
+                          >
+                            {ev.organizer_absorbs_admin_fee
+                              ? "All-in (Organizer Absorbs)"
+                              : "Pass-through (Runner Pays)"}
+                          </span>
                         </div>
                         <p className="text-sm text-slate-600">
                           {ev.organizer_name} · {formatEventDate(ev.event_date)} ·{" "}

@@ -604,6 +604,7 @@ export async function upsertEventWithConfig(
     gcash_number: payload.gcash_number,
     gcash_qr_url: payload.gcash_qr_url,
     admin_fee_php: payload.admin_fee_php,
+    organizer_absorbs_admin_fee: Boolean(payload.organizer_absorbs_admin_fee),
     referral_partner_name: (payload.referral_partner_name ?? "").trim(),
     referral_commission_php: Math.max(
       0,
