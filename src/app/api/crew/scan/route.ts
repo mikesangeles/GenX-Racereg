@@ -209,6 +209,7 @@ export async function POST(req: NextRequest) {
     bib_number: string | null;
     category_id: string;
     shirt_size_id: string;
+    finisher_shirt_size?: string | null;
     status: string;
     kit_claimed: boolean;
     kit_claimed_at: string | null;
@@ -219,6 +220,7 @@ export async function POST(req: NextRequest) {
     bib_number: row.bib_number,
     category_name: catMap.get(row.category_id) ?? "",
     shirt_size_code: shirtMap.get(row.shirt_size_id) ?? "",
+    finisher_shirt_size: (row.finisher_shirt_size ?? "").trim(),
     status: row.status,
     kit_claimed: row.kit_claimed,
     kit_claimed_at: row.kit_claimed_at
@@ -387,7 +389,7 @@ export async function POST(req: NextRequest) {
     const { data: existing } = await admin
       .from("registrations")
       .select(
-        "id, full_name, registration_code, bib_number, category_id, shirt_size_id, status, kit_claimed, kit_claimed_at"
+        "id, full_name, registration_code, bib_number, category_id, shirt_size_id, finisher_shirt_size, status, kit_claimed, kit_claimed_at"
       )
       .eq("id", registrationId)
       .eq("event_id", event.id)
@@ -424,7 +426,7 @@ export async function POST(req: NextRequest) {
       .eq("id", registrationId)
       .eq("event_id", event.id)
       .select(
-        "id, full_name, registration_code, bib_number, category_id, shirt_size_id, status, kit_claimed, kit_claimed_at"
+        "id, full_name, registration_code, bib_number, category_id, shirt_size_id, finisher_shirt_size, status, kit_claimed, kit_claimed_at"
       )
       .single();
 
@@ -457,7 +459,7 @@ export async function POST(req: NextRequest) {
   const { data: exactRows } = await admin
     .from("registrations")
     .select(
-      "id, full_name, registration_code, bib_number, category_id, shirt_size_id, status, kit_claimed, kit_claimed_at"
+      "id, full_name, registration_code, bib_number, category_id, shirt_size_id, finisher_shirt_size, status, kit_claimed, kit_claimed_at"
     )
     .eq("event_id", event.id)
     .or(
@@ -478,7 +480,7 @@ export async function POST(req: NextRequest) {
   const { data: nameRows } = await admin
     .from("registrations")
     .select(
-      "id, full_name, registration_code, bib_number, category_id, shirt_size_id, status, kit_claimed, kit_claimed_at"
+      "id, full_name, registration_code, bib_number, category_id, shirt_size_id, finisher_shirt_size, status, kit_claimed, kit_claimed_at"
     )
     .eq("event_id", event.id)
     .ilike("full_name", safePattern)
