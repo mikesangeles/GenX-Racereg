@@ -10,7 +10,11 @@ import {
   slugify,
   toDateTimeLocalInputValue
 } from "@/lib/format";
-import { formatStockCapsText, parseStockCapsText } from "@/lib/types";
+import {
+  distributeStockCaps,
+  formatStockCapsText,
+  parseStockCapsText
+} from "@/lib/types";
 import type {
   CustomApparelItem,
   EntitlementImage,
@@ -67,12 +71,12 @@ function defaultCategories(): UpsertCategoryInput[] {
 
 function defaultShirts(): UpsertShirtSizeInput[] {
   return [
-    { size_code: "XS", size_label: "Extra Small (36\" chest)", stock_cap: 30, sort_order: 1 },
-    { size_code: "S", size_label: "Small (38\" chest)", stock_cap: 80, sort_order: 2 },
-    { size_code: "M", size_label: "Medium (40\" chest)", stock_cap: 120, sort_order: 3 },
-    { size_code: "L", size_label: "Large (42\" chest)", stock_cap: 100, sort_order: 4 },
-    { size_code: "XL", size_label: "Extra Large (44\" chest)", stock_cap: 50, sort_order: 5 },
-    { size_code: "2XL", size_label: "2X Large", stock_cap: 20, sort_order: 6 }
+    { size_code: "XS", size_label: "Extra Small (36\" chest)", stock_cap: 35, sort_order: 1 },
+    { size_code: "S", size_label: "Small (38\" chest)", stock_cap: 95, sort_order: 2 },
+    { size_code: "M", size_label: "Medium (40\" chest)", stock_cap: 140, sort_order: 3 },
+    { size_code: "L", size_label: "Large (42\" chest)", stock_cap: 115, sort_order: 4 },
+    { size_code: "XL", size_label: "Extra Large (44\" chest)", stock_cap: 60, sort_order: 5 },
+    { size_code: "2XL", size_label: "2X Large", stock_cap: 25, sort_order: 6 }
   ];
 }
 
@@ -1289,6 +1293,63 @@ export function EventEditorForm({
             </div>
           ))}
         </div>
+
+        {(() => {
+          const totalSlots = categories.reduce(
+            (sum, c) => sum + Math.max(0, Number(c.slot_cap) || 0),
+            0
+          );
+          const totalStock = shirtSizes.reduce(
+            (sum, s) => sum + Math.max(0, Number(s.stock_cap) || 0),
+            0
+          );
+          const diff = totalSlots - totalStock;
+          const isShort = diff > 0;
+          const isMatched = diff === 0;
+          return (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                isShort
+                  ? "bg-amber-50 border-amber-300 text-amber-950"
+                  : isMatched
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-paper-50 border-paper-200 text-slate-700"
+              }`}
+            >
+              <p className="tabular-nums">
+                Total shirt stock: <strong>{totalStock}</strong> vs.{" "}
+                <strong>{totalSlots}</strong> race slots —{" "}
+                {isShort ? (
+                  <span className="font-bold text-amber-800">
+                    Short by {diff} {diff === 1 ? "unit" : "units"} (sizes may
+                    sell out before slots)
+                  </span>
+                ) : isMatched ? (
+                  <span className="font-bold text-emerald-700">
+                    Matched (zero oversell mismatch)
+                  </span>
+                ) : (
+                  <span className="font-semibold">
+                    +{Math.abs(diff)} extra buffer
+                  </span>
+                )}
+              </p>
+              {diff !== 0 && totalSlots > 0 && shirtSizes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShirtSizes((prev) =>
+                      distributeStockCaps(prev, totalSlots)
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 font-bold transition-colors shrink-0"
+                >
+                  Auto-match to {totalSlots} slots
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Shipping, Discounts & Bulk Promo */}

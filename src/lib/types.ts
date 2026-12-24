@@ -25,6 +25,33 @@ export function cleanStockMap(input: unknown): Record<string, number> {
   return out;
 }
 
+export function distributeStockCaps<T extends { stock_cap: number }>(
+  sizes: T[],
+  targetTotal: number
+): T[] {
+  const target = Math.max(0, Math.floor(Number(targetTotal) || 0));
+  if (sizes.length === 0) return sizes;
+  const currentTotal = sizes.reduce(
+    (sum, s) => sum + Math.max(0, Number(s.stock_cap) || 0),
+    0
+  );
+  const weights =
+    currentTotal > 0
+      ? sizes.map((s) => Math.max(0, Number(s.stock_cap) || 0) / currentTotal)
+      : sizes.map(() => 1 / sizes.length);
+  const exact = weights.map((w) => w * target);
+  const floored = exact.map((val) => Math.floor(val));
+  let remainder = target - floored.reduce((sum, n) => sum + n, 0);
+  const order = exact
+    .map((val, idx) => ({ idx, frac: val - floored[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < order.length && remainder > 0; i += 1) {
+    floored[order[i].idx] += 1;
+    remainder -= 1;
+  }
+  return sizes.map((s, idx) => ({ ...s, stock_cap: floored[idx] }));
+}
+
 export function parseStockCapsText(text: string): Record<string, number> {
   const out: Record<string, number> = {};
   for (const chunk of text.split(",")) {
