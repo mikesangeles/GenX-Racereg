@@ -73,7 +73,7 @@ export function QrScanner({
   onCodeDetected,
   placeholder = "GENX-XXXXXX",
   inputPlaceholder,
-  helperText = "Works offline on race kit claiming day with instant verification.",
+  helperText = "Online sync required so all crew phones stay updated. Open in Chrome or Safari (not Messenger/Viber in-app browser) for camera scanning.",
   submitLabel = "Look up",
   busy = false
 }: QrScannerProps) {
