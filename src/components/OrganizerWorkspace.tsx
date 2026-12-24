@@ -555,15 +555,15 @@ export function OrganizerWorkspace({
     <div className="space-y-6">
       <div
         data-tour="event-kpis"
-        className="sticky top-16 z-20 rounded-2xl bg-white/95 backdrop-blur-sm border border-paper-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="relative md:sticky md:top-16 z-20 rounded-xl sm:rounded-2xl bg-white/95 backdrop-blur-sm border border-paper-200 p-3 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-4"
       >
-        <div className="space-y-1 min-w-0">
+        <div className="space-y-0.5 sm:space-y-1 min-w-0">
           {events.length > 1 ? (
             <select
               value={activeEvent.id}
               onChange={(e) => setSelectedEventId(e.target.value)}
               aria-label="Select race event"
-              className="max-w-full px-3.5 py-2 rounded-xl border border-slate-300 text-base font-bold text-slate-900 bg-white"
+              className="w-full sm:w-auto max-w-full px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl border border-slate-300 text-sm sm:text-base font-bold text-slate-900 bg-white"
             >
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
@@ -572,44 +572,51 @@ export function OrganizerWorkspace({
               ))}
             </select>
           ) : (
-            <h2 className="font-display font-bold text-3xl text-slate-900 truncate">
+            <h2 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 truncate">
               {activeEvent.title}
             </h2>
           )}
-          <p className="text-sm text-slate-600 truncate">
+          <p className="text-xs sm:text-sm text-slate-600 truncate">
             {formatEventDate(activeEvent.event_date)} · {activeEvent.venue},{" "}
             {activeEvent.city}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setTourOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-paper-200 bg-white hover:bg-paper-100 text-slate-700 text-xs font-bold transition-colors duration-150"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl border border-paper-200 bg-white hover:bg-paper-100 text-slate-700 text-xs font-bold transition-colors duration-150"
           >
-            <HelpCircle className="w-4 h-4 text-track-700" />
-            Quick Guide
+            <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-track-700" />
+            <span className="sm:hidden">Guide</span>
+            <span className="hidden sm:inline">Quick Guide</span>
           </button>
           <button
             type="button"
             onClick={copyRegistrationLink}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-sm font-semibold transition-colors duration-150"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-800 text-xs sm:text-sm font-semibold transition-colors duration-150"
           >
             {copiedSlug ? (
-              <Check className="w-4 h-4 text-emerald-600" />
+              <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" />
             ) : (
-              <Copy className="w-4 h-4" />
+              <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             )}
-            {copiedSlug ? "Link copied" : `Copy /r/${activeEvent.slug}`}
+            <span className="sm:hidden">
+              {copiedSlug ? "Copied" : "Copy Link"}
+            </span>
+            <span className="hidden sm:inline">
+              {copiedSlug ? "Link copied" : `Copy /r/${activeEvent.slug}`}
+            </span>
           </button>
 
           <Link
             href={`/r/${activeEvent.slug}`}
             target="_blank"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-semibold transition-colors duration-150"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs sm:text-sm font-semibold transition-colors duration-150"
           >
-            View race page
+            <span className="sm:hidden">View</span>
+            <span className="hidden sm:inline">View race page</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
         </div>
