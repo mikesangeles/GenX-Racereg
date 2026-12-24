@@ -31,6 +31,12 @@ import {
   AdminTourWalkthrough,
   hasCompletedAdminTour
 } from "@/components/AdminTourWalkthrough";
+import {
+  createInitialDemoClocks,
+  DemoScannerSimulator,
+  type DemoClockState,
+  type DemoFinishResult
+} from "@/components/DemoScannerSimulator";
 import { EventQrCard } from "@/components/EventQrCard";
 import { ReminderTemplatesCard } from "@/components/ReminderTemplatesCard";
 import { createDemoAdminFixtures } from "@/lib/demo-admin-fixtures";
@@ -104,9 +110,11 @@ export function DemoAdminClient() {
   const [toast, setToast] = useState("");
   const [copiedSlug, setCopiedSlug] = useState(false);
 
-  // Mock Scanner
-  const [scanInput, setScanInput] = useState("");
-  const [scannedId, setScannedId] = useState<string | null>(null);
+  // Mock Scanner & Finish-Line Timer (lifted so Reset Demo resets everything)
+  const [clocks, setClocks] = useState<Record<string, DemoClockState>>(() =>
+    createInitialDemoClocks(initial.event)
+  );
+  const [finishResults, setFinishResults] = useState<DemoFinishResult[]>([]);
 
   // Mock Comp Kits form
   const [showCompForm, setShowCompForm] = useState(false);
@@ -132,15 +140,15 @@ export function DemoAdminClient() {
     setCrewPin(fresh.crewPin);
     setShowPin(false);
     setInspectReg(null);
-    setScannedId(null);
-    setScanInput("");
+    setClocks(createInitialDemoClocks(fresh.event));
+    setFinishResults([]);
     setSearchQuery("");
     setStatusFilter("all");
     setCategoryFilter("all");
     setShirtFilter("all");
     setShowCompForm(false);
     setSimulatedResultsCount(3);
-    showToast("Demo reset to initial sample data.");
+    showToast("Demo reset — runners, claims, clocks & results cleared.");
   };
 
   const stats = useMemo(() => {
@@ -259,29 +267,6 @@ export function DemoAdminClient() {
         : `Kit claim undone for ${reg.full_name} (demo only).`
     );
   };
-
-  const handleMockScan = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = scanInput.trim().toLowerCase();
-    if (!q) return;
-    const found = registrations.find(
-      (r) =>
-        r.registration_code.toLowerCase() === q ||
-        (r.bib_number ?? "").toLowerCase() === q ||
-        r.full_name.toLowerCase().includes(q)
-    );
-    if (!found) {
-      setScannedId(null);
-      showToast("No sample runner found — try DEMO-21K001 or DEMO-10K001.");
-      return;
-    }
-    setScannedId(found.id);
-  };
-
-  const scannedReg = useMemo(
-    () => registrations.find((r) => r.id === scannedId) ?? null,
-    [registrations, scannedId]
-  );
 
   const handleRandomizePin = () => {
     const next = String(Math.floor(1000 + Math.random() * 9000));
@@ -997,94 +982,19 @@ export function DemoAdminClient() {
           </div>
         )}
 
-        {/* Mock QR Kit Scanner Tab */}
+        {/* Interactive Kit Claiming & Finish-Line Timer Simulator */}
         {tab === "scanner" && (
-          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
-            <div>
-              <h3 className="font-display font-bold text-2xl text-slate-900">
-                Mock Kit Scanner (Demo)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Look up any sample runner by code, bib #, or name to simulate
-                race-day kit releasing.
-              </p>
-            </div>
-            <form onSubmit={handleMockScan} className="flex gap-2">
-              <input
-                type="text"
-                value={scanInput}
-                onChange={(e) => setScanInput(e.target.value)}
-                spellCheck={false}
-                placeholder="Try DEMO-21K001, DEMO-10K001, or Riley"
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={!scanInput.trim()}
-                className="px-4 py-2.5 rounded-xl bg-abyss text-white text-sm font-bold disabled:opacity-50"
-              >
-                Look up
-              </button>
-            </form>
-
-            <div className="flex flex-wrap gap-2 text-xs">
-              {["DEMO-21K001", "DEMO-10K001", "DEMO-5K001", "DEMO-5K002"].map(
-                (code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      setScanInput(code);
-                      const found = registrations.find(
-                        (r) => r.registration_code === code
-                      );
-                      setScannedId(found?.id ?? null);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-paper-100 hover:bg-paper-200 font-semibold text-slate-800 tabular-nums"
-                  >
-                    {code}
-                  </button>
-                )
-              )}
-            </div>
-
-            {scannedReg && (
-              <div className="rounded-xl bg-abyss text-white p-5 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs text-slate-300">Sample Runner</p>
-                  <p className="font-display font-bold text-3xl">
-                    {scannedReg.full_name}
-                  </p>
-                  <p className="text-sm text-track-300 tabular-nums mt-0.5">
-                    {scannedReg.category_name} · Singlet{" "}
-                    {scannedReg.shirt_size_code} · Bib{" "}
-                    {scannedReg.bib_number || "Pending"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {scannedReg.status === "approved" ? (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleClaimed(scannedReg)}
-                      className="px-4 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-extrabold"
-                    >
-                      {scannedReg.kit_claimed
-                        ? "Kit Claimed (Click to Undo)"
-                        : "Mark Kit Claimed"}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => openInspector(scannedReg)}
-                      className="px-4 py-2.5 rounded-xl bg-amber-400 text-abyss text-sm font-extrabold"
-                    >
-                      Inspect Payment First
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <DemoScannerSimulator
+            event={event}
+            registrations={registrations}
+            onToggleClaimed={handleToggleClaimed}
+            onInspectRunner={openInspector}
+            clocks={clocks}
+            setClocks={setClocks}
+            finishResults={finishResults}
+            setFinishResults={setFinishResults}
+            onNotify={showToast}
+          />
         )}
 
         {/* Live Singlet Stock Tab */}
