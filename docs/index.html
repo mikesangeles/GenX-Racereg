@@ -146,6 +146,29 @@
     .btn-secondary:hover {
       background: rgba(255, 255, 255, 0.14);
     }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--cyan);
+      font-weight: 700;
+      font-size: 0.93rem;
+      padding: 10px 6px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-color: rgba(74, 227, 232, 0.45);
+      white-space: nowrap;
+      transition: color 0.15s ease, text-decoration-color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      color: #FFFFFF;
+      text-decoration-color: #FFFFFF;
+    }
+    .cta-note {
+      margin: 8px 0 0;
+      font-size: 0.82rem;
+      color: #94A3B8;
+    }
     .container {
       max-width: 1040px;
       margin: 0 auto;
@@ -373,6 +396,9 @@
         <a class="btn-secondary" href="./GenX-Racereg_Organizer_Guide.pdf" target="_blank" rel="noopener">
           Download Guide (PDF)
         </a>
+        <a class="btn-ghost" href="https://reg.genxrunning.com/demo-admin" target="_blank" rel="noopener">
+          Try Organizer Demo →
+        </a>
       </div>
     </div>
   </section>
@@ -561,7 +587,13 @@
         <a class="btn-secondary" href="https://www.facebook.com/GenXRunning/" target="_blank" rel="noopener">
           Message GenX-Racereg Support
         </a>
+        <a class="btn-ghost" href="https://reg.genxrunning.com/demo-admin" target="_blank" rel="noopener">
+          Try Organizer Demo →
+        </a>
       </div>
+      <p class="cta-note" style="width:100%;margin-top:2px;">
+        Explore the dashboard with sample runners — no login required.
+      </p>
     </div>
   </main>
 
