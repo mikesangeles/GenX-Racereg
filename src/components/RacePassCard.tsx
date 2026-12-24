@@ -223,9 +223,15 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                 )}
                 <p className="text-slate-700 tabular-nums">
                   Web admin fee:{" "}
-                  <span className="font-semibold text-slate-900">
-                    {formatPhp(pass.admin_fee_php)}
-                  </span>
+                  {pass.organizer_absorbs_admin_fee ? (
+                    <span className="font-semibold text-emerald-700">
+                      ₱0 (Covered by organizer)
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-slate-900">
+                      {formatPhp(pass.admin_fee_php)}
+                    </span>
+                  )}
                 </p>
                 {(pass.shipping_fee_php ?? 0) > 0 && (
                   <p className="text-slate-700 tabular-nums">

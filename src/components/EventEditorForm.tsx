@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ResultsManager } from "@/components/ResultsManager";
 import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
 import {
+  formatPhp,
   fromDateTimeLocalInputValue,
   slugify,
   toDateTimeLocalInputValue
@@ -127,6 +128,9 @@ export function EventEditorForm({
   );
   const [adminFeePhp, setAdminFeePhp] = useState(
     initialEvent?.admin_fee_php ?? 30
+  );
+  const [organizerAbsorbsAdminFee, setOrganizerAbsorbsAdminFee] = useState(
+    Boolean(initialEvent?.organizer_absorbs_admin_fee)
   );
   const [referralPartnerName, setReferralPartnerName] = useState(
     initialEvent?.referral_partner_name ?? ""
@@ -341,6 +345,7 @@ export function EventEditorForm({
         gcash_number: gcashNumber.trim(),
         gcash_qr_url: gcashQrUrl.trim(),
         admin_fee_php: Math.max(0, Number(adminFeePhp) || 0),
+        organizer_absorbs_admin_fee: organizerAbsorbsAdminFee,
         referral_partner_name: referralPartnerName.trim(),
         referral_commission_php: Math.max(
           0,
@@ -770,6 +775,62 @@ export function EventEditorForm({
               }
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
             />
+          </div>
+
+          <div className="sm:col-span-2 space-y-2">
+            <p className="text-sm font-medium text-slate-700">
+              Who pays the web admin fee?
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label
+                className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                  !organizerAbsorbsAdminFee
+                    ? "border-track-500 bg-track-50"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="editor_admin_fee_payer"
+                  checked={!organizerAbsorbsAdminFee}
+                  onChange={() => setOrganizerAbsorbsAdminFee(false)}
+                  className="mt-0.5 accent-track-600"
+                />
+                <span className="text-xs leading-snug text-slate-800">
+                  <span className="block font-semibold">
+                    Pass-through (Runner pays +{formatPhp(adminFeePhp || 0)})
+                  </span>
+                  <span className="block text-slate-500 mt-0.5">
+                    Added on top of the race fee at checkout.
+                  </span>
+                </span>
+              </label>
+
+              <label
+                className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                  organizerAbsorbsAdminFee
+                    ? "border-track-500 bg-track-50"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="editor_admin_fee_payer"
+                  checked={organizerAbsorbsAdminFee}
+                  onChange={() => setOrganizerAbsorbsAdminFee(true)}
+                  className="mt-0.5 accent-track-600"
+                />
+                <span className="text-xs leading-snug text-slate-800">
+                  <span className="block font-semibold">
+                    All-in (Organizer absorbs fee)
+                  </span>
+                  <span className="block text-slate-500 mt-0.5">
+                    Runners see no extra web fee; organizer is still billed{" "}
+                    {formatPhp(adminFeePhp || 0)}/approved runner.
+                  </span>
+                </span>
+              </label>
+            </div>
           </div>
 
           <div className="sm:col-span-2">

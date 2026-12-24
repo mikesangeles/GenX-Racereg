@@ -727,6 +727,17 @@ export function OrganizerWorkspace({
               {formatPhp(stats.feeDue)}
             </p>
           )}
+          <span
+            className={`inline-block mt-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+              activeEvent.organizer_absorbs_admin_fee
+                ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
+                : "bg-white/10 text-slate-200 border border-white/15"
+            }`}
+          >
+            {activeEvent.organizer_absorbs_admin_fee
+              ? "All-in (Organizer Absorbs)"
+              : "Pass-through (Runner Pays)"}
+          </span>
         </div>
       </div>
 
@@ -1474,8 +1485,10 @@ export function OrganizerWorkspace({
                     <span className="font-bold text-slate-900">
                       {formatPhp(inspectReg.total_fee_php)}
                     </span>{" "}
-                    ({formatPhp(inspectReg.race_fee_php)} +{" "}
-                    {formatPhp(inspectReg.admin_fee_php)} admin
+                    ({formatPhp(inspectReg.race_fee_php)}
+                    {activeEvent.organizer_absorbs_admin_fee
+                      ? " · all-in"
+                      : ` + ${formatPhp(inspectReg.admin_fee_php)} admin`}
                     {(inspectReg.shipping_fee_php ?? 0) > 0
                       ? ` + ${formatPhp(inspectReg.shipping_fee_php ?? 0)} ship`
                       : ""}

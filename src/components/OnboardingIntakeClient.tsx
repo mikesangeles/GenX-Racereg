@@ -60,6 +60,8 @@ export function OnboardingIntakeClient() {
   const [gcashAccountName, setGcashAccountName] = useState("");
   const [gcashNumber, setGcashNumber] = useState("");
   const [gcashQrUrl, setGcashQrUrl] = useState("");
+  const [organizerAbsorbsAdminFee, setOrganizerAbsorbsAdminFee] =
+    useState(false);
   const [posterUrl, setPosterUrl] = useState("");
   const [entitlementImages, setEntitlementImages] = useState<
     EntitlementImage[]
@@ -231,6 +233,7 @@ export function OnboardingIntakeClient() {
         gcash_account_name: gcashAccountName,
         gcash_number: gcashNumber,
         gcash_qr_url: gcashQrUrl,
+        organizer_absorbs_admin_fee: organizerAbsorbsAdminFee,
         early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
         event_type: eventType,
         finisher_shirt_enabled: finisherShirtEnabled,
@@ -753,6 +756,65 @@ export function OnboardingIntakeClient() {
                 placeholder="0917 000 0000"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
               />
+            </div>
+
+            <div className="sm:col-span-2 pt-3 border-t border-paper-200 space-y-2.5">
+              <p className="text-sm font-bold text-slate-900">
+                Who pays the web admin fee?
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    !organizerAbsorbsAdminFee
+                      ? "border-track-500 bg-track-50"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="admin_fee_payer"
+                    checked={!organizerAbsorbsAdminFee}
+                    onChange={() => setOrganizerAbsorbsAdminFee(false)}
+                    className="mt-0.5 accent-track-600"
+                  />
+                  <span className="text-xs leading-snug text-slate-800">
+                    <span className="block font-semibold">
+                      Runner pays at checkout (+₱30 flat web fee)
+                    </span>
+                    <span className="block text-slate-500 mt-0.5">
+                      Added as a separate line on the runner&apos;s GCash total.
+                    </span>
+                  </span>
+                </label>
+
+                <label
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    organizerAbsorbsAdminFee
+                      ? "border-track-500 bg-track-50"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="admin_fee_payer"
+                    checked={organizerAbsorbsAdminFee}
+                    onChange={() => setOrganizerAbsorbsAdminFee(true)}
+                    className="mt-0.5 accent-track-600"
+                  />
+                  <span className="text-xs leading-snug text-slate-800">
+                    <span className="block font-semibold">
+                      Organizer absorbs fee (All-in price)
+                    </span>
+                    <span className="block text-slate-500 mt-0.5">
+                      No extra fee shown to runners — only your base race fee.
+                    </span>
+                  </span>
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Either way, GenX-Racereg bills the flat web fee per approved
+                runner via your Event Billing Ledger.
+              </p>
             </div>
           </div>
 

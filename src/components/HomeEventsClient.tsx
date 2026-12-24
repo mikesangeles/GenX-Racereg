@@ -295,9 +295,9 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                         </span>
                       )}
                       <span className="block text-xs text-slate-500">
-                        {ev.admin_fee_php > 0
-                          ? `${formatPhp(ev.admin_fee_php)} flat web fee`
-                          : "All-in price · no hidden fee"}
+                        {ev.organizer_absorbs_admin_fee || ev.admin_fee_php <= 0
+                          ? "All-in price · no extra web fee"
+                          : `${formatPhp(ev.admin_fee_php)} flat web fee`}
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-bold text-abyss group-hover:text-track-700 transition-colors duration-150 shrink-0">
