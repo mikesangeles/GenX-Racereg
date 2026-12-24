@@ -330,24 +330,24 @@ export function DemoAdminClient() {
 
   return (
     <div className="min-h-screen bg-paper-50">
-      {/* Sticky Top Demo Banner */}
-      <div className="sticky top-16 z-30 bg-amber-400 text-abyss border-b border-amber-500 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <p className="text-xs sm:text-sm font-extrabold tracking-tight">
+      {/* Sticky Top Demo Banner (desktop only so mobile keeps full screen height) */}
+      <div className="relative md:sticky md:top-16 z-30 bg-amber-400 text-abyss border-b border-amber-500 shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] sm:text-sm font-extrabold tracking-tight">
             INTERACTIVE DEMO — Sample data only · Changes reset on refresh
           </p>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={resetDemo}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-abyss text-xs font-bold border border-amber-600/30 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-white/90 hover:bg-white text-abyss text-xs font-bold border border-amber-600/30 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset Demo
             </button>
             <Link
               href="/onboard"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-abyss hover:bg-petroleum-900 text-track-300 text-xs font-extrabold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-lg bg-abyss hover:bg-petroleum-900 text-track-300 text-xs font-extrabold transition-colors"
             >
               Launch My Race (₱0 Upfront)
             </Link>
