@@ -1287,8 +1287,10 @@ export function EventRegistrationClient({
                               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-track-600"
                             >
                               {event.shirt_sizes.map((s) => {
-                                const cap =
+                                const explicitCap =
                                   event.finisher_shirt_stock?.[s.size_code] ?? 0;
+                                const cap =
+                                  explicitCap > 0 ? explicitCap : s.stock_cap;
                                 const used =
                                   extraAvail.finisher_shirt?.[s.size_code] ?? 0;
                                 const remaining = cap > 0 ? Math.max(0, cap - used) : null;

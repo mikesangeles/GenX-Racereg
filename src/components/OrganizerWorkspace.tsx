@@ -1040,8 +1040,28 @@ export function OrganizerWorkspace({
                               {reg.category_name}
                             </p>
                             <p className="text-xs text-slate-600">
-                              Singlet: <span className="font-bold">{reg.shirt_size_code}</span>
+                              {activeEvent.singlet_enabled === false &&
+                              activeEvent.finisher_shirt_enabled !== false
+                                ? "Finisher Shirt"
+                                : "Singlet"}
+                              : <span className="font-bold">{reg.shirt_size_code}</span>
                             </p>
+                            {activeEvent.singlet_enabled !== false &&
+                              activeEvent.finisher_shirt_enabled !== false &&
+                              reg.finisher_shirt_size && (
+                                <p className="text-xs text-slate-600">
+                                  Finisher:{" "}
+                                  <span
+                                    className={`font-bold ${
+                                      reg.finisher_shirt_size !== reg.shirt_size_code
+                                        ? "text-amber-700"
+                                        : ""
+                                    }`}
+                                  >
+                                    {reg.finisher_shirt_size}
+                                  </span>
+                                </p>
+                              )}
                           </td>
                           <td className="py-3 px-4 tabular-nums">
                             <p className="font-bold text-slate-900">
@@ -1123,10 +1143,31 @@ export function OrganizerWorkspace({
                             {reg.full_name}
                           </p>
                           <p className="text-xs text-slate-500 tabular-nums">
-                            {reg.registration_code} · {reg.category_name} · Singlet{" "}
+                            {reg.registration_code} · {reg.category_name} ·{" "}
+                            {activeEvent.singlet_enabled === false &&
+                            activeEvent.finisher_shirt_enabled !== false
+                              ? "Finisher Shirt"
+                              : "Singlet"}{" "}
                             <span className="font-bold text-slate-800">
                               {reg.shirt_size_code}
                             </span>
+                            {activeEvent.singlet_enabled !== false &&
+                              activeEvent.finisher_shirt_enabled !== false &&
+                              reg.finisher_shirt_size && (
+                                <>
+                                  {" "}
+                                  · Finisher{" "}
+                                  <span
+                                    className={`font-bold ${
+                                      reg.finisher_shirt_size !== reg.shirt_size_code
+                                        ? "text-amber-700"
+                                        : "text-slate-800"
+                                    }`}
+                                  >
+                                    {reg.finisher_shirt_size}
+                                  </span>
+                                </>
+                              )}
                           </p>
                         </div>
                         <span
@@ -1359,7 +1400,10 @@ export function OrganizerWorkspace({
 
           <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4">
             <h3 className="font-display font-bold text-2xl text-slate-900">
-              Singlet / Shirt Stock Limits
+              {activeEvent.singlet_enabled === false &&
+              activeEvent.finisher_shirt_enabled !== false
+                ? "Finisher Shirt Stock Limits"
+                : "Singlet / Shirt Stock Limits"}
             </h3>
             <div className="space-y-3">
               {activeEvent.shirt_sizes.map((shirt) => {
@@ -1403,6 +1447,69 @@ export function OrganizerWorkspace({
               })}
             </div>
           </div>
+
+          {activeEvent.singlet_enabled !== false &&
+            activeEvent.finisher_shirt_enabled !== false && (
+              <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-4 lg:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display font-bold text-2xl text-slate-900">
+                    Finisher Shirt Stock Limits
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-paper-100 border border-paper-200 text-slate-700">
+                    {Object.values(activeEvent.finisher_shirt_stock ?? {}).some(
+                      (v) => v > 0
+                    )
+                      ? "Separate Caps · Auto-locks when full"
+                      : "Shared Caps · Auto-locks when full"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+                  {activeEvent.shirt_sizes.map((shirt) => {
+                    const explicitCap =
+                      activeEvent.finisher_shirt_stock?.[shirt.size_code] ?? 0;
+                    const cap = explicitCap > 0 ? explicitCap : shirt.stock_cap;
+                    const used = registrations.filter(
+                      (r) =>
+                        (r.status === "pending" || r.status === "approved") &&
+                        r.finisher_shirt_size === shirt.size_code
+                    ).length;
+                    const remaining = Math.max(0, cap - used);
+                    const pct =
+                      cap > 0
+                        ? Math.min(100, Math.round((used / cap) * 100))
+                        : 100;
+
+                    return (
+                      <div key={shirt.id} className="space-y-1.5">
+                        <div className="flex justify-between text-sm tabular-nums">
+                          <span className="font-semibold text-slate-900">
+                            {shirt.size_code} · {shirt.size_label}
+                          </span>
+                          <span
+                            className={
+                              remaining <= 0
+                                ? "font-bold text-rose-700"
+                                : "text-slate-600"
+                            }
+                          >
+                            {used} / {cap} (
+                            {remaining <= 0 ? "Sold out" : `${remaining} left`})
+                          </span>
+                        </div>
+                        <div className="h-2.5 rounded-full bg-paper-100 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              remaining <= 0 ? "bg-rose-600" : "bg-track-600"
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
         </div>
       )}
 
@@ -1514,11 +1621,33 @@ export function OrganizerWorkspace({
                     </span>
                   </p>
                   <p>
-                    Singlet Size:{" "}
+                    {activeEvent.singlet_enabled === false &&
+                    activeEvent.finisher_shirt_enabled !== false
+                      ? "Finisher Shirt Size"
+                      : "Singlet Size"}
+                    :{" "}
                     <span className="font-semibold text-slate-900">
                       {inspectReg.shirt_size_code}
                     </span>
                   </p>
+                  {activeEvent.singlet_enabled !== false &&
+                    activeEvent.finisher_shirt_enabled !== false &&
+                    inspectReg.finisher_shirt_size && (
+                      <p className="flex flex-wrap items-center gap-1.5">
+                        <span>
+                          Finisher Shirt Size:{" "}
+                          <span className="font-semibold text-slate-900">
+                            {inspectReg.finisher_shirt_size}
+                          </span>
+                        </span>
+                        {inspectReg.finisher_shirt_size !==
+                          inspectReg.shirt_size_code && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wide">
+                            Different from singlet
+                          </span>
+                        )}
+                      </p>
+                    )}
                   <p>
                     Claiming:{" "}
                     <span className="font-semibold text-slate-900">
