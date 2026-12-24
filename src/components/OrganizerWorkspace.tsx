@@ -553,6 +553,28 @@ export function OrganizerWorkspace({
 
   return (
     <div className="space-y-6">
+      {/* Slim mobile-only sticky bar showing ONLY the event name / switcher */}
+      <div className="sticky top-16 z-20 md:hidden -mx-4 px-4 py-2 bg-white/95 backdrop-blur-sm border-b border-paper-200 shadow-sm">
+        {events.length > 1 ? (
+          <select
+            value={activeEvent.id}
+            onChange={(e) => setSelectedEventId(e.target.value)}
+            aria-label="Select race event"
+            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-bold text-slate-900 bg-white truncate"
+          >
+            {events.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.title}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="font-display font-bold text-lg text-slate-900 truncate">
+            {activeEvent.title}
+          </p>
+        )}
+      </div>
+
       <div
         data-tour="event-kpis"
         className="relative md:sticky md:top-16 z-20 rounded-xl sm:rounded-2xl bg-white/95 backdrop-blur-sm border border-paper-200 p-3 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-4"
@@ -563,7 +585,7 @@ export function OrganizerWorkspace({
               value={activeEvent.id}
               onChange={(e) => setSelectedEventId(e.target.value)}
               aria-label="Select race event"
-              className="w-full sm:w-auto max-w-full px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl border border-slate-300 text-sm sm:text-base font-bold text-slate-900 bg-white"
+              className="hidden md:block w-full sm:w-auto max-w-full px-3.5 py-2 rounded-xl border border-slate-300 text-base font-bold text-slate-900 bg-white"
             >
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
@@ -572,7 +594,7 @@ export function OrganizerWorkspace({
               ))}
             </select>
           ) : (
-            <h2 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 truncate">
+            <h2 className="hidden md:block font-display font-bold text-3xl text-slate-900 truncate">
               {activeEvent.title}
             </h2>
           )}
