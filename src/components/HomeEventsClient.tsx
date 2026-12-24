@@ -107,6 +107,12 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             >
               Preview Live Demo
             </Link>
+            <Link
+              href="/demo-admin"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl text-track-300 hover:text-white font-semibold text-sm underline underline-offset-4 decoration-track-400/50 hover:decoration-white transition-colors duration-150"
+            >
+              Try Organizer Demo
+            </Link>
           </div>
         </div>
       </section>
