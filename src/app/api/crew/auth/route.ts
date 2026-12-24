@@ -30,7 +30,9 @@ export async function POST(req: NextRequest) {
 
   const { data: event } = await admin
     .from("events")
-    .select("id, slug, title, event_date, venue, city, status")
+    .select(
+      "id, slug, title, event_date, venue, city, status, singlet_enabled, finisher_shirt_enabled"
+    )
     .eq("slug", eventSlug)
     .maybeSingle();
 
@@ -86,7 +88,9 @@ export async function POST(req: NextRequest) {
       title: event.title,
       event_date: event.event_date,
       venue: event.venue,
-      city: event.city
+      city: event.city,
+      singlet_enabled: event.singlet_enabled !== false,
+      finisher_shirt_enabled: event.finisher_shirt_enabled !== false
     },
     stats: {
       approved: approvedRows.length,

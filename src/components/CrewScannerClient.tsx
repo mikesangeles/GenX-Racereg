@@ -41,6 +41,8 @@ interface CrewEventInfo {
   event_date: string;
   venue: string;
   city: string;
+  singlet_enabled?: boolean;
+  finisher_shirt_enabled?: boolean;
 }
 
 interface CategoryTimer {
@@ -59,6 +61,7 @@ interface SafeRunner {
   bib_number: string | null;
   category_name: string;
   shirt_size_code: string;
+  finisher_shirt_size?: string;
   status: string;
   kit_claimed: boolean;
   kit_claimed_at: string | null;
@@ -515,6 +518,12 @@ export function CrewScannerClient() {
             </button>
           </form>
 
+          <p className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-center text-[11px] text-sky-900 leading-snug">
+            <strong>Tip:</strong> Open this link in <strong>Chrome</strong> or{" "}
+            <strong>Safari</strong> (not Messenger/Viber in-app browser) so the
+            camera scanner works smoothly. Internet connection required.
+          </p>
+
           <p className="text-center text-xs text-slate-500">
             Organizer?{" "}
             <Link
@@ -737,8 +746,8 @@ export function CrewScannerClient() {
           busy={busy}
           helperText={
             mode === "timer"
-              ? "Scans record finish time using the category's live Start Gun clock — online sync required."
-              : "Works offline on race kit claiming day with instant verification."
+              ? "Scans record finish time using the category's live Start Gun clock — online sync required. Open in Chrome/Safari (not in-app browser)."
+              : "Online sync required so all crew phones stay updated. Open in Chrome or Safari (not Messenger/Viber in-app browser) for camera scanning."
           }
           inputPlaceholder={
             mode === "timer"
@@ -860,8 +869,19 @@ export function CrewScannerClient() {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <span className="px-3 py-1 rounded-lg bg-abyss text-track-300 text-sm font-extrabold">
-                    {r.shirt_size_code}
+                    {activeEvent.singlet_enabled === false &&
+                    activeEvent.finisher_shirt_enabled !== false
+                      ? `Finisher ${r.shirt_size_code}`
+                      : r.shirt_size_code}
                   </span>
+                  {activeEvent.singlet_enabled !== false &&
+                    activeEvent.finisher_shirt_enabled !== false &&
+                    r.finisher_shirt_size &&
+                    r.finisher_shirt_size !== r.shirt_size_code && (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold">
+                        Finisher: {r.finisher_shirt_size}
+                      </span>
+                    )}
                   {r.category_name && (
                     <span className="px-2.5 py-1 rounded-lg bg-paper-100 text-slate-800 text-xs font-bold">
                       {r.category_name}
@@ -869,6 +889,32 @@ export function CrewScannerClient() {
                   )}
                 </div>
               </div>
+
+              {activeEvent.singlet_enabled !== false &&
+                activeEvent.finisher_shirt_enabled !== false &&
+                r.finisher_shirt_size && (
+                  <p className="text-xs text-slate-600">
+                    Singlet:{" "}
+                    <strong className="text-slate-900">
+                      {r.shirt_size_code}
+                    </strong>{" "}
+                    · Finisher Shirt:{" "}
+                    <strong
+                      className={
+                        r.finisher_shirt_size !== r.shirt_size_code
+                          ? "text-amber-800"
+                          : "text-slate-900"
+                      }
+                    >
+                      {r.finisher_shirt_size}
+                    </strong>
+                    {r.finisher_shirt_size !== r.shirt_size_code && (
+                      <span className="ml-1.5 text-[11px] font-bold text-amber-700">
+                        (Different sizes!)
+                      </span>
+                    )}
+                  </p>
+                )}
 
               {r.status !== "approved" ? (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm font-semibold text-amber-900 flex items-center gap-2">
@@ -891,7 +937,12 @@ export function CrewScannerClient() {
                   <PackageCheck className="w-5 h-5" />
                   {claimingId === r.id
                     ? "Releasing kit..."
-                    : `Mark Kit Claimed (${r.shirt_size_code})`}
+                    : activeEvent.singlet_enabled !== false &&
+                        activeEvent.finisher_shirt_enabled !== false &&
+                        r.finisher_shirt_size &&
+                        r.finisher_shirt_size !== r.shirt_size_code
+                      ? `Mark Kit Claimed (${r.shirt_size_code} / F: ${r.finisher_shirt_size})`
+                      : `Mark Kit Claimed (${r.shirt_size_code})`}
                 </button>
               )}
             </div>
