@@ -39,7 +39,7 @@ function defaultCategories(): UpsertCategoryInput[] {
       regular_fee_php: 650,
       slot_cap: 120,
       bib_prefix: "3K",
-      inclusions: "Event Singlet, Race Bib, Finisher Medal",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal, Finisher Shirt",
       sort_order: 1
     },
     {
@@ -49,7 +49,7 @@ function defaultCategories(): UpsertCategoryInput[] {
       regular_fee_php: 850,
       slot_cap: 200,
       bib_prefix: "5K",
-      inclusions: "Event Singlet, Race Bib, Finisher Medal, Loot Bag",
+      inclusions: "Event Singlet, Race Bib, Finisher Medal, Finisher Shirt, Loot Bag",
       sort_order: 2
     },
     {
@@ -165,8 +165,14 @@ export function EventEditorForm({
   const [eventType, setEventType] = useState<EventType>(
     initialEvent?.event_type === "virtual" ? "virtual" : "regular"
   );
+  const [singletEnabled, setSingletEnabled] = useState<boolean>(
+    initialEvent?.singlet_enabled !== false
+  );
   const [finisherShirtEnabled, setFinisherShirtEnabled] = useState<boolean>(
     initialEvent?.finisher_shirt_enabled !== false
+  );
+  const [customFinisherStock, setCustomFinisherStock] = useState<boolean>(() =>
+    Object.values(initialEvent?.finisher_shirt_stock ?? {}).some((v) => v > 0)
   );
   const [finisherShirtStock, setFinisherShirtStock] = useState<
     Record<string, number>
@@ -362,8 +368,12 @@ export function EventEditorForm({
         photo_links: photoLinks.filter((p) => p.url.trim()),
         refund_policy: refundPolicy.trim(),
         event_type: eventType,
+        singlet_enabled: singletEnabled,
         finisher_shirt_enabled: finisherShirtEnabled,
-        finisher_shirt_stock: finisherShirtStock,
+        finisher_shirt_stock:
+          singletEnabled && finisherShirtEnabled && customFinisherStock
+            ? finisherShirtStock
+            : {},
         custom_apparel_items: customApparelItems
           .filter((item) => item.label.trim())
           .map((item) => ({
@@ -1114,28 +1124,82 @@ export function EventEditorForm({
       </div>
 
       <div className="pt-4 border-t border-paper-200 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display font-bold text-2xl text-slate-900">
-            Singlet / Shirt Size Stock Caps
-          </h3>
-          <button
-            type="button"
-            onClick={() =>
-              setShirtSizes((prev) => [
-                ...prev,
-                {
-                  size_code: "3XL",
-                  size_label: "3XL (48\" chest)",
-                  stock_cap: 15,
-                  sort_order: prev.length + 1
-                }
-              ])
-            }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150"
-          >
-            <Plus className="w-4 h-4" />
-            Add size
-          </button>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display font-bold text-2xl text-slate-900">
+              {singletEnabled && finisherShirtEnabled
+                ? customFinisherStock
+                  ? "Event Singlet Size Stock Caps"
+                  : "Singlet & Finisher Shirt Stock Caps"
+                : singletEnabled
+                  ? "Event Singlet Size Stock Caps"
+                  : "Finisher Shirt Size Stock Caps"}
+            </h3>
+            <button
+              type="button"
+              onClick={() =>
+                setShirtSizes((prev) => [
+                  ...prev,
+                  {
+                    size_code: "3XL",
+                    size_label: "3XL (48\" chest)",
+                    stock_cap: 15,
+                    sort_order: prev.length + 1
+                  }
+                ])
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-semibold transition-colors duration-150"
+            >
+              <Plus className="w-4 h-4" />
+              Add size
+            </button>
+          </div>
+          <p className="text-xs text-slate-500">
+            Most PH races include both a Singlet and Finisher Shirt using the
+            same size &amp; stock counts. Toggle either one off if your race
+            only includes one.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label className="flex items-start gap-2.5 cursor-pointer rounded-xl bg-paper-50 border border-paper-200 p-3">
+              <input
+                type="checkbox"
+                checked={singletEnabled}
+                onChange={(e) => {
+                  if (!e.target.checked && !finisherShirtEnabled) return;
+                  setSingletEnabled(e.target.checked);
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
+              />
+              <span>
+                <span className="block text-sm font-bold text-slate-900">
+                  Include Event Singlet
+                </span>
+                <span className="block text-xs text-slate-500">
+                  Shows a Singlet size picker on the registration form.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 cursor-pointer rounded-xl bg-paper-50 border border-paper-200 p-3">
+              <input
+                type="checkbox"
+                checked={finisherShirtEnabled}
+                onChange={(e) => {
+                  if (!e.target.checked && !singletEnabled) return;
+                  setFinisherShirtEnabled(e.target.checked);
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
+              />
+              <span>
+                <span className="block text-sm font-bold text-slate-900">
+                  Include Finisher Shirt
+                </span>
+                <span className="block text-xs text-slate-500">
+                  Shares the same sizes &amp; stock caps by default.
+                </span>
+              </span>
+            </label>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1526,56 +1590,60 @@ export function EventEditorForm({
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 cursor-pointer rounded-xl bg-paper-50 border border-paper-200 p-3.5">
-          <input
-            type="checkbox"
-            checked={finisherShirtEnabled}
-            onChange={(e) => setFinisherShirtEnabled(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
-          />
-          <span>
-            <span className="block text-sm font-bold text-slate-900">
-              Include Finisher Shirt Size Selection (Default ON)
-            </span>
-            <span className="block text-xs text-slate-500">
-              Shows a separate Finisher Shirt size picker alongside Singlet on
-              the registration form.
-            </span>
-          </span>
-        </label>
+        {singletEnabled && finisherShirtEnabled && (
+          <div className="space-y-2.5">
+            <label className="flex items-start gap-2.5 cursor-pointer rounded-xl bg-paper-50 border border-paper-200 p-3.5">
+              <input
+                type="checkbox"
+                checked={customFinisherStock}
+                onChange={(e) => setCustomFinisherStock(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
+              />
+              <span>
+                <span className="block text-sm font-bold text-slate-900">
+                  Use separate stock caps for Finisher Shirt
+                </span>
+                <span className="block text-xs text-slate-500">
+                  Leave unchecked to keep Finisher Shirt stock synced with your
+                  Singlet stock above.
+                </span>
+              </span>
+            </label>
 
-        {finisherShirtEnabled && (
-          <div className="rounded-xl bg-paper-50 border border-paper-200 p-3.5 space-y-2">
-            <p className="text-xs font-bold text-slate-800">
-              Finisher Shirt Stock Caps (optional — blank / 0 = unlimited)
-            </p>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {shirtSizes.map((s) => (
-                <div key={s.size_code}>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                    {s.size_code}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={
-                      finisherShirtStock[s.size_code]
-                        ? finisherShirtStock[s.size_code]
-                        : ""
-                    }
-                    placeholder="∞"
-                    onChange={(e) => {
-                      const val = Math.max(0, Number(e.target.value) || 0);
-                      setFinisherShirtStock((prev) => ({
-                        ...prev,
-                        [s.size_code]: val
-                      }));
-                    }}
-                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                  />
+            {customFinisherStock && (
+              <div className="rounded-xl bg-paper-50 border border-paper-200 p-3.5 space-y-2">
+                <p className="text-xs font-bold text-slate-800">
+                  Finisher Shirt Stock Caps (optional — blank / 0 = unlimited)
+                </p>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {shirtSizes.map((s) => (
+                    <div key={s.size_code}>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        {s.size_code}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={
+                          finisherShirtStock[s.size_code]
+                            ? finisherShirtStock[s.size_code]
+                            : ""
+                        }
+                        placeholder="∞"
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setFinisherShirtStock((prev) => ({
+                            ...prev,
+                            [s.size_code]: val
+                          }));
+                        }}
+                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
