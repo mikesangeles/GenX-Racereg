@@ -13,6 +13,7 @@ interface EventQrCardProps {
   organizerName?: string;
   variant?: "light" | "dark";
   audience?: "organizer" | "runner";
+  isVirtual?: boolean;
 }
 
 function getCanonicalEventUrl(slug: string): string {
@@ -73,7 +74,8 @@ export function EventQrCard({
   city,
   organizerName,
   variant = "light",
-  audience = "organizer"
+  audience = "organizer",
+  isVirtual = false
 }: EventQrCardProps) {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [copied, setCopied] = useState(false);
@@ -256,7 +258,9 @@ export function EventQrCard({
         >
           {isRunner
             ? "Scan or share this QR code to invite friends and running buddies to register."
-            : "High-resolution (1024px) QR ready for event posters, tarpaulins, flyers, and booth displays."}
+            : isVirtual
+              ? "High-resolution (1024px) QR ready for event posters, social media, and online sharing."
+              : "High-resolution (1024px) QR ready for event posters, tarpaulins, flyers, and booth displays."}
         </p>
         <p
           className={`font-mono text-[11px] truncate ${

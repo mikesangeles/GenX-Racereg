@@ -11,6 +11,7 @@ import { buildDefaultWaiver } from "@/lib/waiver";
 interface VirtualFreeSignupCardProps {
   event: EventWithConfig;
   defaultOpen?: boolean;
+  hidePaidFormNote?: boolean;
   onOpenChange?: (open: boolean) => void;
   onRegistered: (pass: RacePassRecord) => void;
 }
@@ -18,6 +19,7 @@ interface VirtualFreeSignupCardProps {
 export function VirtualFreeSignupCard({
   event,
   defaultOpen = false,
+  hidePaidFormNote = false,
   onOpenChange,
   onRegistered
 }: VirtualFreeSignupCardProps) {
@@ -365,9 +367,11 @@ export function VirtualFreeSignupCard({
             </form>
           )}
 
-          <p className="text-[11px] text-emerald-900">
-            Want to pre-order your physical Medal or Medal + Shirt kit right now? Use the paid registration form below.
-          </p>
+          {!hidePaidFormNote && (
+            <p className="text-[11px] text-emerald-900">
+              Want to pre-order your physical Medal or Medal + Shirt kit right now? Use the paid registration form below.
+            </p>
+          )}
         </div>
       )}
     </div>

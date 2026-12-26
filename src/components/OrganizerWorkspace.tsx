@@ -45,6 +45,7 @@ import {
   formatEventDateRange,
   formatPhp,
   formatTimestamp,
+  isBillableRegistration,
   suggestNextBibNumber
 } from "@/lib/format";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -215,11 +216,25 @@ export function OrganizerWorkspace({
 
   const stats = useMemo(() => {
     const pending = registrations.filter((r) => r.status === "pending").length;
-    const approved = registrations.filter((r) => r.status === "approved").length;
+    const approvedRegs = registrations.filter((r) => r.status === "approved");
+    const approved = approvedRegs.length;
+    const billableApproved =
+      activeEvent?.event_type === "virtual"
+        ? approvedRegs.filter(isBillableRegistration).length
+        : approved;
+    const freeExemptCount = approved - billableApproved;
     const claimed = registrations.filter((r) => r.kit_claimed).length;
     const adminFee = activeEvent?.admin_fee_php ?? 20;
-    const feeDue = approved * adminFee;
-    return { pending, approved, claimed, adminFee, feeDue };
+    const feeDue = billableApproved * adminFee;
+    return {
+      pending,
+      approved,
+      billableApproved,
+      freeExemptCount,
+      claimed,
+      adminFee,
+      feeDue
+    };
   }, [registrations, activeEvent]);
 
   const filteredRegistrations = useMemo(() => {
@@ -744,26 +759,38 @@ export function OrganizerWorkspace({
             </p>
           )}
         </div>
-        <div className="rounded-2xl bg-white border border-paper-200 p-4">
-          <p className="text-xs font-medium text-slate-500">Kits Claimed</p>
-          {loading ? (
-            <div className="h-9 w-24 mt-1 rounded-lg bg-paper-200 animate-pulse" />
-          ) : (
-            <p className="font-display font-extrabold text-3xl text-track-700 tabular-nums mt-1">
-              {stats.claimed} / {stats.approved}
-            </p>
-          )}
-        </div>
+        {activeEvent.event_type !== "virtual" && (
+          <div className="rounded-2xl bg-white border border-paper-200 p-4">
+            <p className="text-xs font-medium text-slate-500">Kits Claimed</p>
+            {loading ? (
+              <div className="h-9 w-24 mt-1 rounded-lg bg-paper-200 animate-pulse" />
+            ) : (
+              <p className="font-display font-extrabold text-3xl text-track-700 tabular-nums mt-1">
+                {stats.claimed} / {stats.approved}
+              </p>
+            )}
+          </div>
+        )}
         <div className="rounded-2xl bg-abyss text-white p-4">
           <p className="text-xs text-slate-300">
-            Web Admin Fee Due ({loading ? "…" : stats.approved} ×{" "}
-            {formatPhp(stats.adminFee)})
+            Web Admin Fee Due (
+            {loading
+              ? "…"
+              : stats.freeExemptCount > 0
+                ? `${stats.billableApproved} billable × ${formatPhp(stats.adminFee)}`
+                : `${stats.approved} × ${formatPhp(stats.adminFee)}`}
+            )
           </p>
           {loading ? (
             <div className="h-9 w-24 mt-1 rounded-lg bg-petroleum-700 animate-pulse" />
           ) : (
             <p className="font-display font-extrabold text-3xl text-track-300 tabular-nums mt-1">
               {formatPhp(stats.feeDue)}
+            </p>
+          )}
+          {!loading && stats.freeExemptCount > 0 && (
+            <p className="text-[11px] text-emerald-300 mt-1">
+              {stats.freeExemptCount} Free Digital (exempt · ₱0)
             </p>
           )}
           <span
@@ -801,6 +828,7 @@ export function OrganizerWorkspace({
           eventDate={activeEvent.event_date}
           city={activeEvent.city}
           organizerName={activeEvent.organizer_name}
+          isVirtual={activeEvent.event_type === "virtual"}
         />
 
         <ResultsManager event={activeEvent} />
@@ -1028,7 +1056,9 @@ export function OrganizerWorkspace({
               <option value="all">All statuses ({registrations.length})</option>
               <option value="pending">Pending ({stats.pending})</option>
               <option value="approved">Approved ({stats.approved})</option>
-              <option value="claimed">Kit Claimed ({stats.claimed})</option>
+              {activeEvent.event_type !== "virtual" && (
+                <option value="claimed">Kit Claimed ({stats.claimed})</option>
+              )}
               <option value="rejected">Rejected</option>
             </select>
 

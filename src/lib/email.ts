@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { formatEventDate, formatPhp } from "./format";
+import { formatEventDate, formatEventDateRange, formatPhp } from "./format";
 import { sanitizeEnvValue } from "./supabase/client";
 import type { RacePassRecord } from "./types";
 
@@ -566,4 +566,155 @@ export async function sendDraftReviewNotificationEmail(params: {
 
   return { sent: true };
 }
+
+export async function sendVirtualFreeConfirmationEmail(params: {
+  toEmail: string;
+  fullName: string;
+  eventSlug: string;
+  eventTitle: string;
+  organizerName: string;
+  eventDate: string;
+  challengeStartDate?: string | null;
+  challengeEndDate?: string | null;
+  submissionGraceDays?: number | null;
+  registrationCode: string;
+  bibNumber: string;
+  categoryName: string;
+  distanceLabel: string;
+  requestOrigin?: string;
+}): Promise<{ sent: boolean; skipped?: boolean; reason?: string }> {
+  const cfg = getGmailConfig();
+  if (!cfg.configured) {
+    return {
+      sent: false,
+      skipped: true,
+      reason: "RESEND_API_KEY or Gmail SMTP credentials not configured."
+    };
+  }
+
+  const siteUrl = getBaseSiteUrl(params.requestOrigin);
+  const passUrl = `${siteUrl}/pass`;
+  const leaderboardUrl = `${siteUrl}/r/${params.eventSlug}/leaderboard`;
+  const dateRange = formatEventDateRange({
+    event_type: "virtual",
+    event_date: params.eventDate,
+    challenge_start_date: params.challengeStartDate,
+    challenge_end_date: params.challengeEndDate
+  });
+  const graceDays = params.submissionGraceDays ?? 3;
+  const runWindowText = `${dateRange} (+${graceDays} grace ${
+    graceDays === 1 ? "day" : "days"
+  } to submit final run proofs)`;
+
+  const subject = `You're in! ${params.eventTitle} — E-Bib ${params.bibNumber}`;
+
+  const html = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#F5F8FA;padding:24px 12px;color:#0F172A;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #D5E2EA;border-radius:16px;overflow:hidden;">
+      <div style="background:#04151E;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#7CEEF2;">Virtual Run Confirmed · FREE Digital Entry</div>
+        <div style="font-size:22px;font-weight:800;margin-top:6px;">${escapeHtml(
+          params.eventTitle
+        )}</div>
+        <div style="font-size:13px;color:#CBD5E1;margin-top:4px;">${escapeHtml(
+          runWindowText
+        )}</div>
+      </div>
+      <div style="padding:24px;">
+        <p style="font-size:15px;line-height:1.5;margin:0 0 14px;">
+          Hi <strong>${escapeHtml(params.fullName)}</strong>,
+        </p>
+        <p style="font-size:14px;line-height:1.6;color:#334155;margin:0 0 18px;">
+          You&apos;re officially registered for <strong>${escapeHtml(
+            params.eventTitle
+          )}</strong>! Your Free Digital entry is auto-approved — no GCash payment is required.
+        </p>
+        <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:16px;margin:0 0 18px;">
+          <table style="width:100%;border-collapse:collapse;font-size:14px;">
+            <tr>
+              <td style="padding:4px 0;color:#475569;">E-Bib Number</td>
+              <td style="padding:4px 0;text-align:right;font-weight:800;color:#065F46;font-family:monospace;">${escapeHtml(
+                params.bibNumber
+              )}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#475569;">Registration Code</td>
+              <td style="padding:4px 0;text-align:right;font-weight:800;color:#0F172A;font-family:monospace;">${escapeHtml(
+                params.registrationCode
+              )}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#475569;">Category</td>
+              <td style="padding:4px 0;text-align:right;font-weight:700;color:#0F172A;">${escapeHtml(
+                params.categoryName
+              )} (${escapeHtml(params.distanceLabel)})</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#475569;">Run Window</td>
+              <td style="padding:4px 0;text-align:right;font-weight:600;color:#0F172A;">${escapeHtml(
+                runWindowText
+              )}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#475569;">Amount Paid</td>
+              <td style="padding:4px 0;text-align:right;font-weight:800;color:#065F46;">FREE (₱0)</td>
+            </tr>
+          </table>
+        </div>
+        <p style="font-size:13px;line-height:1.5;color:#334155;margin:0 0 16px;">
+          Run or walk anywhere using <strong>Strava, Garmin, Nike Run Club, Apple Health, or treadmill</strong>. Use your Registration Code (<strong>${escapeHtml(
+            params.registrationCode
+          )}</strong>) on your Race Pass portal to upload proof screenshots, track your verified KM, and unlock your Digital Finisher Badge &amp; E-Certificate.
+        </p>
+        <div style="text-align:center;margin:20px 0 12px;">
+          <a href="${escapeHtml(
+            passUrl
+          )}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#04151E;color:#4AE3E8;font-size:14px;font-weight:700;text-decoration:none;">Open My Race Pass &amp; Upload Runs</a>
+        </div>
+        <div style="text-align:center;margin:0 0 18px;">
+          <a href="${escapeHtml(
+            leaderboardUrl
+          )}" style="font-size:13px;font-weight:700;color:#4338CA;text-decoration:underline;">View Public Leaderboard →</a>
+        </div>
+        <p style="font-size:12px;color:#64748B;line-height:1.5;margin:14px 0 0;border-top:1px solid #E2E8F0;padding-top:12px;">
+          Good luck &amp; run safe! — ${escapeHtml(params.organizerName)}<br/>
+          Questions? Email <a href="mailto:hello@genxrunning.com" style="color:#0F172A;">hello@genxrunning.com</a>
+        </p>
+      </div>
+    </div>
+  </div>`;
+
+  const text = [
+    `You're in! ${params.eventTitle} — E-Bib ${params.bibNumber}`,
+    "",
+    `Hi ${params.fullName},`,
+    "",
+    `Your Free Digital entry for ${params.eventTitle} is auto-approved!`,
+    "",
+    `E-Bib Number: ${params.bibNumber}`,
+    `Registration Code: ${params.registrationCode}`,
+    `Category: ${params.categoryName} (${params.distanceLabel})`,
+    `Run Window: ${runWindowText}`,
+    `Amount Paid: FREE (₱0)`,
+    "",
+    `Upload your Strava / Garmin / NRC / Apple Health / treadmill proof screenshots in /pass:`,
+    passUrl,
+    "",
+    `Public Leaderboard:`,
+    leaderboardUrl,
+    "",
+    `Good luck & run safe! — ${params.organizerName}`,
+    `Support: hello@genxrunning.com`
+  ].join("\n");
+
+  await sendEmailMessage({
+    to: params.toEmail,
+    subject,
+    text,
+    html
+  });
+
+  return { sent: true };
+}
+
 

@@ -1018,6 +1018,7 @@ export function EventRegistrationClient({
               <VirtualFreeSignupCard
                 event={event}
                 defaultOpen={isAllFreeVirtual && event.status === "published"}
+                hidePaidFormNote={isAllFreeVirtual || freeFormOpen}
                 onOpenChange={setFreeFormOpen}
                 onRegistered={(pass) => {
                   setCreatedPasses([pass]);
