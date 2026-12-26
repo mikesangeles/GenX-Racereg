@@ -95,25 +95,31 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
             Branded race pages, direct GCash payments with zero gateway cuts, live singlet stock limits, and QR race-kit claiming for community runs.
           </p>
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-3">
             <Link
               href="/onboard"
-              className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-base transition-colors duration-150"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-base transition-colors duration-150"
             >
               Submit Race Details &amp; Assets
               <ArrowRight className="w-5 h-5" />
             </Link>
             <Link
               href="/r/genx-fun-run-2027-demo-6ja"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-600/80 text-slate-200 hover:text-white hover:border-track-400 font-semibold text-sm transition-colors duration-150"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-600/80 text-slate-200 hover:text-white hover:border-track-400 font-semibold text-sm transition-colors duration-150"
             >
-              Preview Live Demo
+              Preview Regular Demo
+            </Link>
+            <Link
+              href="/r/gen-x-virtual-run-demo-l46"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-indigo-400/60 text-indigo-100 hover:text-white hover:border-indigo-300 hover:bg-indigo-500/20 font-semibold text-sm transition-colors duration-150"
+            >
+              Preview Virtual Demo
             </Link>
             <Link
               href="/demo-admin"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl text-track-300 hover:text-white font-semibold text-sm underline underline-offset-4 decoration-track-400/50 hover:decoration-white transition-colors duration-150"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl text-track-300 hover:text-white font-semibold text-sm underline underline-offset-4 decoration-track-400/50 hover:decoration-white transition-colors duration-150"
             >
-              Try Organizer Demo
+              Try Interactive Admin Demo
             </Link>
           </div>
         </div>

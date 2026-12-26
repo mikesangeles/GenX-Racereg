@@ -28,6 +28,10 @@ import { useEffect, useMemo, useState } from "react";
 import { buildDefaultWaiver } from "@/lib/waiver";
 import { VirtualFreeSignupCard } from "@/components/VirtualFreeSignupCard";
 import {
+  SHIPPING_REGIONS,
+  getShippingRateForRegion
+} from "@/lib/virtual";
+import {
   getEventAvailability,
   getExtraApparelAvailability,
   getEventBySlug,
@@ -352,19 +356,6 @@ export function EventRegistrationClient({
     };
   });
 
-  const organizerAbsorbsFee = Boolean(event.organizer_absorbs_admin_fee);
-  const totalAdminFeePhp = organizerAbsorbsFee
-    ? 0
-    : event.admin_fee_php * runners.length;
-  const shippingFeePhp =
-    event.shipping_enabled && claimingMethod === "shipping"
-      ? (event.shipping_fee_php ?? 0)
-      : 0;
-  const totalFeePhp = totalRaceFeesPhp + totalAdminFeePhp + shippingFeePhp;
-  const isFreeVirtualTotal =
-    event.event_type === "virtual" && totalFeePhp === 0;
-  const hasApparel =
-    event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
   const isAllFreeVirtual =
     event.event_type === "virtual" &&
     event.allow_free_digital_tier !== false &&
@@ -372,7 +363,33 @@ export function EventRegistrationClient({
     event.categories.every(
       (c) => getActiveCategoryPrice(c, event.early_bird_until).feePhp === 0
     );
-  const waiverStepNum = event.shipping_enabled ? 3 : 2;
+  const isHybridVirtual = event.event_type === "virtual" && !isAllFreeVirtual;
+  const paidVirtualRunnersCount = runnerPricing.filter(
+    (rp) => rp.finalRaceFee > 0
+  ).length;
+  const isSelectedVirtualFree =
+    isHybridVirtual && paidVirtualRunnersCount === 0;
+
+  const organizerAbsorbsFee = Boolean(event.organizer_absorbs_admin_fee);
+  const totalAdminFeePhp = organizerAbsorbsFee
+    ? 0
+    : event.event_type === "virtual"
+    ? event.admin_fee_php * paidVirtualRunnersCount
+    : event.admin_fee_php * runners.length;
+  const shippingFeePhp = isHybridVirtual
+    ? isSelectedVirtualFree
+      ? 0
+      : getShippingRateForRegion(event.shipping_rates_json, shippingRegion)
+    : event.shipping_enabled && claimingMethod === "shipping"
+    ? (event.shipping_fee_php ?? 0)
+    : 0;
+  const totalFeePhp = totalRaceFeesPhp + totalAdminFeePhp + shippingFeePhp;
+  const isFreeVirtualTotal =
+    event.event_type === "virtual" && totalFeePhp === 0;
+  const hasApparel =
+    event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
+  const waiverStepNum =
+    event.shipping_enabled && !isSelectedVirtualFree ? 3 : 2;
   const paymentStepNum = waiverStepNum + 1;
   const anyUploadingDiscount = runners.some((r) => r.uploading_discount);
 
@@ -1220,20 +1237,91 @@ export function EventRegistrationClient({
                     </div>
 
                     {/* Primary Shirt Size (Singlet, or Finisher Shirt when Singlet is toggled off) */}
-                    {(event.singlet_enabled !== false ||
-                      event.finisher_shirt_enabled !== false) && (
+                    {(() => {
+                      const selectedCat = event.categories.find(
+                        (c) => c.id === r.category_id
+                      );
+                      const apparelEnabled =
+                        event.singlet_enabled !== false ||
+                        event.finisher_shirt_enabled !== false;
+                      const catIncludesShirt =
+                        event.event_type !== "virtual" ||
+                        Boolean(
+                          selectedCat &&
+                            (/shirt|singlet/i.test(selectedCat.inclusions || "") ||
+                              /shirt/i.test(selectedCat.name || ""))
+                        );
+                      if (!apparelEnabled || !catIncludesShirt) return null;
+                      return (
                     <div className="pt-1 space-y-2.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-slate-900">
                           {event.singlet_enabled === false &&
                           event.finisher_shirt_enabled !== false
                             ? "Finisher Shirt Size"
                             : "Event Singlet Size"}
                         </p>
-                        <p className="text-xs text-slate-500">
-                          Live inventory per size
-                        </p>
+                        <div className="flex items-center gap-3">
+                          {event.event_type === "virtual" && (
+                            <button
+                              type="button"
+                              onClick={() => setShowShirtChart((v) => !v)}
+                              className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline underline-offset-2"
+                            >
+                              {showShirtChart
+                                ? "Hide Size Chart"
+                                : "Standard PH Size Chart (in)"}
+                            </button>
+                          )}
+                          <p className="text-xs text-slate-500">
+                            Live inventory per size
+                          </p>
+                        </div>
                       </div>
+
+                      {event.event_type === "virtual" && showShirtChart && (
+                        <div className="rounded-xl bg-paper-50 border border-paper-200 p-3 text-xs space-y-2 overflow-x-auto">
+                          <p className="font-bold text-slate-800">
+                            Standard PH Unisex Dri-Fit Size Chart (inches)
+                          </p>
+                          <table className="w-full text-left tabular-nums">
+                            <thead className="text-slate-500 border-b border-paper-200">
+                              <tr>
+                                <th className="py-1 pr-3 font-semibold">Size</th>
+                                <th className="py-1 px-2 font-semibold">XS</th>
+                                <th className="py-1 px-2 font-semibold">S</th>
+                                <th className="py-1 px-2 font-semibold">M</th>
+                                <th className="py-1 px-2 font-semibold">L</th>
+                                <th className="py-1 px-2 font-semibold">XL</th>
+                                <th className="py-1 pl-2 font-semibold">2XL</th>
+                              </tr>
+                            </thead>
+                            <tbody className="text-slate-700 divide-y divide-paper-200">
+                              <tr>
+                                <td className="py-1 pr-3 font-semibold">Chest</td>
+                                <td className="py-1 px-2">18&quot;</td>
+                                <td className="py-1 px-2">19&quot;</td>
+                                <td className="py-1 px-2">20&quot;</td>
+                                <td className="py-1 px-2">21&quot;</td>
+                                <td className="py-1 px-2">22&quot;</td>
+                                <td className="py-1 pl-2">23&quot;</td>
+                              </tr>
+                              <tr>
+                                <td className="py-1 pr-3 font-semibold">Length</td>
+                                <td className="py-1 px-2">25&quot;</td>
+                                <td className="py-1 px-2">26&quot;</td>
+                                <td className="py-1 px-2">27&quot;</td>
+                                <td className="py-1 px-2">28&quot;</td>
+                                <td className="py-1 px-2">29&quot;</td>
+                                <td className="py-1 pl-2">30&quot;</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <p className="text-[11px] text-slate-500">
+                            Standard Asian/PH flat-lay reference (±0.5&quot; tolerance).
+                          </p>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                         {event.shirt_sizes.map((shirt) => {
@@ -1285,7 +1373,8 @@ export function EventRegistrationClient({
                         })}
                       </div>
                     </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Finisher Shirt Size (Default ON when both enabled & category includes it) & Custom Apparel Items */}
                     {(() => {
@@ -1661,72 +1750,122 @@ export function EventRegistrationClient({
               </button>
             </div>
 
-            {event.shipping_enabled && (
+            {event.shipping_enabled && !isSelectedVirtualFree && (
               <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-4">
                 <div className="flex items-center gap-2">
                   <Truck className="w-5 h-5 text-track-700" />
                   <h2 className="font-display font-bold text-2xl text-slate-900">
-                    {event.event_type === "virtual" ? "2. Race-Kit Delivery (Default: Shipping)" : "2. Race-Kit Claiming Method"}
+                    {isHybridVirtual
+                      ? "2. Finisher Kit Shipping Region"
+                      : "2. Race-Kit Claiming Method"}
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label
-                    className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
-                      claimingMethod === "pickup"
-                        ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
-                        : "bg-white border-paper-200 hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="claiming_method"
-                      checked={claimingMethod === "pickup"}
-                      onChange={() => setClaimingMethod("pickup")}
-                      className="sr-only"
-                    />
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900">
-                        {event.event_type === "virtual" ? "Local Pickup (Optional)" : "Booth Pickup"}
-                      </span>
-                      <span className="font-extrabold text-emerald-700">
-                        ₱0
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1">
-                      {event.event_type === "virtual" ? "Only if arranged directly with the organizer." : "Claim your bib & singlet in person at the event claiming booth."}
+                {isHybridVirtual ? (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-600">
+                      Physical finisher kits are shipped nationwide. Select your
+                      delivery region below:
                     </p>
-                  </label>
-
-                  <label
-                    className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
-                      claimingMethod === "shipping"
-                        ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
-                        : "bg-white border-paper-200 hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="claiming_method"
-                      checked={claimingMethod === "shipping"}
-                      onChange={() => setClaimingMethod("shipping")}
-                      className="sr-only"
-                    />
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900">
-                        Ship Race Kit
-                      </span>
-                      <span className="font-extrabold text-slate-900 tabular-nums">
-                        +{formatPhp((event.shipping_fee_php ?? 0))}
-                      </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      {SHIPPING_REGIONS.map((region) => {
+                        const rate = getShippingRateForRegion(
+                          event.shipping_rates_json,
+                          region
+                        );
+                        const active = shippingRegion === region;
+                        return (
+                          <label
+                            key={region}
+                            className={`rounded-xl border p-3 text-center cursor-pointer transition-colors duration-150 ${
+                              active
+                                ? "bg-indigo-600 text-white border-indigo-600 ring-1 ring-indigo-600"
+                                : "bg-white border-paper-200 text-slate-900 hover:border-indigo-300"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="virtual_shipping_region"
+                              value={region}
+                              checked={active}
+                              onChange={() => setShippingRegion(region)}
+                              className="sr-only"
+                            />
+                            <span className="block text-xs font-bold">
+                              {region}
+                            </span>
+                            <span
+                              className={`block text-sm font-extrabold mt-0.5 tabular-nums ${
+                                active ? "text-white" : "text-indigo-700"
+                              }`}
+                            >
+                              {formatPhp(rate)}
+                            </span>
+                          </label>
+                        );
+                      })}
                     </div>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Flat shipping fee for your entire registration/group.
-                    </p>
-                  </label>
-                </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label
+                      className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
+                        claimingMethod === "pickup"
+                          ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
+                          : "bg-white border-paper-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="claiming_method"
+                        checked={claimingMethod === "pickup"}
+                        onChange={() => setClaimingMethod("pickup")}
+                        className="sr-only"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900">
+                          Booth Pickup
+                        </span>
+                        <span className="font-extrabold text-emerald-700">
+                          ₱0
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Claim your bib &amp; singlet in person at the event
+                        claiming booth.
+                      </p>
+                    </label>
 
-                {claimingMethod === "shipping" && (
+                    <label
+                      className={`rounded-xl border p-4 cursor-pointer transition-colors duration-150 ${
+                        claimingMethod === "shipping"
+                          ? "bg-track-300/15 border-track-600 ring-1 ring-track-600"
+                          : "bg-white border-paper-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="claiming_method"
+                        checked={claimingMethod === "shipping"}
+                        onChange={() => setClaimingMethod("shipping")}
+                        className="sr-only"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900">
+                          Ship Race Kit
+                        </span>
+                        <span className="font-extrabold text-slate-900 tabular-nums">
+                          +{formatPhp(event.shipping_fee_php ?? 0)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Flat shipping fee for your entire registration/group.
+                      </p>
+                    </label>
+                  </div>
+                )}
+
+                {(isHybridVirtual || claimingMethod === "shipping") && (
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       Complete Delivery Address &amp; Landmark *
