@@ -465,6 +465,16 @@ export interface CertificateQrConfig {
   sizePct: number;
 }
 
+export interface CertificatePhotoConfig {
+  enabled: boolean;
+  x: number;
+  y: number;
+  sizePct: number;
+  shape: "circle" | "rounded" | "square";
+  borderColor: string;
+  borderWidth: number;
+}
+
 export interface CertificateLayout {
   runner_name: CertificateFieldConfig;
   category_distance: CertificateFieldConfig;
@@ -473,6 +483,7 @@ export interface CertificateLayout {
   completion_date: CertificateFieldConfig;
   bib_code: CertificateFieldConfig;
   qr_code: CertificateQrConfig;
+  runner_photo?: CertificatePhotoConfig;
 }
 
 export interface UserProfile {

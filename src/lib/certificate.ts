@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import type {
   CertificateFieldConfig,
   CertificateLayout,
+  CertificatePhotoConfig,
   CertificateQrConfig,
   CertificateTextFieldKey
 } from "./types";
@@ -108,6 +109,15 @@ export const DEFAULT_CERTIFICATE_LAYOUT: CertificateLayout = {
     x: 90,
     y: 84,
     sizePct: 9
+  },
+  runner_photo: {
+    enabled: false,
+    x: 16,
+    y: 50,
+    sizePct: 16,
+    shape: "circle",
+    borderColor: "#0E7490",
+    borderWidth: 6
   }
 };
 
@@ -180,6 +190,35 @@ export function normalizeCertificateLayout(raw: unknown): CertificateLayout {
     sizePct: clamp(rawQr.sizePct, 3, 25, DEFAULT_CERTIFICATE_LAYOUT.qr_code.sizePct)
   };
 
+  const defaultPhoto = DEFAULT_CERTIFICATE_LAYOUT.runner_photo!;
+  const rawPhoto = (
+    obj.runner_photo && typeof obj.runner_photo === "object"
+      ? obj.runner_photo
+      : {}
+  ) as Partial<CertificatePhotoConfig>;
+  const shape =
+    rawPhoto.shape === "circle" ||
+    rawPhoto.shape === "rounded" ||
+    rawPhoto.shape === "square"
+      ? rawPhoto.shape
+      : defaultPhoto.shape;
+  const runner_photo: CertificatePhotoConfig = {
+    enabled:
+      typeof rawPhoto.enabled === "boolean"
+        ? rawPhoto.enabled
+        : defaultPhoto.enabled,
+    x: clamp(rawPhoto.x, 0, 100, defaultPhoto.x),
+    y: clamp(rawPhoto.y, 0, 100, defaultPhoto.y),
+    sizePct: clamp(rawPhoto.sizePct, 5, 45, defaultPhoto.sizePct),
+    shape,
+    borderColor:
+      typeof rawPhoto.borderColor === "string" &&
+      /^#[0-9a-fA-F]{3,8}$/.test(rawPhoto.borderColor.trim())
+        ? rawPhoto.borderColor.trim()
+        : defaultPhoto.borderColor,
+    borderWidth: clamp(rawPhoto.borderWidth, 0, 32, defaultPhoto.borderWidth)
+  };
+
   return {
     runner_name: normalizeTextField(
       obj.runner_name,
@@ -205,7 +244,8 @@ export function normalizeCertificateLayout(raw: unknown): CertificateLayout {
       obj.bib_code,
       DEFAULT_CERTIFICATE_LAYOUT.bib_code
     ),
-    qr_code
+    qr_code,
+    runner_photo
   };
 }
 
@@ -252,14 +292,51 @@ function getCanvasFontFamily(): string {
   return 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 }
 
+function tracePhotoShape(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  shape: CertificatePhotoConfig["shape"]
+) {
+  ctx.beginPath();
+  if (shape === "circle") {
+    ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+  } else if (shape === "rounded") {
+    const r = size * 0.14;
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + size - r, y);
+    ctx.quadraticCurveTo(x + size, y, x + size, y + r);
+    ctx.lineTo(x + size, y + size - r);
+    ctx.quadraticCurveTo(x + size, y + size, x + size - r, y + size);
+    ctx.lineTo(x + r, y + size);
+    ctx.quadraticCurveTo(x, y + size, x, y + size - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+  } else {
+    ctx.rect(x, y, size, size);
+  }
+  ctx.closePath();
+}
+
 export async function drawCertificateToCanvas(params: {
   canvas: HTMLCanvasElement;
   templateImage: HTMLImageElement;
   layout: CertificateLayout;
   data: CertificateRenderData;
   qrUrl?: string;
+  runnerPhoto?: HTMLImageElement | null;
+  drawPhotoPlaceholder?: boolean;
 }): Promise<void> {
-  const { canvas, templateImage, layout, data, qrUrl } = params;
+  const {
+    canvas,
+    templateImage,
+    layout,
+    data,
+    qrUrl,
+    runnerPhoto = null,
+    drawPhotoPlaceholder = false
+  } = params;
   const width = templateImage.naturalWidth || templateImage.width || REFERENCE_CERT_WIDTH;
   const height = templateImage.naturalHeight || templateImage.height || 1080;
 
@@ -282,6 +359,66 @@ export async function drawCertificateToCanvas(params: {
 
   const fontFamily = getCanvasFontFamily();
   const scale = width / REFERENCE_CERT_WIDTH;
+
+  // Draw optional runner photo frame (center-cropped cover fit)
+  const photoCfg = layout.runner_photo;
+  if (photoCfg?.enabled && (runnerPhoto || drawPhotoPlaceholder)) {
+    const sizePx = Math.max(48, (photoCfg.sizePct / 100) * width);
+    const fx = (photoCfg.x / 100) * width - sizePx / 2;
+    const fy = (photoCfg.y / 100) * height - sizePx / 2;
+
+    ctx.save();
+    tracePhotoShape(ctx, fx, fy, sizePx, photoCfg.shape);
+    ctx.clip();
+
+    if (runnerPhoto) {
+      // Object-cover center crop
+      const nw = runnerPhoto.naturalWidth || runnerPhoto.width;
+      const nh = runnerPhoto.naturalHeight || runnerPhoto.height;
+      if (nw > 0 && nh > 0) {
+        const imgAspect = nw / nh;
+        let sx = 0;
+        let sy = 0;
+        let sw = nw;
+        let sh = nh;
+        if (imgAspect > 1) {
+          sw = nh;
+          sx = (nw - sw) / 2;
+        } else if (imgAspect < 1) {
+          sh = nw;
+          sy = (nh - sh) / 2;
+        }
+        ctx.drawImage(runnerPhoto, sx, sy, sw, sh, fx, fy, sizePx, sizePx);
+      }
+    } else {
+      // Preview placeholder avatar for /admin alignment
+      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+      ctx.fillRect(fx, fy, sizePx, sizePx);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+      const cx = fx + sizePx / 2;
+      ctx.beginPath();
+      ctx.arc(cx, fy + sizePx * 0.37, sizePx * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, fy + sizePx * 0.88, sizePx * 0.32, Math.PI, 0, false);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.font = `bold ${Math.max(12, Math.round(sizePx * 0.11))}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("PHOTO", cx, fy + sizePx * 0.84);
+    }
+    ctx.restore();
+
+    if (photoCfg.borderWidth > 0) {
+      ctx.save();
+      tracePhotoShape(ctx, fx, fy, sizePx, photoCfg.shape);
+      ctx.strokeStyle = photoCfg.borderColor || "#0E7490";
+      ctx.lineWidth = Math.max(1, photoCfg.borderWidth * scale);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   for (const fieldDef of CERTIFICATE_TEXT_FIELDS) {
     const cfg = layout[fieldDef.key];
