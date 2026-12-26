@@ -1096,9 +1096,7 @@ export function OnboardingIntakeClient() {
                     type="number"
                     min={0}
                     placeholder="0"
-                    value={
-                      cat.early_bird_fee_php === 0 ? "" : cat.early_bird_fee_php
-                    }
+                    value={cat.early_bird_fee_php ?? ""}
                     onChange={(e) =>
                       setCategories((prev) =>
                         prev.map((c, i) =>
@@ -1125,7 +1123,7 @@ export function OnboardingIntakeClient() {
                     type="number"
                     min={0}
                     placeholder="0"
-                    value={cat.regular_fee_php === 0 ? "" : cat.regular_fee_php}
+                    value={cat.regular_fee_php ?? ""}
                     onChange={(e) =>
                       setCategories((prev) =>
                         prev.map((c, i) =>

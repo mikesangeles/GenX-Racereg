@@ -142,7 +142,7 @@ export function VirtualFreeSignupCard({
       </div>
 
       {/* Free Digital Entry (₱0) Auto-Approved Option */}
-      {event.allow_free_digital_tier !== false && event.status === "published" && (
+      {event.allow_free_digital_tier !== false && (
         <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -158,11 +158,16 @@ export function VirtualFreeSignupCard({
             </div>
             <button
               type="button"
+              disabled={event.status !== "published"}
               onClick={() => setOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 disabled:cursor-not-allowed text-white font-extrabold text-sm shrink-0 transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              {open ? "Hide Free Form" : "Register Free (₱0)"}
+              {event.status !== "published"
+                ? "Free Entry (Draft Preview)"
+                : open
+                  ? "Hide Free Form"
+                  : "Register Free (₱0)"}
             </button>
           </div>
 

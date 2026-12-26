@@ -1096,7 +1096,7 @@ export function EventEditorForm({
               min={0}
               required
               placeholder="0"
-              value={adminFeePhp === 0 ? "" : adminFeePhp}
+              value={adminFeePhp ?? ""}
               onChange={(e) =>
                 setAdminFeePhp(
                   e.target.value === ""
@@ -1309,7 +1309,7 @@ export function EventEditorForm({
                   min={0}
                   required
                   placeholder="0"
-                  value={cat.early_bird_fee_php === 0 ? "" : cat.early_bird_fee_php}
+                  value={cat.early_bird_fee_php ?? ""}
                   onChange={(e) =>
                     setCategories((prev) =>
                       prev.map((item, i) =>
@@ -1338,7 +1338,7 @@ export function EventEditorForm({
                   min={0}
                   required
                   placeholder="0"
-                  value={cat.regular_fee_php === 0 ? "" : cat.regular_fee_php}
+                  value={cat.regular_fee_php ?? ""}
                   onChange={(e) =>
                     setCategories((prev) =>
                       prev.map((item, i) =>
