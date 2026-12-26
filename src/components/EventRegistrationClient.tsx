@@ -711,7 +711,7 @@ export function EventRegistrationClient({
   return (
     <div className="flex flex-col pb-28 sm:pb-24">
       <section className="relative bg-abyss text-white">
-        <div className="relative h-64 sm:h-96 w-full overflow-hidden bg-abyss">
+        <div className="relative aspect-[4/3] sm:aspect-auto sm:h-96 w-full overflow-hidden bg-abyss">
           <img
             src={event.poster_url || "/images/event-tagaytay-sunrise.jpg"}
             alt=""
@@ -723,9 +723,9 @@ export function EventRegistrationClient({
             alt={event.title}
             className="relative w-full h-full object-contain"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-abyss via-abyss/55 to-abyss/10" />
-          <div className="absolute bottom-0 left-0 right-0 max-w-4xl mx-auto px-4 sm:px-6 pb-6">
-            <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tight text-white leading-[0.98]">
+          <div className="hidden sm:block absolute inset-0 bg-gradient-to-t from-abyss via-abyss/55 to-abyss/10" />
+          <div className="hidden sm:block absolute bottom-0 left-0 right-0 max-w-4xl mx-auto px-6 pb-6">
+            <h1 className="font-display font-extrabold text-5xl tracking-tight text-white leading-[0.98]">
               {event.title}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-slate-200">
@@ -738,6 +738,23 @@ export function EventRegistrationClient({
                 {event.venue}, {event.city}
               </span>
             </div>
+          </div>
+        </div>
+
+        {/* Mobile-only clean title block below poster (zero overlap) */}
+        <div className="sm:hidden bg-abyss px-4 pt-3 pb-4 border-t border-petroleum-800/80">
+          <h1 className="font-display font-extrabold text-2xl tracking-tight text-white leading-tight">
+            {event.title}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-200">
+            <span className="inline-flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-track-300 shrink-0" />
+              {formatEventDateRange(event)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-track-300 shrink-0" />
+              {event.venue}, {event.city}
+            </span>
           </div>
         </div>
 

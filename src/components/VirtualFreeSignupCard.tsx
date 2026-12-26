@@ -198,22 +198,54 @@ export function VirtualFreeSignupCard({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <div className="sm:col-span-2">
+                <p className="block text-xs font-semibold text-slate-700 mb-2">
                   Target Distance *
-                </label>
-                <select
-                  required
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label="Target Distance"
+                  className={`grid gap-2.5 ${
+                    event.categories.length >= 4
+                      ? "grid-cols-2 sm:grid-cols-4"
+                      : event.categories.length === 3
+                        ? "grid-cols-1 sm:grid-cols-3"
+                        : "grid-cols-2"
+                  }`}
                 >
-                  {event.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.distance_label})
-                    </option>
-                  ))}
-                </select>
+                  {event.categories.map((c) => {
+                    const selected = categoryId === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setCategoryId(c.id)}
+                        className={`relative rounded-xl border p-3 text-left transition-all duration-150 ${
+                          selected
+                            ? "bg-white border-emerald-600 ring-2 ring-emerald-600/25 shadow-sm"
+                            : "bg-white/80 border-emerald-200 hover:border-emerald-400 hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-display font-bold text-base text-slate-900 leading-tight">
+                            {c.name}
+                          </span>
+                          {selected && (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          )}
+                        </div>
+                        <span className="block text-[11px] font-semibold text-slate-500 mt-0.5">
+                          {c.distance_label}
+                        </span>
+                        <span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wide">
+                          Free · ₱0
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {(event.singlet_enabled !== false ||
