@@ -23,6 +23,7 @@ import {
   formatSecondsToHms,
   getShippingRateForRegion,
   isPastGraceWindow,
+  parseHmsToSeconds,
   parseTargetKm
 } from "@/lib/virtual";
 import { VirtualFinisherCard } from "./VirtualFinisherCard";
@@ -401,6 +402,35 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                 onChange={(e) => setElapsedHms(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums"
               />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Format: Hours:Minutes:Seconds — e.g.{" "}
+                <span className="font-mono font-semibold text-slate-700">
+                  00:32:00
+                </span>{" "}
+                for 32 minutes.
+              </p>
+              {(() => {
+                const dist = Number.parseFloat(distanceKm);
+                const secs = parseHmsToSeconds(elapsedHms);
+                if (
+                  Number.isFinite(dist) &&
+                  dist > 0 &&
+                  dist < 15 &&
+                  secs > 10800
+                ) {
+                  return (
+                    <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1">
+                      Heads up: that&apos;s over 3 hours for a {dist} km run. Did
+                      you mean{" "}
+                      <span className="font-mono">
+                        00:{elapsedHms.trim().split(":").slice(0, 2).join(":")}
+                      </span>
+                      ?
+                    </p>
+                  );
+                }
+                return null;
+              })()}
             </div>
 
             <div>

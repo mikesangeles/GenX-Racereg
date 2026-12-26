@@ -593,7 +593,9 @@ export async function sendVirtualFreeConfirmationEmail(params: {
   }
 
   const siteUrl = getBaseSiteUrl(params.requestOrigin);
-  const passUrl = `${siteUrl}/pass`;
+  const passUrl = `${siteUrl}/pass?code=${encodeURIComponent(
+    params.registrationCode
+  )}`;
   const leaderboardUrl = `${siteUrl}/r/${params.eventSlug}/leaderboard`;
   const dateRange = formatEventDateRange({
     event_type: "virtual",
