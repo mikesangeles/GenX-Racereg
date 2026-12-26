@@ -3,7 +3,7 @@
 import { CheckCircle2, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { formatEventDate } from "@/lib/format";
+import { formatEventDate, formatPhp } from "@/lib/format";
 import type { EventWithConfig, RacePassRecord } from "@/lib/types";
 import { ALLOWED_VIRTUAL_APPS } from "@/lib/virtual";
 import { buildDefaultWaiver } from "@/lib/waiver";
@@ -399,9 +399,40 @@ export function VirtualFreeSignupCard({
             </form>
           )}
 
+          {/* Dynamic Optional Paid Upgrade & 5-Region Shipping Preview */}
+          <div className="rounded-xl bg-white/90 border border-indigo-200 px-3.5 py-2.5 text-[11px] text-slate-700 space-y-1 tabular-nums">
+            <p className="font-semibold text-indigo-950">
+              Optional Physical Kit Upgrades (after signup, via /pass):{" "}
+              <span className="font-bold">
+                Medal Only {formatPhp(Math.max(0, Number(event.medal_only_price_php ?? 595)))}
+              </span>{" "}
+              ·{" "}
+              <span className="font-bold">
+                Medal + Finisher Shirt{" "}
+                {formatPhp(Math.max(0, Number(event.medal_shirt_price_php ?? 1095)))}
+              </span>
+            </p>
+            <p className="text-slate-600">
+              <strong className="text-slate-800">Regional Shipping:</strong>{" "}
+              {(["NCR", "Luzon", "Visayas", "Mindanao", "Island"] as const)
+                .map((region) => {
+                  const rates = event.shipping_rates_json ?? {
+                    NCR: 100,
+                    Luzon: 100,
+                    Visayas: 120,
+                    Mindanao: 130,
+                    Island: 150
+                  };
+                  const rate = Number(rates[region] ?? 100);
+                  return `${region} ${formatPhp(rate)}`;
+                })
+                .join(" · ")}
+            </p>
+          </div>
+
           {!hidePaidFormNote && (
             <p className="text-[11px] text-emerald-900">
-              Register below for free (₱0) to lock in your Digital E-Bib and track your January KM progress.
+              Register below for free (₱0) to lock in your Digital E-Bib and track your challenge KM progress.
             </p>
           )}
         </div>

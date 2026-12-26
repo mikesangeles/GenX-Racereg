@@ -371,8 +371,7 @@ export function EventRegistrationClient({
     event.categories.length > 0 &&
     event.categories.every(
       (c) => getActiveCategoryPrice(c, event.early_bird_until).feePhp === 0
-    ) &&
-    (organizerAbsorbsFee || event.admin_fee_php <= 0);
+    );
   const waiverStepNum = event.shipping_enabled ? 3 : 2;
   const paymentStepNum = waiverStepNum + 1;
   const anyUploadingDiscount = runners.some((r) => r.uploading_discount);
