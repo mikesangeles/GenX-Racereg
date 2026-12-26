@@ -169,7 +169,7 @@ export function VirtualFreeSignupCard({
                 Join Free — No GCash Needed Today
               </h3>
               <p className="text-xs text-slate-700 mt-0.5">
-                Auto-approved instantly! Get your registration code, log runs in <strong>/pass</strong>, unlock your E-Certificate, and optionally upgrade to a physical Finisher Medal later.
+                Auto-approved instantly! Get your registration code, log runs in <strong>/pass</strong>, unlock your E-Certificate, and optionally upgrade to a physical Finisher Medal or Medal + Shirt Kit later.
               </p>
             </div>
             <button
@@ -363,8 +363,8 @@ export function VirtualFreeSignupCard({
                   className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600"
                 />
                 <span className="text-xs text-slate-800">
-                  <strong>Notify me when the Finisher Medal pre-order opens</strong>{" "}
-                  (Interested in the physical Finisher Medal — no commitment today).
+                  <strong>Notify me when the Finisher Kit pre-order opens</strong>{" "}
+                  (Interested in the physical Metal Medal / Finisher Shirt — no commitment today).
                 </span>
               </label>
 
@@ -401,7 +401,7 @@ export function VirtualFreeSignupCard({
 
           {!hidePaidFormNote && (
             <p className="text-[11px] text-emerald-900">
-              Want to pre-order your physical Medal or Medal + Shirt kit right now? Use the paid registration form below.
+              Register below for free (₱0) to lock in your Digital E-Bib and track your January KM progress.
             </p>
           )}
         </div>
