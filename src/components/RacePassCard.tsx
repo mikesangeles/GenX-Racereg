@@ -352,8 +352,8 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                   {isFreeDigital ? "Entry Summary" : "Payment Breakdown"}
                 </p>
                 {isFreeDigital ? (
-                  <p className="text-slate-900 font-bold tabular-nums">
-                    Entry Type: Free Digital (₱0)
+                  <p className="text-slate-700">
+                    No GCash payment required — Digital E-Bib &amp; Live Leaderboard access included.
                   </p>
                 ) : (
                   <>
@@ -433,7 +433,41 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                   Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
                 </p>
                 {pass.organizer_contact && (
-                  <p className="text-slate-600">{pass.organizer_contact}</p>
+                  <p className="text-slate-600 break-words">
+                    {pass.organizer_contact
+                      .split(/(\s*[·|,]\s*)/)
+                      .map((part, idx) => {
+                        const trimmed = part.trim();
+                        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+                          return (
+                            <a
+                              key={idx}
+                              href={`mailto:${trimmed}`}
+                              className="text-track-700 hover:underline font-medium"
+                            >
+                              {trimmed}
+                            </a>
+                          );
+                        }
+                        if (/^(https?:\/\/|www\.|fb\.com\/|facebook\.com\/)/i.test(trimmed)) {
+                          const href = /^https?:\/\//i.test(trimmed)
+                            ? trimmed
+                            : `https://${trimmed}`;
+                          return (
+                            <a
+                              key={idx}
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-track-700 hover:underline font-medium"
+                            >
+                              {trimmed}
+                            </a>
+                          );
+                        }
+                        return <span key={idx}>{part}</span>;
+                      })}
+                  </p>
                 )}
               </div>
             </div>
@@ -448,7 +482,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150"
                 >
                   <Sparkles className="w-4 h-4" />
-                  Create &ldquo;I&apos;m Running!&rdquo; Photo
+                  Create &ldquo;I&rsquo;m Running!&rdquo; Photo
                 </button>
 
                 {isVirtual && (

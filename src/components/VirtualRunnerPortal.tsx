@@ -14,8 +14,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { getEventBySlug } from "@/lib/data-service";
 import { formatPhp, formatTimestamp } from "@/lib/format";
-import type { RacePassRecord, VirtualRunLogRecord } from "@/lib/types";
+import type {
+  EntitlementImage,
+  RacePassRecord,
+  VirtualRunLogRecord
+} from "@/lib/types";
 import {
   ALLOWED_VIRTUAL_APPS,
   FULFILLMENT_STATUS_LABELS,
@@ -80,6 +85,27 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
   const [localRewardTier, setLocalRewardTier] = useState(
     pass.reward_tier || "standard"
   );
+  const [entitlementImages, setEntitlementImages] = useState<EntitlementImage[]>(
+    []
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    getEventBySlug(pass.event_slug)
+      .then((ev) => {
+        if (!cancelled && Array.isArray(ev?.entitlement_images)) {
+          setEntitlementImages(
+            ev.entitlement_images.filter((img) => Boolean(img?.image_url))
+          );
+        }
+      })
+      .catch(() => {
+        // Non-critical concept previews
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pass.event_slug]);
 
   const loadLogs = useCallback(async () => {
     setLoadingLogs(true);
@@ -124,6 +150,30 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     pass.challenge_end_date,
     pass.submission_grace_days
   );
+  const toPhDateInput = (iso?: string | null): string | undefined => {
+    if (!iso) return undefined;
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return undefined;
+    return new Date(ms).toLocaleDateString("en-CA", {
+      timeZone: "Asia/Manila"
+    });
+  };
+  const toPhShortDate = (iso?: string | null): string => {
+    if (!iso) return "";
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return "";
+    return new Date(ms).toLocaleDateString("en-PH", {
+      timeZone: "Asia/Manila",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+  };
+  const minRunDate = toPhDateInput(pass.challenge_start_date);
+  const maxRunDate = toPhDateInput(graceDeadline || pass.challenge_end_date);
+  const challengeStartLabel = toPhShortDate(pass.challenge_start_date);
+  const challengeEndLabel = toPhShortDate(pass.challenge_end_date);
+  const graceDateLabel = toPhShortDate(graceDeadline || pass.challenge_end_date);
   const [copiedGcash, setCopiedGcash] = useState(false);
 
   const preorderOpenMs = pass.upgrade_preorder_open_at
@@ -184,7 +234,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       fd.set("distance_km", distanceKm);
       fd.set("elapsed_hms", elapsedHms);
       fd.set("source_app", sourceApp);
-      fd.set("activity_url", activityUrl);
+      fd.set("activity_image_url", activityUrl);
       fd.set("is_treadmill", String(isTreadmill));
       fd.set("proof", proofFile);
 
@@ -308,7 +358,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
         <p className="text-xs text-slate-600 tabular-nums">
           {finisherVerified
             ? "Target reached and verified! Your digital finisher rewards are unlocked below."
-            : `${remainingKm.toFixed(2)} km remaining to complete your ${pass.category_name}.`}
+            : `${remainingKm.toFixed(2)} km remaining to complete your ${pass.category_name} challenge`}
           {graceDeadline && (
             <>
               {" "}
@@ -316,6 +366,21 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
             </>
           )}
         </p>
+
+        {!finisherVerified && (
+          <div className="rounded-xl bg-paper-50 border border-dashed border-paper-300 px-3.5 py-3 flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+            <div className="text-xs leading-relaxed">
+              <p className="font-bold text-slate-800">
+                E-Certificate Locked — Unlocks automatically once you reach{" "}
+                {targetKm} km verified.
+              </p>
+              <p className="text-slate-500 tabular-nums mt-0.5">
+                Current progress: {verifiedKm.toFixed(2)} / {targetKm} km verified
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Fulfillment / Tracking Banner */}
@@ -418,10 +483,22 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               <input
                 type="date"
                 required
+                min={minRunDate}
+                max={maxRunDate}
                 value={runDate}
                 onChange={(e) => setRunDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
+              {(challengeStartLabel || challengeEndLabel || graceDateLabel) && (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {challengeStartLabel && challengeEndLabel
+                    ? `Log runs completed within the challenge window (${challengeStartLabel} – ${challengeEndLabel}).`
+                    : "Log runs completed within the challenge window."}
+                  {graceDateLabel
+                    ? ` Proof uploads accepted until ${graceDateLabel}.`
+                    : ""}
+                </p>
+              )}
             </div>
 
             <div>
@@ -492,11 +569,13 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                 onChange={(e) => setSourceApp(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
               >
-                {ALLOWED_VIRTUAL_APPS.map((app) => (
-                  <option key={app} value={app}>
-                    {app}
-                  </option>
-                ))}
+                {ALLOWED_VIRTUAL_APPS.filter((app) => app !== "Treadmill").map(
+                  (app) => (
+                    <option key={app} value={app}>
+                      {app}
+                    </option>
+                  )
+                )}
               </select>
             </div>
 
@@ -609,18 +688,47 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
 
       {/* Self-Serve Upgrade to Finisher Kit Card */}
       {canUpgrade && preorderNotOpenYet ? (
-        <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 sm:p-5 space-y-2.5">
+        <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 sm:p-5 space-y-3">
           <div className="flex items-start gap-2.5">
             <ShoppingBag className="w-5 h-5 text-indigo-700 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h4 className="font-display font-bold text-xl text-indigo-950">
                 Upgrade to Physical Finisher Kit
               </h4>
-              <p className="text-xs text-indigo-900">
-                Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
-              </p>
             </div>
           </div>
+
+          {entitlementImages.length > 0 && (
+            <div className="flex flex-wrap gap-2.5">
+              {entitlementImages.map((img, idx) => (
+                <a
+                  key={`${img.image_url}-${idx}`}
+                  href={img.image_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-indigo-200 bg-white shadow-sm hover:ring-2 hover:ring-indigo-500 transition-all shrink-0"
+                  title={img.label || "View concept preview"}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.image_url}
+                    alt={img.label || "Finisher kit concept preview"}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                  {img.label && (
+                    <span className="absolute inset-x-0 bottom-0 bg-abyss/75 text-white text-[10px] font-semibold px-1 py-0.5 truncate text-center">
+                      {img.label}
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          )}
+
+          <p className="text-[11px] text-indigo-900/90">
+            Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
+          </p>
+
           <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs font-semibold text-amber-900">
             Pre-orders open{preorderOpenLabel ? ` on ${preorderOpenLabel}` : " soon"}. Keep logging your runs — GCash payment details and kit selection will appear here automatically once pre-orders launch.
           </div>
@@ -639,11 +747,39 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               <p className="text-xs text-indigo-900">
                 Lock in your physical finisher medal (or medal + shirt bundle) before pre-order closes.
               </p>
-              <p className="text-[11px] text-indigo-800/80 mt-1">
-                Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
-              </p>
             </div>
           </div>
+
+          {entitlementImages.length > 0 && (
+            <div className="flex flex-wrap gap-2.5">
+              {entitlementImages.map((img, idx) => (
+                <a
+                  key={`${img.image_url}-${idx}`}
+                  href={img.image_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-indigo-200 bg-white shadow-sm hover:ring-2 hover:ring-indigo-500 transition-all shrink-0"
+                  title={img.label || "View concept preview"}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.image_url}
+                    alt={img.label || "Finisher kit concept preview"}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                  {img.label && (
+                    <span className="absolute inset-x-0 bottom-0 bg-abyss/75 text-white text-[10px] font-semibold px-1 py-0.5 truncate text-center">
+                      {img.label}
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          )}
+
+          <p className="text-[11px] text-indigo-800/80">
+            Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
+          </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <label
