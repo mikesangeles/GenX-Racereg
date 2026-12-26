@@ -237,6 +237,8 @@ export interface EventRecord {
   medal_shirt_price_php?: number;
   certificate_template_url?: string | null;
   certificate_layout?: CertificateLayout | null;
+  ebib_template_url?: string | null;
+  ebib_layout?: EbibLayout | null;
   custom_apparel_items?: CustomApparelItem[];
   gcash_account_name: string;
   gcash_number: string;
@@ -436,7 +438,25 @@ export interface RacePassRecord {
   gcash_number?: string;
   certificate_template_url?: string | null;
   certificate_layout?: CertificateLayout | null;
+  ebib_template_url?: string | null;
+  ebib_layout?: EbibLayout | null;
   created_at: string;
+}
+
+export type EbibTextFieldKey =
+  | "bib_number"
+  | "runner_name"
+  | "category_label"
+  | "event_title"
+  | "reg_code";
+
+export interface EbibLayout {
+  bib_number: CertificateFieldConfig;
+  runner_name: CertificateFieldConfig;
+  category_label: CertificateFieldConfig;
+  event_title: CertificateFieldConfig;
+  reg_code: CertificateFieldConfig;
+  qr_code: CertificateQrConfig;
 }
 
 export type CertificateTextFieldKey =

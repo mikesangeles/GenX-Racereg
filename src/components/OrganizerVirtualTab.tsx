@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CertificateTemplateEditor } from "@/components/CertificateTemplateEditor";
+import { EbibTemplateEditor } from "@/components/EbibTemplateEditor";
 import { SignedPrivateImage } from "@/components/SignedPrivateImage";
 import { formatPhp, formatTimestamp } from "@/lib/format";
 import type {
@@ -354,6 +355,8 @@ export function OrganizerVirtualTab({
 
       {/* Custom E-Certificate Template Editor */}
       <CertificateTemplateEditor event={event} />
+
+      <EbibTemplateEditor event={event} />
 
       {/* Run-Proof Review Queue */}
       <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">

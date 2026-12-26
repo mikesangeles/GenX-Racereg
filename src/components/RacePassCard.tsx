@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   MapPin,
   Printer,
   ShieldCheck,
@@ -13,6 +14,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import {
+  drawDefaultEbibToCanvas,
+  drawEbibToCanvas,
+  loadEbibImage,
+  normalizeEbibLayout
+} from "@/lib/ebib";
 import {
   formatEventDate,
   formatEventDateRange,
@@ -32,6 +39,7 @@ interface RacePassCardProps {
 export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) {
   const [copied, setCopied] = useState(false);
   const [showSendOff, setShowSendOff] = useState(false);
+  const [downloadingEbib, setDownloadingEbib] = useState(false);
   const [origin, setOrigin] = useState("");
 
   useEffect(() => {
@@ -53,6 +61,86 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadEbib = async () => {
+    if (downloadingEbib) return;
+    setDownloadingEbib(true);
+    try {
+      const canvas = document.createElement("canvas");
+      const bibNumber = pass.bib_number || pass.registration_code;
+      const ebibData = {
+        bib_number: bibNumber,
+        runner_name: pass.full_name,
+        category_label: pass.category_name || pass.distance_label,
+        event_title: pass.event_title,
+        reg_code: pass.registration_code
+      };
+      const qrUrl =
+        origin && pass.event_slug
+          ? `${origin}/r/${pass.event_slug}/leaderboard`
+          : undefined;
+
+      if (pass.ebib_template_url) {
+        const loaded = await loadEbibImage(pass.ebib_template_url);
+        try {
+          await drawEbibToCanvas({
+            canvas,
+            templateImage: loaded.img,
+            layout: normalizeEbibLayout(pass.ebib_layout),
+            data: ebibData,
+            qrUrl
+          });
+        } finally {
+          loaded.revoke?.();
+        }
+      } else {
+        await drawDefaultEbibToCanvas({
+          canvas,
+          data: ebibData,
+          organizerName: pass.organizer_name,
+          qrUrl
+        });
+      }
+
+      const safeSlug = String(bibNumber)
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const link = document.createElement("a");
+      link.download = `genx-ebib-${safeSlug || "runner"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch {
+      // Fallback to default e-bib if custom template fails to load
+      try {
+        const fallbackCanvas = document.createElement("canvas");
+        const bibNumber = pass.bib_number || pass.registration_code;
+        await drawDefaultEbibToCanvas({
+          canvas: fallbackCanvas,
+          data: {
+            bib_number: bibNumber,
+            runner_name: pass.full_name,
+            category_label: pass.category_name || pass.distance_label,
+            event_title: pass.event_title,
+            reg_code: pass.registration_code
+          },
+          organizerName: pass.organizer_name
+        });
+        const safeSlug = String(bibNumber)
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, "-")
+          .replace(/^-|-$/g, "");
+        const link = document.createElement("a");
+        link.download = `genx-ebib-${safeSlug || "runner"}.png`;
+        link.href = fallbackCanvas.toDataURL("image/png");
+        link.click();
+      } catch {
+        // Ignore
+      }
+    } finally {
+      setDownloadingEbib(false);
+    }
   };
 
   const isVirtual = pass.event_type === "virtual";
@@ -336,6 +424,18 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                   <Sparkles className="w-4 h-4" />
                   Create &ldquo;I&apos;m Running!&rdquo; Photo
                 </button>
+
+                {isVirtual && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadEbib}
+                    disabled={downloadingEbib}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-bold transition-colors duration-150"
+                  >
+                    <Download className="w-4 h-4" />
+                    {downloadingEbib ? "Generating E-Bib…" : "Download E-Bib (PNG)"}
+                  </button>
+                )}
 
                 <button
                   type="button"
