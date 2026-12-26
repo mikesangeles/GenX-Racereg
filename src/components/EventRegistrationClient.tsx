@@ -44,6 +44,7 @@ import {
   getActiveCategoryPrice,
   isEarlyBirdActive
 } from "@/lib/format";
+import { saveRacePass } from "@/lib/saved-passes";
 import type {
   ClaimingMethod,
   DiscountType,
@@ -1021,6 +1022,7 @@ export function EventRegistrationClient({
                 hidePaidFormNote={isAllFreeVirtual || freeFormOpen}
                 onOpenChange={setFreeFormOpen}
                 onRegistered={(pass) => {
+                  saveRacePass(pass);
                   setCreatedPasses([pass]);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
