@@ -11,6 +11,18 @@ interface VirtualLeaderboardClientProps {
   rows: VirtualLeaderboardRow[];
 }
 
+function maskDisplayName(raw: string): string {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return "R***";
+  const firstChar = trimmed[0].toUpperCase();
+  return `${firstChar}***`;
+}
+
+function parseDistanceKm(label: string): number {
+  const match = String(label ?? "").match(/(\d+(?:\.\d+)?)/);
+  return match ? Number.parseFloat(match[1]) : Number.POSITIVE_INFINITY;
+}
+
 export function VirtualLeaderboardClient({
   slug,
   event,
@@ -25,7 +37,10 @@ export function VirtualLeaderboardClient({
         set.add(r.distance_label || r.category_name);
       }
     }
-    return Array.from(set);
+    return Array.from(set).sort((a, b) => {
+      const diff = parseDistanceKm(a) - parseDistanceKm(b);
+      return diff !== 0 ? diff : a.localeCompare(b);
+    });
   }, [rows]);
 
   const filtered = useMemo(() => {
@@ -125,7 +140,7 @@ export function VirtualLeaderboardClient({
                 const pct = Math.min(100, Math.round(Number(row.progress_pct)));
                 return (
                   <li
-                    key={`m-${row.display_name}-${row.rank}-${idx}`}
+                    key={`m-${maskDisplayName(row.display_name)}-${row.rank}-${idx}`}
                     className="p-4 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -135,7 +150,7 @@ export function VirtualLeaderboardClient({
                         </span>
                         <div className="min-w-0">
                           <p className="font-bold text-slate-900 text-sm truncate">
-                            {row.display_name}
+                            {maskDisplayName(row.display_name)}
                           </p>
                           <p className="text-xs text-slate-500 truncate">
                             {row.distance_label || row.category_name}
@@ -195,14 +210,14 @@ export function VirtualLeaderboardClient({
                 <tbody className="divide-y divide-paper-100">
                   {filtered.map((row, idx) => (
                     <tr
-                      key={`${row.display_name}-${row.rank}-${idx}`}
+                      key={`${maskDisplayName(row.display_name)}-${row.rank}-${idx}`}
                       className="hover:bg-paper-50/60"
                     >
                       <td className="py-3 px-4 font-display font-extrabold text-lg text-abyss tabular-nums">
                         #{idx + 1}
                       </td>
                       <td className="py-3 px-4 font-bold text-slate-900">
-                        {row.display_name}
+                        {maskDisplayName(row.display_name)}
                       </td>
                       <td className="py-3 px-4 text-slate-600">
                         {row.distance_label || row.category_name}

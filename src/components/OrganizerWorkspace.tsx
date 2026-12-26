@@ -247,7 +247,15 @@ export function OrganizerWorkspace({
     for (const r of registrations) {
       if (r.status === "rejected") continue;
       const key = r.gcash_ref_no.trim().toUpperCase();
-      if (!key) continue;
+      if (
+        !key ||
+        key === "FREE-DIGITAL" ||
+        key === "FREE" ||
+        key === "COMPLIMENTARY" ||
+        key === "COMP"
+      ) {
+        continue;
+      }
       map.set(key, (map.get(key) ?? 0) + 1);
     }
     return map;
@@ -1151,19 +1159,51 @@ export function OrganizerWorkspace({
                   <thead className="bg-paper-50 border-b border-paper-200 text-xs text-slate-600">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Runner</th>
-                      <th className="py-3 px-4 font-semibold">Distance &amp; Size</th>
-                      <th className="py-3 px-4 font-semibold">GCash Ref # &amp; Total</th>
-                      <th className="py-3 px-4 font-semibold">Bib / Status</th>
+                      <th className="py-3 px-4 font-semibold">
+                        {activeEvent.event_type === "virtual"
+                          ? "Distance & Entry Type"
+                          : "Distance & Size"}
+                      </th>
+                      <th className="py-3 px-4 font-semibold">
+                        {activeEvent.event_type === "virtual"
+                          ? "Entry / GCash Ref #"
+                          : "GCash Ref # & Total"}
+                      </th>
+                      <th className="py-3 px-4 font-semibold">
+                        {activeEvent.event_type === "virtual"
+                          ? "E-Bib / Status"
+                          : "Bib / Status"}
+                      </th>
                       <th className="py-3 px-4 font-semibold text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-paper-200">
                     {filteredRegistrations.map((reg) => {
+                      const refKey = reg.gcash_ref_no.trim().toUpperCase();
+                      const isFreeRef =
+                        !refKey ||
+                        refKey === "FREE-DIGITAL" ||
+                        refKey === "FREE" ||
+                        refKey === "COMPLIMENTARY" ||
+                        refKey === "COMP";
                       const isDupRef =
                         reg.status !== "rejected" &&
-                        (gcashRefCounts.get(
-                          reg.gcash_ref_no.trim().toUpperCase()
-                        ) ?? 0) > 1;
+                        !isFreeRef &&
+                        (gcashRefCounts.get(refKey) ?? 0) > 1;
+                      const isVirtualEvent = activeEvent.event_type === "virtual";
+                      const isFreeDigitalRow =
+                        isVirtualEvent &&
+                        (refKey === "FREE-DIGITAL" ||
+                          (reg.reward_tier === "digital_free" &&
+                            Number(reg.total_fee_php ?? 0) === 0));
+                      const virtualTierLabel =
+                        reg.reward_tier === "medal_shirt"
+                          ? "Medal + Finisher Shirt"
+                          : reg.reward_tier === "medal_only"
+                          ? "Medal Only"
+                          : isFreeDigitalRow
+                          ? "Free Digital (₱0)"
+                          : "Digital E-Bib";
                       return (
                         <tr key={reg.id} className="hover:bg-paper-50/70">
                           <td className="py-3 px-4">
@@ -1178,37 +1218,60 @@ export function OrganizerWorkspace({
                             <p className="font-semibold text-slate-900">
                               {reg.category_name}
                             </p>
-                            <p className="text-xs text-slate-600">
-                              {activeEvent.singlet_enabled === false &&
-                              activeEvent.finisher_shirt_enabled !== false
-                                ? "Finisher Shirt"
-                                : "Singlet"}
-                              : <span className="font-bold">{reg.shirt_size_code}</span>
-                            </p>
-                            {activeEvent.singlet_enabled !== false &&
-                              activeEvent.finisher_shirt_enabled !== false &&
-                              reg.finisher_shirt_size && (
+                            {isVirtualEvent ? (
+                              <p className="text-xs text-slate-600">
+                                {virtualTierLabel}
+                                {reg.finisher_shirt_size &&
+                                reg.finisher_shirt_size !== "N/A"
+                                  ? ` · Shirt: ${reg.finisher_shirt_size}`
+                                  : ""}
+                              </p>
+                            ) : (
+                              <>
                                 <p className="text-xs text-slate-600">
-                                  Finisher:{" "}
-                                  <span
-                                    className={`font-bold ${
-                                      reg.finisher_shirt_size !== reg.shirt_size_code
-                                        ? "text-amber-700"
-                                        : ""
-                                    }`}
-                                  >
-                                    {reg.finisher_shirt_size}
-                                  </span>
+                                  {activeEvent.singlet_enabled === false &&
+                                  activeEvent.finisher_shirt_enabled !== false
+                                    ? "Finisher Shirt"
+                                    : "Singlet"}
+                                  : <span className="font-bold">{reg.shirt_size_code}</span>
                                 </p>
-                              )}
+                                {activeEvent.singlet_enabled !== false &&
+                                  activeEvent.finisher_shirt_enabled !== false &&
+                                  reg.finisher_shirt_size && (
+                                    <p className="text-xs text-slate-600">
+                                      Finisher:{" "}
+                                      <span
+                                        className={`font-bold ${
+                                          reg.finisher_shirt_size !== reg.shirt_size_code
+                                            ? "text-amber-700"
+                                            : ""
+                                        }`}
+                                      >
+                                        {reg.finisher_shirt_size}
+                                      </span>
+                                    </p>
+                                  )}
+                              </>
+                            )}
                           </td>
                           <td className="py-3 px-4 tabular-nums">
-                            <p className="font-bold text-slate-900">
-                              {reg.gcash_ref_no}
-                            </p>
-                            <p className="text-xs text-slate-600">
-                              {formatPhp(reg.total_fee_php)}
-                            </p>
+                            {isFreeDigitalRow ? (
+                              <>
+                                <p className="font-bold text-indigo-800">
+                                  Free Digital
+                                </p>
+                                <p className="text-xs text-slate-600">₱0</p>
+                              </>
+                            ) : (
+                              <>
+                                <p className="font-bold text-slate-900">
+                                  {reg.gcash_ref_no}
+                                </p>
+                                <p className="text-xs text-slate-600">
+                                  {formatPhp(reg.total_fee_php)}
+                                </p>
+                              </>
+                            )}
                             {isDupRef && (
                               <p className="text-xs font-bold text-rose-700 flex items-center gap-1 mt-0.5">
                                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -1278,11 +1341,31 @@ export function OrganizerWorkspace({
 
               <div className="md:hidden divide-y divide-paper-200">
                 {filteredRegistrations.map((reg) => {
+                  const refKey = reg.gcash_ref_no.trim().toUpperCase();
+                  const isFreeRef =
+                    !refKey ||
+                    refKey === "FREE-DIGITAL" ||
+                    refKey === "FREE" ||
+                    refKey === "COMPLIMENTARY" ||
+                    refKey === "COMP";
                   const isDupRef =
                     reg.status !== "rejected" &&
-                    (gcashRefCounts.get(
-                      reg.gcash_ref_no.trim().toUpperCase()
-                    ) ?? 0) > 1;
+                    !isFreeRef &&
+                    (gcashRefCounts.get(refKey) ?? 0) > 1;
+                  const isVirtualEvent = activeEvent.event_type === "virtual";
+                  const isFreeDigitalRow =
+                    isVirtualEvent &&
+                    (refKey === "FREE-DIGITAL" ||
+                      (reg.reward_tier === "digital_free" &&
+                        Number(reg.total_fee_php ?? 0) === 0));
+                  const virtualTierLabel =
+                    reg.reward_tier === "medal_shirt"
+                      ? "Medal + Finisher Shirt"
+                      : reg.reward_tier === "medal_only"
+                      ? "Medal Only"
+                      : isFreeDigitalRow
+                      ? "Free Digital (₱0)"
+                      : "Digital E-Bib";
                   return (
                     <div key={reg.id} className="p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
@@ -1292,30 +1375,44 @@ export function OrganizerWorkspace({
                           </p>
                           <p className="text-xs text-slate-500 tabular-nums">
                             {reg.registration_code} · {reg.category_name} ·{" "}
-                            {activeEvent.singlet_enabled === false &&
-                            activeEvent.finisher_shirt_enabled !== false
-                              ? "Finisher Shirt"
-                              : "Singlet"}{" "}
-                            <span className="font-bold text-slate-800">
-                              {reg.shirt_size_code}
-                            </span>
-                            {activeEvent.singlet_enabled !== false &&
-                              activeEvent.finisher_shirt_enabled !== false &&
-                              reg.finisher_shirt_size && (
-                                <>
-                                  {" "}
-                                  · Finisher{" "}
-                                  <span
-                                    className={`font-bold ${
-                                      reg.finisher_shirt_size !== reg.shirt_size_code
-                                        ? "text-amber-700"
-                                        : "text-slate-800"
-                                    }`}
-                                  >
-                                    {reg.finisher_shirt_size}
-                                  </span>
-                                </>
-                              )}
+                            {isVirtualEvent ? (
+                              <>
+                                <span className="font-semibold text-slate-700">
+                                  {virtualTierLabel}
+                                </span>
+                                {reg.finisher_shirt_size &&
+                                reg.finisher_shirt_size !== "N/A"
+                                  ? ` · Shirt ${reg.finisher_shirt_size}`
+                                  : ""}
+                              </>
+                            ) : (
+                              <>
+                                {activeEvent.singlet_enabled === false &&
+                                activeEvent.finisher_shirt_enabled !== false
+                                  ? "Finisher Shirt"
+                                  : "Singlet"}{" "}
+                                <span className="font-bold text-slate-800">
+                                  {reg.shirt_size_code}
+                                </span>
+                                {activeEvent.singlet_enabled !== false &&
+                                  activeEvent.finisher_shirt_enabled !== false &&
+                                  reg.finisher_shirt_size && (
+                                    <>
+                                      {" "}
+                                      · Finisher{" "}
+                                      <span
+                                        className={`font-bold ${
+                                          reg.finisher_shirt_size !== reg.shirt_size_code
+                                            ? "text-amber-700"
+                                            : "text-slate-800"
+                                        }`}
+                                      >
+                                        {reg.finisher_shirt_size}
+                                      </span>
+                                    </>
+                                  )}
+                              </>
+                            )}
                           </p>
                         </div>
                         <span
@@ -1340,9 +1437,13 @@ export function OrganizerWorkspace({
                       </div>
 
                       <div className="text-xs text-slate-600 flex flex-wrap justify-between gap-2 tabular-nums">
-                        <span>Ref: {reg.gcash_ref_no}</span>
+                        <span>
+                          {isFreeDigitalRow
+                            ? "Entry: Free Digital"
+                            : `Ref: ${reg.gcash_ref_no}`}
+                        </span>
                         <span className="font-bold text-slate-900">
-                          {formatPhp(reg.total_fee_php)}
+                          {isFreeDigitalRow ? "₱0" : formatPhp(reg.total_fee_php)}
                         </span>
                       </div>
 
@@ -1359,7 +1460,7 @@ export function OrganizerWorkspace({
                           onClick={() => openInspector(reg)}
                           className="flex-1 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-900 text-xs font-semibold"
                         >
-                          Inspect Receipt
+                          {isFreeDigitalRow ? "Inspect Details" : "Inspect Receipt"}
                         </button>
                         {reg.status === "pending" && (
                           <button
@@ -1727,261 +1828,309 @@ export function OrganizerWorkspace({
               </button>
             </div>
 
-            <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-              <div className="min-w-0 w-full rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col items-center justify-center min-h-[280px]">
-                {inspectReg.receipt_url ? (
-                  <SignedPrivateImage
-                    urlOrPath={inspectReg.receipt_url}
-                    alt={`GCash receipt for ${inspectReg.full_name}`}
-                    imgClassName="block w-full h-auto min-h-[240px] max-h-[480px] object-contain rounded-lg bg-white"
-                    loadingClassName="w-full min-h-[280px] rounded-lg bg-paper-200 animate-pulse"
-                    fallbackText="Could not load private receipt screenshot. Refresh or check access permissions."
-                  />
-                ) : (
-                  <div className="py-20 text-sm text-slate-500">
-                    No receipt screenshot attached
-                  </div>
-                )}
-              </div>
+            {(() => {
+              const isVirtualInspect = activeEvent.event_type === "virtual";
+              const inspectRefKey = inspectReg.gcash_ref_no.trim().toUpperCase();
+              const isFreeDigitalInspect =
+                isVirtualInspect &&
+                (inspectRefKey === "FREE-DIGITAL" ||
+                  (inspectReg.reward_tier === "digital_free" &&
+                    Number(inspectReg.total_fee_php ?? 0) === 0));
+              const hideSingletInspect =
+                isVirtualInspect &&
+                (!inspectReg.shirt_size_code ||
+                  inspectReg.shirt_size_code === "N/A" ||
+                  (activeEvent.singlet_enabled === false &&
+                    activeEvent.finisher_shirt_enabled === false));
 
-              <div className="min-w-0 space-y-4">
-                <div className="rounded-xl bg-gcash-soft border border-blue-200 p-4 space-y-1 tabular-nums">
-                  <p className="text-xs text-gcash-dark font-semibold">
-                    Submitted GCash Reference &amp; Total
-                  </p>
-                  <p className="text-xl font-extrabold text-slate-900">
-                    {inspectReg.gcash_ref_no}
-                  </p>
-                  <p className="text-sm text-slate-700">
-                    Runner total:{" "}
-                    <span className="font-bold text-slate-900">
-                      {formatPhp(inspectReg.total_fee_php)}
-                    </span>{" "}
-                    ({formatPhp(inspectReg.race_fee_php)}
-                    {activeEvent.organizer_absorbs_admin_fee
-                      ? " · all-in"
-                      : ` + ${formatPhp(inspectReg.admin_fee_php)} admin`}
-                    {(inspectReg.shipping_fee_php ?? 0) > 0
-                      ? ` + ${formatPhp(inspectReg.shipping_fee_php ?? 0)} ship`
-                      : ""}
-                    )
-                  </p>
-                  {inspectReg.promo_free_slot && (
-                    <p className="text-xs font-bold text-emerald-700">
-                      10+1 Promo Free Race Slot (admin fee still billed)
-                    </p>
+              return (
+                <div
+                  className={`p-5 grid grid-cols-1 gap-6 items-start ${
+                    isFreeDigitalInspect ? "" : "md:grid-cols-2"
+                  }`}
+                >
+                  {!isFreeDigitalInspect && (
+                    <div className="min-w-0 w-full rounded-xl bg-paper-50 border border-paper-200 p-3 flex flex-col items-center justify-center min-h-[280px]">
+                      {inspectReg.receipt_url ? (
+                        <SignedPrivateImage
+                          urlOrPath={inspectReg.receipt_url}
+                          alt={`GCash receipt for ${inspectReg.full_name}`}
+                          imgClassName="block w-full h-auto min-h-[240px] max-h-[480px] object-contain rounded-lg bg-white"
+                          loadingClassName="w-full min-h-[280px] rounded-lg bg-paper-200 animate-pulse"
+                          fallbackText="Could not load private receipt screenshot. Refresh or check access permissions."
+                        />
+                      ) : (
+                        <div className="py-20 text-sm text-slate-500">
+                          No receipt screenshot attached
+                        </div>
+                      )}
+                    </div>
                   )}
-                  {inspectReg.group_id && (
-                    <p className="text-xs text-slate-600">
-                      Group Batch: {inspectReg.group_id}
-                    </p>
-                  )}
-                </div>
 
-                <div className="text-sm space-y-1.5 text-slate-700">
-                  <p>
-                    Category:{" "}
-                    <span className="font-semibold text-slate-900">
-                      {inspectReg.category_name}
-                    </span>
-                  </p>
-                  <p>
-                    {activeEvent.singlet_enabled === false &&
-                    activeEvent.finisher_shirt_enabled !== false
-                      ? "Finisher Shirt Size"
-                      : "Singlet Size"}
-                    :{" "}
-                    <span className="font-semibold text-slate-900">
-                      {inspectReg.shirt_size_code}
-                    </span>
-                  </p>
-                  {activeEvent.singlet_enabled !== false &&
-                    activeEvent.finisher_shirt_enabled !== false &&
-                    inspectReg.finisher_shirt_size && (
-                      <p className="flex flex-wrap items-center gap-1.5">
-                        <span>
-                          Finisher Shirt Size:{" "}
-                          <span className="font-semibold text-slate-900">
-                            {inspectReg.finisher_shirt_size}
-                          </span>
-                        </span>
-                        {inspectReg.finisher_shirt_size !==
-                          inspectReg.shirt_size_code && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wide">
-                            Different from singlet
-                          </span>
-                        )}
-                      </p>
-                    )}
-                  <p>
-                    Claiming:{" "}
-                    <span className="font-semibold text-slate-900">
-                      {inspectReg.claiming_method === "shipping"
-                        ? "Ship Race Kit"
-                        : "Booth Pickup"}
-                    </span>
-                  </p>
-                  {inspectReg.claiming_method === "shipping" &&
-                    inspectReg.shipping_address && (
-                      <p className="text-xs bg-paper-50 border border-paper-200 rounded-lg p-2 text-slate-700">
-                        <span className="font-semibold text-slate-900">
-                          Delivery Address:
-                        </span>{" "}
-                        {inspectReg.shipping_address}
-                      </p>
-                    )}
-                  {inspectReg.discount_type &&
-                    inspectReg.discount_type !== "none" && (
-                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 space-y-2">
-                        <p className="text-xs font-bold text-emerald-900">
-                          Discount: {inspectReg.discount_type.toUpperCase()} (-
-                          {formatPhp(inspectReg.discount_amount_php ?? 0)}) · ID #
-                          {inspectReg.discount_id_number}
+                  <div className="min-w-0 space-y-4">
+                    {isFreeDigitalInspect ? (
+                      <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-4 space-y-1.5 tabular-nums">
+                        <p className="text-xs text-indigo-800 font-semibold">
+                          Entry Type
                         </p>
-                        {inspectReg.discount_id_url && (
-                          <SignedPrivateImage
-                            urlOrPath={inspectReg.discount_id_url}
-                            alt="Runner discount ID"
-                            imgClassName="w-full max-h-36 object-contain rounded border border-emerald-200 bg-white"
-                            loadingClassName="w-full h-24 rounded bg-emerald-100 animate-pulse"
-                            fallbackText="Could not load private discount ID."
-                          />
+                        <p className="text-xl font-extrabold text-slate-900">
+                          Free Digital (₱0)
+                        </p>
+                        <p className="text-sm text-slate-700">
+                          Digital E-Bib #:{" "}
+                          <span className="font-mono font-bold text-slate-900">
+                            {inspectReg.bib_number || "Pending"}
+                          </span>
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-gcash-soft border border-blue-200 p-4 space-y-1 tabular-nums">
+                        <p className="text-xs text-gcash-dark font-semibold">
+                          Submitted GCash Reference &amp; Total
+                        </p>
+                        <p className="text-xl font-extrabold text-slate-900">
+                          {inspectReg.gcash_ref_no}
+                        </p>
+                        <p className="text-sm text-slate-700">
+                          Runner total:{" "}
+                          <span className="font-bold text-slate-900">
+                            {formatPhp(inspectReg.total_fee_php)}
+                          </span>{" "}
+                          ({formatPhp(inspectReg.race_fee_php)}
+                          {activeEvent.organizer_absorbs_admin_fee
+                            ? " · all-in"
+                            : ` + ${formatPhp(inspectReg.admin_fee_php)} admin`}
+                          {(inspectReg.shipping_fee_php ?? 0) > 0
+                            ? ` + ${formatPhp(inspectReg.shipping_fee_php ?? 0)} ship`
+                            : ""}
+                          )
+                        </p>
+                        {inspectReg.promo_free_slot && (
+                          <p className="text-xs font-bold text-emerald-700">
+                            10+1 Promo Free Race Slot (admin fee still billed)
+                          </p>
+                        )}
+                        {inspectReg.group_id && (
+                          <p className="text-xs text-slate-600">
+                            Group Batch: {inspectReg.group_id}
+                          </p>
                         )}
                       </div>
                     )}
-                  <p>
-                    Contact:{" "}
-                    <span className="font-semibold text-slate-900">
-                      {inspectReg.phone} · {inspectReg.email}
-                    </span>
-                  </p>
-                  <p>
-                    Waiver accepted:{" "}
-                    <span className="font-semibold text-emerald-700">
-                      {formatTimestamp(inspectReg.waiver_accepted_at)}
-                    </span>
-                  </p>
-                </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Assign Race Bib #
-                  </label>
-                  <input
-                    type="text"
-                    value={bibInput}
-                    disabled={inspectReg.kit_claimed}
-                    onChange={(e) => setBibInput(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold tabular-nums disabled:bg-paper-100 disabled:text-slate-500"
-                  />
-                </div>
+                    <div className="text-sm space-y-1.5 text-slate-700">
+                      <p>
+                        Category:{" "}
+                        <span className="font-semibold text-slate-900">
+                          {inspectReg.category_name}
+                        </span>
+                      </p>
+                      {!hideSingletInspect && (
+                        <p>
+                          {activeEvent.singlet_enabled === false &&
+                          activeEvent.finisher_shirt_enabled !== false
+                            ? "Finisher Shirt Size"
+                            : "Singlet Size"}
+                          :{" "}
+                          <span className="font-semibold text-slate-900">
+                            {inspectReg.shirt_size_code}
+                          </span>
+                        </p>
+                      )}
+                      {activeEvent.singlet_enabled !== false &&
+                        activeEvent.finisher_shirt_enabled !== false &&
+                        inspectReg.finisher_shirt_size && (
+                          <p className="flex flex-wrap items-center gap-1.5">
+                            <span>
+                              Finisher Shirt Size:{" "}
+                              <span className="font-semibold text-slate-900">
+                                {inspectReg.finisher_shirt_size}
+                              </span>
+                            </span>
+                            {inspectReg.finisher_shirt_size !==
+                              inspectReg.shirt_size_code && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wide">
+                                Different from singlet
+                              </span>
+                            )}
+                          </p>
+                        )}
+                      {!isVirtualInspect && (
+                        <p>
+                          Claiming:{" "}
+                          <span className="font-semibold text-slate-900">
+                            {inspectReg.claiming_method === "shipping"
+                              ? "Ship Race Kit"
+                              : "Booth Pickup"}
+                          </span>
+                        </p>
+                      )}
+                      {inspectReg.claiming_method === "shipping" &&
+                        inspectReg.shipping_address && (
+                          <p className="text-xs bg-paper-50 border border-paper-200 rounded-lg p-2 text-slate-700">
+                            <span className="font-semibold text-slate-900">
+                              Delivery Address:
+                            </span>{" "}
+                            {inspectReg.shipping_address}
+                          </p>
+                        )}
+                      {inspectReg.discount_type &&
+                        inspectReg.discount_type !== "none" && (
+                          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 space-y-2">
+                            <p className="text-xs font-bold text-emerald-900">
+                              Discount: {inspectReg.discount_type.toUpperCase()} (-
+                              {formatPhp(inspectReg.discount_amount_php ?? 0)}) · ID #
+                              {inspectReg.discount_id_number}
+                            </p>
+                            {inspectReg.discount_id_url && (
+                              <SignedPrivateImage
+                                urlOrPath={inspectReg.discount_id_url}
+                                alt="Runner discount ID"
+                                imgClassName="w-full max-h-36 object-contain rounded border border-emerald-200 bg-white"
+                                loadingClassName="w-full h-24 rounded bg-emerald-100 animate-pulse"
+                                fallbackText="Could not load private discount ID."
+                              />
+                            )}
+                          </div>
+                        )}
+                      <p>
+                        Contact:{" "}
+                        <span className="font-semibold text-slate-900">
+                          {inspectReg.phone} · {inspectReg.email}
+                        </span>
+                      </p>
+                      <p>
+                        Waiver accepted:{" "}
+                        <span className="font-semibold text-emerald-700">
+                          {formatTimestamp(inspectReg.waiver_accepted_at)}
+                        </span>
+                      </p>
+                    </div>
 
-                {emailNotice && (
-                  <div
-                    className={`rounded-xl border p-3 text-xs font-medium ${
-                      emailNotice.kind === "success"
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                        : "bg-amber-50 border-amber-200 text-amber-900"
-                    }`}
-                  >
-                    {emailNotice.text}
-                  </div>
-                )}
+                    {!isFreeDigitalInspect && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {isVirtualInspect ? "Digital E-Bib #" : "Assign Race Bib #"}
+                        </label>
+                        <input
+                          type="text"
+                          value={bibInput}
+                          disabled={inspectReg.kit_claimed}
+                          onChange={(e) => setBibInput(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold tabular-nums disabled:bg-paper-100 disabled:text-slate-500"
+                        />
+                      </div>
+                    )}
 
-                {inspectReg.kit_claimed ? (
-                  <div className="rounded-xl bg-track-50 border border-track-200 p-3.5 text-xs text-track-900 font-medium">
-                    Race kit already claimed on{" "}
-                    <span className="font-bold">
-                      {formatTimestamp(inspectReg.kit_claimed_at)}
-                    </span>
-                    . Approve and Reject actions are locked to prevent accidental
-                    changes.
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={processingId === inspectReg.id}
-                      onClick={() => handleApprove(inspectReg, bibInput)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      Approve &amp; Assign Bib
-                    </button>
-                    {inspectReg.status === "approved" && (
+                    {emailNotice && (
+                      <div
+                        className={`rounded-xl border p-3 text-xs font-medium ${
+                          emailNotice.kind === "success"
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                            : "bg-amber-50 border-amber-200 text-amber-900"
+                        }`}
+                      >
+                        {emailNotice.text}
+                      </div>
+                    )}
+
+                    {!isFreeDigitalInspect &&
+                      (inspectReg.kit_claimed ? (
+                        <div className="rounded-xl bg-track-50 border border-track-200 p-3.5 text-xs text-track-900 font-medium">
+                          Race kit already claimed on{" "}
+                          <span className="font-bold">
+                            {formatTimestamp(inspectReg.kit_claimed_at)}
+                          </span>
+                          . Approve and Reject actions are locked to prevent accidental
+                          changes.
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={processingId === inspectReg.id}
+                            onClick={() => handleApprove(inspectReg, bibInput)}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            Approve &amp; Assign Bib
+                          </button>
+                          {!isVirtualInspect && inspectReg.status === "approved" && (
+                            <button
+                              type="button"
+                              disabled={claimingId === inspectReg.id}
+                              onClick={() => handleClaimKit(inspectReg)}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                            >
+                              Mark Kit Claimed ✓
+                            </button>
+                          )}
+                        </div>
+                      ))}
+
+                    {(inspectReg.status === "approved" ||
+                      inspectReg.status === "rejected") && (
                       <button
                         type="button"
-                        disabled={claimingId === inspectReg.id}
-                        onClick={() => handleClaimKit(inspectReg)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-sm font-bold transition-colors duration-150 disabled:opacity-50"
+                        disabled={processingId === inspectReg.id}
+                        onClick={() =>
+                          sendStaffEmailNotification(
+                            inspectReg.status === "approved"
+                              ? "approved"
+                              : "rejected",
+                            inspectReg.registration_code,
+                            inspectReg.email
+                          )
+                        }
+                        className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-white hover:bg-paper-100 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
                       >
-                        Mark Kit Claimed ✓
+                        Resend{" "}
+                        {inspectReg.status === "approved"
+                          ? "Approval"
+                          : "Rejection"}{" "}
+                        Email to {inspectReg.email}
                       </button>
                     )}
-                  </div>
-                )}
 
-                {(inspectReg.status === "approved" ||
-                  inspectReg.status === "rejected") && (
-                  <button
-                    type="button"
-                    disabled={processingId === inspectReg.id}
-                    onClick={() =>
-                      sendStaffEmailNotification(
-                        inspectReg.status === "approved"
-                          ? "approved"
-                          : "rejected",
-                        inspectReg.registration_code,
-                        inspectReg.email
-                      )
-                    }
-                    className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-white hover:bg-paper-100 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50"
-                  >
-                    Resend{" "}
-                    {inspectReg.status === "approved"
-                      ? "Approval"
-                      : "Rejection"}{" "}
-                    Email to {inspectReg.email}
-                  </button>
-                )}
-
-                {!inspectReg.kit_claimed && (
-                  <div className="pt-3 border-t border-paper-200 space-y-2">
-                    <label className="block text-xs font-semibold text-slate-600">
-                      Rejection Reason (if invalid or duplicate)
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {QUICK_REJECTION_REASONS.map((preset) => (
+                    {!isFreeDigitalInspect && !inspectReg.kit_claimed && (
+                      <div className="pt-3 border-t border-paper-200 space-y-2">
+                        <label className="block text-xs font-semibold text-slate-600">
+                          Rejection Reason (if invalid or duplicate)
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {QUICK_REJECTION_REASONS.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setRejectReason(preset)}
+                              className="px-2.5 py-1 rounded-lg bg-paper-100 hover:bg-paper-200 text-xs text-slate-700"
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={rejectReason}
+                          onChange={(e) => setRejectReason(e.target.value)}
+                          placeholder="Reason shown on runner's Race Pass"
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
                         <button
-                          key={preset}
                           type="button"
-                          onClick={() => setRejectReason(preset)}
-                          className="px-2.5 py-1 rounded-lg bg-paper-100 hover:bg-paper-200 text-xs text-slate-700"
+                          disabled={processingId === inspectReg.id}
+                          onClick={() => handleReject(inspectReg)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-sm font-bold transition-colors duration-150 disabled:opacity-50"
                         >
-                          {preset}
+                          <XCircle className="w-4 h-4" />
+                          Reject Registration
                         </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Reason shown on runner's Race Pass"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                    />
-                    <button
-                      type="button"
-                      disabled={processingId === inspectReg.id}
-                      onClick={() => handleReject(inspectReg)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-sm font-bold transition-colors duration-150 disabled:opacity-50"
-                    >
-                      <XCircle className="w-4 h-4" />
-                      Reject Registration
-                    </button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
