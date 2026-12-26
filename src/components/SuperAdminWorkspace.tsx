@@ -161,6 +161,30 @@ export function SuperAdminWorkspace({
     return map;
   }, [events, registrations]);
 
+  const virtualCollectedByEvent = useMemo(() => {
+    const paidStatuses = new Set([
+      "preorder_paid",
+      "in_production",
+      "packed",
+      "shipped",
+      "delivered"
+    ]);
+    const map = new Map<string, number>();
+    for (const ev of events) {
+      if (ev.event_type !== "virtual") continue;
+      const sum = registrations
+        .filter(
+          (r) =>
+            r.event_id === ev.id &&
+            (r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt") &&
+            paidStatuses.has(String(r.fulfillment_status || ""))
+        )
+        .reduce((acc, r) => acc + Number(r.total_fee_php ?? 0), 0);
+      map.set(ev.id, Math.round(sum));
+    }
+    return map;
+  }, [events, registrations]);
+
   const visibleEvents = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     return events.filter((ev) => {
@@ -622,6 +646,12 @@ export function SuperAdminWorkspace({
                           <p className="font-bold text-slate-900">
                             Fee Due: {formatPhp(bill.total_fee_due_php)}
                           </p>
+                          {ev.event_type === "virtual" && (
+                            <p className="text-xs font-bold text-emerald-700">
+                              Total Collected:{" "}
+                              {formatPhp(virtualCollectedByEvent.get(ev.id) ?? 0)}
+                            </p>
+                          )}
                           <p className="text-xs text-slate-600">
                             Balance: {formatPhp(bill.balance_due_php)}
                           </p>

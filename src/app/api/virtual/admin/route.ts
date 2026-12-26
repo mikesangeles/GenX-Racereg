@@ -118,15 +118,19 @@ export async function GET(req: NextRequest) {
     "shipped",
     "delivered"
   ]);
+  const paidUpgradeRows = regRows.filter(
+    (r) =>
+      (r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt") &&
+      paidStatuses.has(String(r.fulfillment_status || ""))
+  );
   const kpis = {
     totalRegistered: regRows.filter((r) => r.status !== "rejected").length,
     waitlistCount: regRows.filter((r) => r.medal_interest_waitlist).length,
     verifiedFinishers: regRows.filter((r) => r.virtual_finisher_verified).length,
-    paidUpgrades: regRows.filter(
-      (r) =>
-        (r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt") &&
-        paidStatuses.has(String(r.fulfillment_status || ""))
-    ).length,
+    paidUpgrades: paidUpgradeRows.length,
+    totalCollected: Math.round(
+      paidUpgradeRows.reduce((sum, r) => sum + Number(r.total_fee_php ?? 0), 0)
+    ),
     totalVerifiedKm:
       Math.round(
         regRows.reduce((sum, r) => sum + Number(r.verified_km ?? 0), 0) * 100

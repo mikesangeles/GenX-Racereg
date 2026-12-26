@@ -13,6 +13,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Trash2,
   Users,
   X,
   XCircle
@@ -114,6 +115,44 @@ export function OrganizerWorkspace({
   const [bibInput, setBibInput] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [processingId, setProcessingId] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<RegistrationRecord | null>(
+    null
+  );
+  const [deletingId, setDeletingId] = useState("");
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
+    setActionError("");
+    try {
+      const res = await fetch("/api/admin/registrations", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          registrationId: deleteTarget.id,
+          eventId: deleteTarget.event_id
+        })
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not delete registration.");
+      }
+      setRegistrations((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+      if (inspectReg?.id === deleteTarget.id) {
+        setInspectReg(null);
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not delete registration."
+      );
+    } finally {
+      setDeletingId("");
+    }
+  };
 
   const [scannedReg, setScannedReg] = useState<RegistrationRecord | null>(null);
   const [scanNotice, setScanNotice] = useState("");
@@ -1220,6 +1259,15 @@ export function OrganizerWorkspace({
                                 Approve
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(reg)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold transition-colors duration-150"
+                              title="Permanently delete registration"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
                           </td>
                         </tr>
                       );
@@ -1323,6 +1371,15 @@ export function OrganizerWorkspace({
                             1-Click Approve
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(reg)}
+                          className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold shrink-0"
+                          title="Permanently delete registration"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </button>
                       </div>
                     </div>
                   );
@@ -1924,6 +1981,60 @@ export function OrganizerWorkspace({
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm delete registration"
+          className="fixed inset-0 z-50 bg-abyss/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-rose-100 text-rose-700 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-display font-bold text-xl text-slate-900">
+                  Delete Registration?
+                </h3>
+                <p className="text-sm text-slate-700">
+                  Permanently delete{" "}
+                  <strong>{deleteTarget.full_name}</strong> (
+                  <span className="font-mono font-semibold">
+                    {deleteTarget.registration_code}
+                  </span>
+                  )? This cannot be undone.
+                </p>
+                <p className="text-xs text-slate-500">
+                  Any linked virtual run logs and private proof/receipt files will also be removed.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-paper-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === deleteTarget.id}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deletingId === deleteTarget.id
+                  ? "Deleting..."
+                  : "Permanently Delete"}
+              </button>
             </div>
           </div>
         </div>
