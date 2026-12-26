@@ -1,7 +1,7 @@
 "use client";
 
-import { Award, Download, Printer, Share2 } from "lucide-react";
-import { useState } from "react";
+import { Award, Camera, Download, Printer, Share2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   drawCertificateToCanvas,
   loadCertificateImage,
@@ -28,6 +28,30 @@ export function VirtualFinisherCard({
 }: VirtualFinisherCardProps) {
   const [busy, setBusy] = useState<"cert" | "share" | "print" | null>(null);
   const [certError, setCertError] = useState("");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  const parsedLayout = normalizeCertificateLayout(pass.certificate_layout);
+  const photoEnabled = Boolean(
+    pass.certificate_template_url && parsedLayout.runner_photo?.enabled
+  );
+
+  useEffect(() => {
+    return () => {
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+    };
+  }, [photoUrl]);
+
+  const handleSelectPhoto = (file: File | null) => {
+    if (!file) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    setPhotoUrl(URL.createObjectURL(file));
+    setCertError("");
+  };
+
+  const handleRemovePhoto = () => {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    setPhotoUrl(null);
+  };
 
   const safeId = (pass.bib_number || pass.registration_code || "finisher")
     .trim()
@@ -45,19 +69,33 @@ export function VirtualFinisherCard({
 
     if (pass.certificate_template_url) {
       const loaded = await loadCertificateImage(pass.certificate_template_url);
+      let runnerPhotoEl: HTMLImageElement | null = null;
+      if (photoUrl && photoEnabled) {
+        try {
+          runnerPhotoEl = await new Promise<HTMLImageElement>(
+            (resolve, reject) => {
+              const el = new Image();
+              el.onload = () => resolve(el);
+              el.onerror = reject;
+              el.src = photoUrl;
+            }
+          );
+        } catch {
+          runnerPhotoEl = null;
+        }
+      }
       try {
         const origin =
           typeof window !== "undefined"
             ? window.location.origin
             : "https://reg.genxrunning.com";
-        const layout = normalizeCertificateLayout(pass.certificate_layout);
         const bibPart = pass.bib_number
           ? `${pass.bib_number} · ${pass.registration_code}`
           : pass.registration_code;
         await drawCertificateToCanvas({
           canvas,
           templateImage: loaded.img,
-          layout,
+          layout: parsedLayout,
           data: {
             runner_name: pass.full_name,
             category_distance: `${pass.category_name} · ${verifiedKm.toFixed(2)} km`,
@@ -66,7 +104,8 @@ export function VirtualFinisherCard({
             completion_date: completionDate,
             bib_code: bibPart
           },
-          qrUrl: `${origin}/r/${pass.event_slug}/leaderboard`
+          qrUrl: `${origin}/r/${pass.event_slug}/leaderboard`,
+          runnerPhoto: runnerPhotoEl
         });
         return canvas;
       } finally {
@@ -278,6 +317,58 @@ export function VirtualFinisherCard({
           </p>
         </div>
       </div>
+
+      {photoEnabled && (
+        <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt="Your finisher photo preview"
+                className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-400/70 shrink-0"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-white/10 border border-dashed border-white/30 flex items-center justify-center shrink-0">
+                <Camera className="w-4 h-4 text-emerald-300" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-white">
+                {photoUrl ? "Photo ready for your certificate" : "Add Your Finisher Photo (optional)"}
+              </p>
+              <p className="text-[11px] text-slate-300">
+                Stays privately on your device — auto-cropped to fit the certificate frame.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold cursor-pointer transition-colors">
+              <Camera className="w-3.5 h-3.5" />
+              {photoUrl ? "Change Photo" : "Choose Photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  handleSelectPhoto(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {photoUrl && (
+              <button
+                type="button"
+                onClick={handleRemovePhoto}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-slate-200 hover:text-white transition-colors"
+                aria-label="Remove photo"
+                title="Remove photo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {certError && (
         <div className="rounded-xl bg-rose-500/20 border border-rose-400/40 px-3 py-2 text-xs text-rose-100">

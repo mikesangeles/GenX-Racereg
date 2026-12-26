@@ -38,8 +38,9 @@ export function CertificateTemplateEditor({
   const [layout, setLayout] = useState<CertificateLayout>(() =>
     normalizeCertificateLayout(event.certificate_layout)
   );
-  const [activeField, setActiveField] =
-    useState<CertificateTextFieldKey | "qr_code">("runner_name");
+  const [activeField, setActiveField] = useState<
+    CertificateTextFieldKey | "qr_code" | "runner_photo"
+  >("runner_name");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -103,7 +104,8 @@ export function CertificateTemplateEditor({
           templateImage: entry.img,
           layout,
           data: SAMPLE_CERTIFICATE_DATA,
-          qrUrl: `${origin}/r/${event.slug}/leaderboard`
+          qrUrl: `${origin}/r/${event.slug}/leaderboard`,
+          drawPhotoPlaceholder: true
         });
       } catch (err) {
         if (!cancelled) {
@@ -329,9 +331,11 @@ export function CertificateTemplateEditor({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Fields ({
                     CERTIFICATE_TEXT_FIELDS.filter((f) => layout[f.key].enabled)
-                      .length + (layout.qr_code.enabled ? 1 : 0)
+                      .length +
+                      (layout.qr_code.enabled ? 1 : 0) +
+                      (layout.runner_photo?.enabled ? 1 : 0)
                   }{" "}
-                  / {CERTIFICATE_TEXT_FIELDS.length + 1} shown)
+                  / {CERTIFICATE_TEXT_FIELDS.length + 2} shown)
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -350,7 +354,12 @@ export function CertificateTemplateEditor({
                           enabled: true
                         },
                         bib_code: { ...prev.bib_code, enabled: true },
-                        qr_code: { ...prev.qr_code, enabled: true }
+                        qr_code: { ...prev.qr_code, enabled: true },
+                        runner_photo: {
+                          ...(prev.runner_photo ??
+                            DEFAULT_CERTIFICATE_LAYOUT.runner_photo!),
+                          enabled: true
+                        }
                       }))
                     }
                     className="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold transition-colors"
@@ -373,7 +382,12 @@ export function CertificateTemplateEditor({
                           enabled: false
                         },
                         bib_code: { ...prev.bib_code, enabled: false },
-                        qr_code: { ...prev.qr_code, enabled: false }
+                        qr_code: { ...prev.qr_code, enabled: false },
+                        runner_photo: {
+                          ...(prev.runner_photo ??
+                            DEFAULT_CERTIFICATE_LAYOUT.runner_photo!),
+                          enabled: false
+                        }
                       }))
                     }
                     className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
@@ -444,6 +458,39 @@ export function CertificateTemplateEditor({
                     className={!layout.qr_code.enabled ? "line-through" : ""}
                   >
                     QR Code
+                  </button>
+                </div>
+                <div
+                  className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                    activeField === "runner_photo"
+                      ? "bg-abyss text-track-300 border-abyss"
+                      : layout.runner_photo?.enabled
+                        ? "bg-white text-slate-700 border-paper-200 hover:border-slate-300"
+                        : "bg-slate-100 text-slate-400 border-slate-200"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label="Show Runner Photo"
+                    checked={Boolean(layout.runner_photo?.enabled)}
+                    onChange={(e) =>
+                      setLayout((prev) => ({
+                        ...prev,
+                        runner_photo: {
+                          ...(prev.runner_photo ??
+                            DEFAULT_CERTIFICATE_LAYOUT.runner_photo!),
+                          enabled: e.target.checked
+                        }
+                      }))
+                    }
+                    className="rounded border-slate-300 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveField("runner_photo")}
+                    className={!layout.runner_photo?.enabled ? "line-through" : ""}
+                  >
+                    Runner Photo
                   </button>
                 </div>
               </div>
@@ -557,6 +604,177 @@ export function CertificateTemplateEditor({
                     </span>
                   </label>
                 </div>
+              ) : activeField === "runner_photo" ? (
+                (() => {
+                  const photo =
+                    layout.runner_photo ??
+                    DEFAULT_CERTIFICATE_LAYOUT.runner_photo!;
+                  const updatePhoto = (patch: Partial<typeof photo>) =>
+                    setLayout((prev) => ({
+                      ...prev,
+                      runner_photo: {
+                        ...(prev.runner_photo ??
+                          DEFAULT_CERTIFICATE_LAYOUT.runner_photo!),
+                        ...patch
+                      }
+                    }));
+                  return (
+                    <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-3 text-xs">
+                      <label className="flex items-center justify-between font-bold text-slate-800">
+                        <span>Show Optional Runner Photo</span>
+                        <input
+                          type="checkbox"
+                          checked={photo.enabled}
+                          onChange={(e) =>
+                            updatePhoto({ enabled: e.target.checked })
+                          }
+                          className="rounded border-slate-300"
+                        />
+                      </label>
+                      <p className="text-[11px] text-slate-500">
+                        Runners pick a photo locally on /pass — zero server uploads. If skipped, nothing is drawn.
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            X (%)
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={photo.x}
+                            onChange={(e) =>
+                              updatePhoto({ x: Number(e.target.value) })
+                            }
+                            className="w-full"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={photo.x}
+                            onChange={(e) =>
+                              updatePhoto({ x: Number(e.target.value) || 0 })
+                            }
+                            className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white tabular-nums"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Y (%)
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={photo.y}
+                            onChange={(e) =>
+                              updatePhoto({ y: Number(e.target.value) })
+                            }
+                            className="w-full"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={photo.y}
+                            onChange={(e) =>
+                              updatePhoto({ y: Number(e.target.value) || 0 })
+                            }
+                            className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white tabular-nums"
+                          />
+                        </label>
+                      </div>
+                      <label className="block space-y-1">
+                        <span className="font-semibold text-slate-700">
+                          Frame Size (% of width)
+                        </span>
+                        <input
+                          type="range"
+                          min={5}
+                          max={45}
+                          step={0.5}
+                          value={photo.sizePct}
+                          onChange={(e) =>
+                            updatePhoto({ sizePct: Number(e.target.value) })
+                          }
+                          className="w-full"
+                        />
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          {photo.sizePct}% of image width
+                        </span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Shape
+                          </span>
+                          <select
+                            value={photo.shape}
+                            onChange={(e) =>
+                              updatePhoto({
+                                shape: e.target.value as
+                                  | "circle"
+                                  | "rounded"
+                                  | "square"
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          >
+                            <option value="circle">Circle</option>
+                            <option value="rounded">Rounded</option>
+                            <option value="square">Square</option>
+                          </select>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Border Width (px)
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={32}
+                            value={photo.borderWidth}
+                            onChange={(e) =>
+                              updatePhoto({
+                                borderWidth: Number(e.target.value) || 0
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white tabular-nums"
+                          />
+                        </label>
+                      </div>
+                      <label className="block space-y-1">
+                        <span className="font-semibold text-slate-700">
+                          Border Color
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={photo.borderColor}
+                            onChange={(e) =>
+                              updatePhoto({ borderColor: e.target.value })
+                            }
+                            className="w-8 h-8 rounded border border-slate-300 bg-white p-0.5 cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={photo.borderColor}
+                            onChange={(e) =>
+                              updatePhoto({ borderColor: e.target.value })
+                            }
+                            className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
+                          />
+                        </div>
+                      </label>
+                    </div>
+                  );
+                })()
               ) : (
                 (() => {
                   const cfg = layout[activeField];
