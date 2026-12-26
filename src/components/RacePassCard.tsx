@@ -86,13 +86,13 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
         try {
           await drawEbibToCanvas({
             canvas,
-            templateImage: loaded.image,
+            templateImage: loaded.img,
             layout: normalizeEbibLayout(pass.ebib_layout),
             data: ebibData,
             qrUrl
           });
         } finally {
-          loaded.cleanup();
+          loaded.revoke?.();
         }
       } else {
         await drawDefaultEbibToCanvas({
