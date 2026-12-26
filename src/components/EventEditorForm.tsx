@@ -190,6 +190,9 @@ export function EventEditorForm({
   const [allowFreeDigitalTier, setAllowFreeDigitalTier] = useState(
     initialEvent?.allow_free_digital_tier !== false
   );
+  const [upgradePreorderOpenAt, setUpgradePreorderOpenAt] = useState(
+    toDateTimeLocalInputValue(initialEvent?.upgrade_preorder_open_at ?? null)
+  );
   const [upgradePreorderCloseAt, setUpgradePreorderCloseAt] = useState(
     toDateTimeLocalInputValue(initialEvent?.upgrade_preorder_close_at ?? null)
   );
@@ -422,6 +425,7 @@ export function EventEditorForm({
         challenge_end_date: fromDateTimeLocalInputValue(challengeEndDate),
         submission_grace_days: Math.max(0, Number(submissionGraceDays) || 0),
         allow_free_digital_tier: allowFreeDigitalTier,
+        upgrade_preorder_open_at: fromDateTimeLocalInputValue(upgradePreorderOpenAt),
         upgrade_preorder_close_at: fromDateTimeLocalInputValue(upgradePreorderCloseAt),
         engraving_cutoff_at: fromDateTimeLocalInputValue(engravingCutoffAt),
         shipping_rates_json: shippingRates,
@@ -623,6 +627,20 @@ export function EventEditorForm({
                   }
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Pre-order Opens At (optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={upgradePreorderOpenAt}
+                  onChange={(e) => setUpgradePreorderOpenAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Set a future date to keep GCash details saved while hiding payments on /pass until pre-orders open.
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
