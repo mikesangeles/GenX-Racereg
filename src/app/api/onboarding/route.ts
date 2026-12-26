@@ -185,6 +185,13 @@ export async function POST(req: NextRequest) {
       admin_fee_php: 30,
       organizer_absorbs_admin_fee: Boolean(body.organizer_absorbs_admin_fee),
       event_type: body.event_type === "virtual" ? "virtual" : "regular",
+      ...(body.event_type === "virtual"
+        ? {
+            virtual_mode: body.virtual_mode ?? "cumulative",
+            challenge_start_date: body.challenge_start_date || null,
+            challenge_end_date: eventDateIso
+          }
+        : {}),
       singlet_enabled: body.singlet_enabled !== false,
       finisher_shirt_enabled: body.finisher_shirt_enabled !== false,
       finisher_shirt_stock: cleanStockMap(body.finisher_shirt_stock),

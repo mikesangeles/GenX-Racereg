@@ -517,7 +517,13 @@ export function SuperAdminWorkspace({
               </div>
             ) : visibleEvents.length === 0 ? (
               <div className="p-8 text-center text-sm text-slate-600">
-                No ongoing events match the current filter. Uncheck &quot;Exclude past events&quot; to view all events.
+                {excludePastEvents
+                  ? 'No ongoing events match the current filter. Uncheck "Exclude past events" to view all events.'
+                  : eventTypeFilter === "virtual"
+                    ? "No virtual events yet. Create one under New Event (5-Min Setup)."
+                    : eventTypeFilter === "regular"
+                      ? "No in-person events yet. Create one under New Event (5-Min Setup)."
+                      : "No events yet. Create one under New Event (5-Min Setup)."}
               </div>
             ) : (
               <div className="divide-y divide-paper-200">
