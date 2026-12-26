@@ -284,7 +284,10 @@ export function OnboardingIntakeClient() {
         agreement_accepted: true,
         agreement_accepted_at: agreementAcceptedAt,
         categories: categories.map((c, idx) => ({ ...c, sort_order: idx + 1 })),
-        shirt_sizes: shirtSizes.map((s, idx) => ({ ...s, sort_order: idx + 1 }))
+        shirt_sizes:
+          singletEnabled || finisherShirtEnabled
+            ? shirtSizes.map((s, idx) => ({ ...s, sort_order: idx + 1 }))
+            : []
       });
       setSubmittedResult({
         eventId: res.eventId,
@@ -525,6 +528,8 @@ export function OnboardingIntakeClient() {
                 type="button"
                 onClick={() => {
                   setEventType("regular");
+                  if (venue.trim() === "Anywhere (Virtual Run)") setVenue("");
+                  if (city.trim() === "Nationwide, Philippines") setCity("");
                   if (!waiverCustomized) {
                     setWaiverText(buildDefaultWaiver(eventTitle, "regular"));
                   }
@@ -1201,10 +1206,7 @@ export function OnboardingIntakeClient() {
                   <input
                     type="checkbox"
                     checked={singletEnabled}
-                    onChange={(e) => {
-                      if (!e.target.checked && !finisherShirtEnabled) return;
-                      setSingletEnabled(e.target.checked);
-                    }}
+                    onChange={(e) => setSingletEnabled(e.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
                   />
                   <span>
@@ -1221,10 +1223,7 @@ export function OnboardingIntakeClient() {
                   <input
                     type="checkbox"
                     checked={finisherShirtEnabled}
-                    onChange={(e) => {
-                      if (!e.target.checked && !singletEnabled) return;
-                      setFinisherShirtEnabled(e.target.checked);
-                    }}
+                    onChange={(e) => setFinisherShirtEnabled(e.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
                   />
                   <span>
@@ -1239,6 +1238,7 @@ export function OnboardingIntakeClient() {
               </div>
             </div>
 
+            {(singletEnabled || finisherShirtEnabled) && (
             <div className="space-y-2">
               {eventType === "virtual" && (
                 <p className="text-[11px] font-medium text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-1.5">
@@ -1348,6 +1348,7 @@ export function OnboardingIntakeClient() {
                 );
               })()}
             </div>
+            )}
           </div>
 
           <div className="pt-4 border-t border-paper-200 space-y-3">

@@ -38,9 +38,9 @@ export async function POST(req: NextRequest) {
     waiver_accepted_at?: string;
   } | null;
 
-  if (!body?.event_id || !body?.category_id || !body?.shirt_size_id) {
+  if (!body?.event_id || !body?.category_id) {
     return NextResponse.json(
-      { error: "Event, category, and shirt size are required." },
+      { error: "Event and category are required." },
       { status: 400 }
     );
   }
@@ -113,16 +113,45 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { data: shirt } = await admin
-    .from("shirt_sizes")
-    .select("id, size_code, size_label")
-    .eq("id", body.shirt_size_id)
-    .eq("event_id", event.id)
-    .maybeSingle();
+  let shirt: { id: string; size_code: string; size_label: string } | null =
+    null;
+  if (body.shirt_size_id) {
+    const { data: foundShirt } = await admin
+      .from("shirt_sizes")
+      .select("id, size_code, size_label")
+      .eq("id", body.shirt_size_id)
+      .eq("event_id", event.id)
+      .maybeSingle();
+    shirt = foundShirt;
+  }
+  if (!shirt) {
+    const { data: firstShirt } = await admin
+      .from("shirt_sizes")
+      .select("id, size_code, size_label")
+      .eq("event_id", event.id)
+      .order("sort_order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    shirt = firstShirt;
+  }
+  if (!shirt) {
+    const { data: createdShirt } = await admin
+      .from("shirt_sizes")
+      .insert({
+        event_id: event.id,
+        size_code: "N/A",
+        size_label: "No Shirt (Digital / Medal Only)",
+        stock_cap: Math.max(10000, cat.slot_cap),
+        sort_order: 1
+      })
+      .select("id, size_code, size_label")
+      .single();
+    shirt = createdShirt;
+  }
 
   if (!shirt) {
     return NextResponse.json(
-      { error: "Selected shirt size is invalid." },
+      { error: "Could not assign shirt size placeholder." },
       { status: 400 }
     );
   }
