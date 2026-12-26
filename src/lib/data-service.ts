@@ -276,7 +276,37 @@ export function extractRaceReceiptPath(urlOrPath: string): string | null {
   return null;
 }
 
-export async function createSignedReceiptUrl(
+export function extractPrivateObjectPath(
+  bucket: "race-receipts" | "virtual-proofs",
+  urlOrPath: string
+): string | null {
+  const raw = urlOrPath.trim();
+  if (!raw || raw.startsWith("data:")) return null;
+
+  const prefix = bucket === "virtual-proofs" ? "proofs/" : "receipts/";
+  if (raw.startsWith(prefix)) {
+    return raw;
+  }
+
+  const pubMarker = `/storage/v1/object/public/${bucket}/`;
+  const pubIdx = raw.indexOf(pubMarker);
+  if (pubIdx !== -1) {
+    const rest = raw.slice(pubIdx + pubMarker.length);
+    return decodeURIComponent(rest.split("?")[0]);
+  }
+
+  const signMarker = `/storage/v1/object/sign/${bucket}/`;
+  const signIdx = raw.indexOf(signMarker);
+  if (signIdx !== -1) {
+    const rest = raw.slice(signIdx + signMarker.length);
+    return decodeURIComponent(rest.split("?")[0]);
+  }
+
+  return null;
+}
+
+export async function createSignedPrivateUrl(
+  bucket: "race-receipts" | "virtual-proofs",
   urlOrPath: string,
   expiresInSeconds = 300
 ): Promise<string> {
@@ -284,14 +314,14 @@ export async function createSignedReceiptUrl(
   if (!raw) return "";
   if (raw.startsWith("data:")) return raw;
 
-  const objectPath = extractRaceReceiptPath(raw);
+  const objectPath = extractPrivateObjectPath(bucket, raw);
   if (!objectPath) return raw;
 
   const client = getClientOrNull();
   if (!client) return raw;
 
   const { data, error } = await client.storage
-    .from("race-receipts")
+    .from(bucket)
     .createSignedUrl(objectPath, expiresInSeconds);
 
   if (error || !data?.signedUrl) {
@@ -299,6 +329,13 @@ export async function createSignedReceiptUrl(
   }
 
   return data.signedUrl;
+}
+
+export async function createSignedReceiptUrl(
+  urlOrPath: string,
+  expiresInSeconds = 300
+): Promise<string> {
+  return createSignedPrivateUrl("race-receipts", urlOrPath, expiresInSeconds);
 }
 
 export async function uploadReceiptImage(
@@ -626,6 +663,32 @@ export async function upsertEventWithConfig(
     waiver_text: payload.waiver_text,
     refund_policy: (payload.refund_policy ?? "").trim(),
     event_type: payload.event_type === "virtual" ? "virtual" : "regular",
+    virtual_mode: payload.virtual_mode ?? "cumulative",
+    challenge_start_date: payload.challenge_start_date || null,
+    challenge_end_date: payload.challenge_end_date || null,
+    submission_grace_days: Math.max(
+      0,
+      Math.floor(Number(payload.submission_grace_days ?? 3))
+    ),
+    allow_free_digital_tier: payload.allow_free_digital_tier !== false,
+    upgrade_preorder_close_at: payload.upgrade_preorder_close_at || null,
+    engraving_cutoff_at: payload.engraving_cutoff_at || null,
+    shipping_rates_json: payload.shipping_rates_json ?? {
+      NCR: 100,
+      Luzon: 100,
+      Visayas: 120,
+      Mindanao: 130,
+      Island: 150
+    },
+    no_completion_no_reward: payload.no_completion_no_reward !== false,
+    medal_only_price_php: Math.max(
+      0,
+      Number(payload.medal_only_price_php ?? 499) || 0
+    ),
+    medal_shirt_price_php: Math.max(
+      0,
+      Number(payload.medal_shirt_price_php ?? 799) || 0
+    ),
     singlet_enabled: payload.singlet_enabled !== false,
     finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,
     finisher_shirt_stock: cleanStockMap(payload.finisher_shirt_stock),

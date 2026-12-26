@@ -22,10 +22,16 @@ import type {
   PhotoLink,
   EventStatus,
   EventWithConfig,
+  ShippingRatesMap,
   UpsertCategoryInput,
-  UpsertShirtSizeInput
+  UpsertShirtSizeInput,
+  VirtualMode
 } from "@/lib/types";
-
+import {
+  DEFAULT_SHIPPING_RATES,
+  SHIPPING_REGIONS,
+  normalizeShippingRates
+} from "@/lib/virtual";
 import { buildDefaultWaiver } from "@/lib/waiver";
 
 interface EventEditorFormProps {
@@ -168,6 +174,39 @@ export function EventEditorForm({
   );
   const [eventType, setEventType] = useState<EventType>(
     initialEvent?.event_type === "virtual" ? "virtual" : "regular"
+  );
+  const [virtualMode, setVirtualMode] = useState<VirtualMode>(
+    initialEvent?.virtual_mode ?? "cumulative"
+  );
+  const [challengeStartDate, setChallengeStartDate] = useState(
+    toDateTimeLocalInputValue(initialEvent?.challenge_start_date ?? null)
+  );
+  const [challengeEndDate, setChallengeEndDate] = useState(
+    toDateTimeLocalInputValue(initialEvent?.challenge_end_date ?? null)
+  );
+  const [submissionGraceDays, setSubmissionGraceDays] = useState(
+    initialEvent?.submission_grace_days ?? 3
+  );
+  const [allowFreeDigitalTier, setAllowFreeDigitalTier] = useState(
+    initialEvent?.allow_free_digital_tier !== false
+  );
+  const [upgradePreorderCloseAt, setUpgradePreorderCloseAt] = useState(
+    toDateTimeLocalInputValue(initialEvent?.upgrade_preorder_close_at ?? null)
+  );
+  const [engravingCutoffAt, setEngravingCutoffAt] = useState(
+    toDateTimeLocalInputValue(initialEvent?.engraving_cutoff_at ?? null)
+  );
+  const [shippingRates, setShippingRates] = useState<ShippingRatesMap>(() =>
+    normalizeShippingRates(initialEvent?.shipping_rates_json ?? DEFAULT_SHIPPING_RATES)
+  );
+  const [noCompletionNoReward, setNoCompletionNoReward] = useState(
+    initialEvent?.no_completion_no_reward !== false
+  );
+  const [medalOnlyPricePhp, setMedalOnlyPricePhp] = useState(
+    initialEvent?.medal_only_price_php ?? 499
+  );
+  const [medalShirtPricePhp, setMedalShirtPricePhp] = useState(
+    initialEvent?.medal_shirt_price_php ?? 799
   );
   const [singletEnabled, setSingletEnabled] = useState<boolean>(
     initialEvent?.singlet_enabled !== false
@@ -372,6 +411,17 @@ export function EventEditorForm({
         photo_links: photoLinks.filter((p) => p.url.trim()),
         refund_policy: refundPolicy.trim(),
         event_type: eventType,
+        virtual_mode: virtualMode,
+        challenge_start_date: fromDateTimeLocalInputValue(challengeStartDate),
+        challenge_end_date: fromDateTimeLocalInputValue(challengeEndDate),
+        submission_grace_days: Math.max(0, Number(submissionGraceDays) || 0),
+        allow_free_digital_tier: allowFreeDigitalTier,
+        upgrade_preorder_close_at: fromDateTimeLocalInputValue(upgradePreorderCloseAt),
+        engraving_cutoff_at: fromDateTimeLocalInputValue(engravingCutoffAt),
+        shipping_rates_json: shippingRates,
+        no_completion_no_reward: noCompletionNoReward,
+        medal_only_price_php: Math.max(0, Number(medalOnlyPricePhp) || 0),
+        medal_shirt_price_php: Math.max(0, Number(medalShirtPricePhp) || 0),
         singlet_enabled: singletEnabled,
         finisher_shirt_enabled: finisherShirtEnabled,
         finisher_shirt_stock:
@@ -1650,6 +1700,164 @@ export function EventEditorForm({
             </button>
           </div>
         </div>
+
+        {eventType === "virtual" && (
+          <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-4">
+            <p className="text-sm font-bold text-indigo-950">
+              Virtual Run Settings
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Virtual Mode
+                </label>
+                <select
+                  value={virtualMode}
+                  onChange={(e) => setVirtualMode(e.target.value as VirtualMode)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                >
+                  <option value="cumulative">Cumulative KM</option>
+                  <option value="single">Single Run</option>
+                  <option value="both">Both (Single or Cumulative)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Challenge Start Date
+                </label>
+                <input
+                  type="datetime-local"
+                  value={challengeStartDate}
+                  onChange={(e) => setChallengeStartDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Challenge End Date
+                </label>
+                <input
+                  type="datetime-local"
+                  value={challengeEndDate}
+                  onChange={(e) => setChallengeEndDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Submission Grace Days
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={submissionGraceDays}
+                  onChange={(e) =>
+                    setSubmissionGraceDays(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Upgrade Pre-order Cutoff
+                </label>
+                <input
+                  type="datetime-local"
+                  value={upgradePreorderCloseAt}
+                  onChange={(e) => setUpgradePreorderCloseAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Engraving Name Cutoff
+                </label>
+                <input
+                  type="datetime-local"
+                  value={engravingCutoffAt}
+                  onChange={(e) => setEngravingCutoffAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Medal Only Upgrade Price (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={medalOnlyPricePhp}
+                  onChange={(e) =>
+                    setMedalOnlyPricePhp(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Medal + Shirt Upgrade Price (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={medalShirtPricePhp}
+                  onChange={(e) =>
+                    setMedalShirtPricePhp(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-slate-700">
+                Regional Shipping Rates (₱)
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {SHIPPING_REGIONS.map((region) => (
+                  <div key={region}>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                      {region}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={shippingRates[region] ?? DEFAULT_SHIPPING_RATES[region]}
+                      onChange={(e) =>
+                        setShippingRates((prev) => ({
+                          ...prev,
+                          [region]: Math.max(0, Number(e.target.value) || 0)
+                        }))
+                      }
+                      className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowFreeDigitalTier}
+                  onChange={(e) => setAllowFreeDigitalTier(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                />
+                Allow Free Digital Tier (₱0 auto-approved)
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={noCompletionNoReward}
+                  onChange={(e) => setNoCompletionNoReward(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                />
+                No Completion, No Reward
+              </label>
+            </div>
+          </div>
+        )}
 
         {singletEnabled && finisherShirtEnabled && (
           <div className="space-y-2.5">

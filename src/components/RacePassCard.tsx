@@ -21,6 +21,7 @@ import {
 import type { RacePassRecord } from "@/lib/types";
 import { QrCodeCanvas } from "./QrCodeCanvas";
 import { SendOffCardGenerator } from "./SendOffCardGenerator";
+import { VirtualRunnerPortal } from "./VirtualRunnerPortal";
 
 interface RacePassCardProps {
   pass: RacePassRecord;
@@ -316,6 +317,10 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           </div>
         </div>
       </div>
+
+      {pass.event_type === "virtual" && !pass.is_masked && (
+        <VirtualRunnerPortal pass={pass} />
+      )}
 
       {showSendOff && (
         <SendOffCardGenerator

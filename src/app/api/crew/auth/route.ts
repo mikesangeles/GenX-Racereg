@@ -31,13 +31,23 @@ export async function POST(req: NextRequest) {
   const { data: event } = await admin
     .from("events")
     .select(
-      "id, slug, title, event_date, venue, city, status, singlet_enabled, finisher_shirt_enabled"
+      "id, slug, title, event_date, venue, city, status, event_type, singlet_enabled, finisher_shirt_enabled"
     )
     .eq("slug", eventSlug)
     .maybeSingle();
 
   if (!event) {
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  }
+
+  if (event.event_type === "virtual") {
+    return NextResponse.json(
+      {
+        error:
+          "Virtual Event — use Admin > Virtual Run tab to verify run proofs and track fulfillment."
+      },
+      { status: 403 }
+    );
   }
 
   const { data: pinRow } = await admin

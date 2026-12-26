@@ -1,4 +1,53 @@
 export type EventType = "regular" | "virtual";
+export type VirtualMode = "single" | "cumulative" | "both";
+export type RewardTier = "standard" | "digital_free" | "medal_only" | "medal_shirt";
+export type FulfillmentStatus =
+  | "none"
+  | "awaiting_upgrade_payment"
+  | "preorder_paid"
+  | "in_production"
+  | "packed"
+  | "shipped"
+  | "delivered";
+export type ShippingRatesMap = Record<string, number>;
+
+export interface VirtualRunLogRecord {
+  id: string;
+  event_id: string;
+  registration_id: string;
+  run_date: string;
+  distance_km: number;
+  elapsed_seconds: number;
+  source_app: string;
+  activity_url: string;
+  is_treadmill: boolean;
+  proof_path: string;
+  pace_seconds_per_km: number;
+  flag_fast_pace: boolean;
+  flag_duplicate: boolean;
+  status: "pending" | "approved" | "rejected";
+  rejection_reason: string | null;
+  reviewed_by?: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at?: string;
+  // Optional joined fields for admin queue
+  runner_name?: string;
+  registration_code?: string;
+  category_name?: string;
+  target_km?: number;
+}
+
+export interface VirtualLeaderboardRow {
+  rank: number;
+  display_name: string;
+  category_name: string;
+  distance_label: string;
+  target_km: number;
+  verified_km: number;
+  progress_pct: number;
+  finisher_verified: boolean;
+}
 
 export interface CustomApparelItem {
   id: string;
@@ -175,6 +224,17 @@ export interface EventRecord {
   singlet_enabled?: boolean;
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
+  virtual_mode?: VirtualMode;
+  challenge_start_date?: string | null;
+  challenge_end_date?: string | null;
+  submission_grace_days?: number;
+  allow_free_digital_tier?: boolean;
+  upgrade_preorder_close_at?: string | null;
+  engraving_cutoff_at?: string | null;
+  shipping_rates_json?: ShippingRatesMap;
+  no_completion_no_reward?: boolean;
+  medal_only_price_php?: number;
+  medal_shirt_price_php?: number;
   custom_apparel_items?: CustomApparelItem[];
   gcash_account_name: string;
   gcash_number: string;
@@ -287,6 +347,17 @@ export interface RegistrationRecord {
   kit_claimed: boolean;
   kit_claimed_at: string | null;
   kit_claimed_by: string | null;
+  medal_interest_waitlist?: boolean;
+  reward_tier?: RewardTier;
+  verified_km?: number;
+  virtual_finisher_verified?: boolean;
+  virtual_finisher_verified_at?: string | null;
+  shipping_region?: string;
+  engraving_name?: string;
+  fulfillment_status?: FulfillmentStatus;
+  courier?: string;
+  tracking_number?: string;
+  shipped_at?: string | null;
   created_at: string;
   updated_at: string;
   category_name?: string;
@@ -334,6 +405,30 @@ export interface RacePassRecord {
   rejection_reason: string | null;
   kit_claimed: boolean;
   kit_claimed_at: string | null;
+  event_type?: EventType;
+  finisher_shirt_size?: string;
+  shipping_region?: string;
+  medal_interest_waitlist?: boolean;
+  reward_tier?: RewardTier;
+  verified_km?: number;
+  virtual_finisher_verified?: boolean;
+  virtual_finisher_verified_at?: string | null;
+  engraving_name?: string;
+  fulfillment_status?: FulfillmentStatus;
+  courier?: string;
+  tracking_number?: string;
+  shipped_at?: string | null;
+  virtual_mode?: VirtualMode;
+  challenge_start_date?: string | null;
+  challenge_end_date?: string | null;
+  submission_grace_days?: number;
+  allow_free_digital_tier?: boolean;
+  upgrade_preorder_close_at?: string | null;
+  engraving_cutoff_at?: string | null;
+  shipping_rates_json?: ShippingRatesMap;
+  no_completion_no_reward?: boolean;
+  medal_only_price_php?: number;
+  medal_shirt_price_php?: number;
   created_at: string;
 }
 
@@ -469,6 +564,17 @@ export interface UpsertEventPayload {
   singlet_enabled?: boolean;
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
+  virtual_mode?: VirtualMode;
+  challenge_start_date?: string | null;
+  challenge_end_date?: string | null;
+  submission_grace_days?: number;
+  allow_free_digital_tier?: boolean;
+  upgrade_preorder_close_at?: string | null;
+  engraving_cutoff_at?: string | null;
+  shipping_rates_json?: ShippingRatesMap;
+  no_completion_no_reward?: boolean;
+  medal_only_price_php?: number;
+  medal_shirt_price_php?: number;
   custom_apparel_items?: CustomApparelItem[];
   early_bird_until: string | null;
   waiver_text: string;
