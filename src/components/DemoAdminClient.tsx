@@ -1128,6 +1128,8 @@ export function DemoAdminClient() {
             </div>
           </div>
         )}
+          </>
+        )}
       </div>
 
       {/* Inspect Modal (Matches real /admin Inspect modal) */}
