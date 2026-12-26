@@ -671,6 +671,7 @@ export async function upsertEventWithConfig(
       Math.floor(Number(payload.submission_grace_days ?? 3))
     ),
     allow_free_digital_tier: payload.allow_free_digital_tier !== false,
+    upgrade_preorder_open_at: payload.upgrade_preorder_open_at || null,
     upgrade_preorder_close_at: payload.upgrade_preorder_close_at || null,
     engraving_cutoff_at: payload.engraving_cutoff_at || null,
     shipping_rates_json: payload.shipping_rates_json ?? {

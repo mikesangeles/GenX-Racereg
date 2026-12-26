@@ -229,6 +229,7 @@ export interface EventRecord {
   challenge_end_date?: string | null;
   submission_grace_days?: number;
   allow_free_digital_tier?: boolean;
+  upgrade_preorder_open_at?: string | null;
   upgrade_preorder_close_at?: string | null;
   engraving_cutoff_at?: string | null;
   shipping_rates_json?: ShippingRatesMap;
@@ -427,6 +428,7 @@ export interface RacePassRecord {
   challenge_end_date?: string | null;
   submission_grace_days?: number;
   allow_free_digital_tier?: boolean;
+  upgrade_preorder_open_at?: string | null;
   upgrade_preorder_close_at?: string | null;
   engraving_cutoff_at?: string | null;
   shipping_rates_json?: ShippingRatesMap;
@@ -643,6 +645,7 @@ export interface UpsertEventPayload {
   challenge_end_date?: string | null;
   submission_grace_days?: number;
   allow_free_digital_tier?: boolean;
+  upgrade_preorder_open_at?: string | null;
   upgrade_preorder_close_at?: string | null;
   engraving_cutoff_at?: string | null;
   shipping_rates_json?: ShippingRatesMap;

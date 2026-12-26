@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   const { data: event } = await admin
     .from("events")
     .select(
-      "id, slug, event_type, gcash_account_name, gcash_number, upgrade_preorder_close_at, engraving_cutoff_at, shipping_rates_json, medal_only_price_php, medal_shirt_price_php"
+      "id, slug, event_type, gcash_account_name, gcash_number, upgrade_preorder_open_at, upgrade_preorder_close_at, engraving_cutoff_at, shipping_rates_json, medal_only_price_php, medal_shirt_price_php"
     )
     .eq("id", reg.event_id)
     .maybeSingle();
@@ -80,6 +80,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Upgrades are only available for virtual events." },
       { status: 400 }
+    );
+  }
+
+  if (
+    event.upgrade_preorder_open_at &&
+    Date.now() < Date.parse(event.upgrade_preorder_open_at)
+  ) {
+    return NextResponse.json(
+      { error: "Medal & finisher kit pre-orders are not open yet." },
+      { status: 409 }
     );
   }
 

@@ -126,6 +126,18 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
   );
   const [copiedGcash, setCopiedGcash] = useState(false);
 
+  const preorderOpenMs = pass.upgrade_preorder_open_at
+    ? Date.parse(pass.upgrade_preorder_open_at)
+    : Number.NaN;
+  const preorderNotOpenYet =
+    !Number.isNaN(preorderOpenMs) && Date.now() < preorderOpenMs;
+  const preorderOpenLabel = !Number.isNaN(preorderOpenMs)
+    ? new Date(preorderOpenMs).toLocaleDateString("en-PH", {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+      })
+    : "";
   const canUpgrade =
     localRewardTier === "digital_free" &&
     (!pass.upgrade_preorder_close_at ||
@@ -596,7 +608,24 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       </div>
 
       {/* Self-Serve Upgrade to Finisher Kit Card */}
-      {canUpgrade && (
+      {canUpgrade && preorderNotOpenYet ? (
+        <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 sm:p-5 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <ShoppingBag className="w-5 h-5 text-indigo-700 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h4 className="font-display font-bold text-xl text-indigo-950">
+                Upgrade to Physical Finisher Kit
+              </h4>
+              <p className="text-xs text-indigo-900">
+                Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
+              </p>
+            </div>
+          </div>
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs font-semibold text-amber-900">
+            Pre-orders open{preorderOpenLabel ? ` on ${preorderOpenLabel}` : " soon"}. Keep logging your runs — GCash payment details and kit selection will appear here automatically once pre-orders launch.
+          </div>
+        </div>
+      ) : canUpgrade ? (
         <form
           onSubmit={handleSubmitUpgrade}
           className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 sm:p-5 space-y-3"
@@ -879,7 +908,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
             </button>
           </div>
         </form>
-      )}
+      ) : null}
     </section>
   );
 }
