@@ -342,9 +342,10 @@ export function VirtualFinisherCard({
       ctx.font = "20px system-ui, sans-serif";
       ctx.fillText("Powered by GenX-Racereg", 540, 965);
 
-      downloadCanvas(
+      await downloadCanvas(
         canvas,
-        `${pass.event_slug}-finisher-card-${pass.registration_code}.png`
+        `${pass.event_slug}-finisher-card-${pass.registration_code}.png`,
+        "Your Finisher Share Card"
       );
     } finally {
       setBusy(null);
