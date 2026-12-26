@@ -14,12 +14,64 @@ import { useState } from "react";
 import { EventQrCard } from "@/components/EventQrCard";
 import { uploadEventAsset, upsertEventWithConfig } from "@/lib/data-service";
 import { slugify } from "@/lib/format";
-import type { EventStatus, EventWithConfig, UpsertCategoryInput } from "@/lib/types";
+import type {
+  EventStatus,
+  EventType,
+  EventWithConfig,
+  UpsertCategoryInput
+} from "@/lib/types";
 import { buildDefaultWaiver } from "@/lib/waiver";
 
 interface QuickPitchDemoCardProps {
   onCreated: () => Promise<void> | void;
 }
+
+const VIRTUAL_DEMO_CATEGORIES: UpsertCategoryInput[] = [
+  {
+    name: "5K Starter",
+    distance_label: "5K",
+    early_bird_fee_php: 0,
+    regular_fee_php: 0,
+    slot_cap: 500,
+    bib_prefix: "V5K",
+    inclusions:
+      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+    sort_order: 1
+  },
+  {
+    name: "25K Resolution",
+    distance_label: "25K",
+    early_bird_fee_php: 0,
+    regular_fee_php: 0,
+    slot_cap: 500,
+    bib_prefix: "V25K",
+    inclusions:
+      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+    sort_order: 2
+  },
+  {
+    name: "50K Momentum",
+    distance_label: "50K",
+    early_bird_fee_php: 0,
+    regular_fee_php: 0,
+    slot_cap: 500,
+    bib_prefix: "V50K",
+    inclusions:
+      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+    sort_order: 3
+  },
+  {
+    name: "100K Strong",
+    distance_label: "100K",
+    early_bird_fee_php: 0,
+    regular_fee_php: 0,
+    slot_cap: 500,
+    bib_prefix: "V100K",
+    inclusions:
+      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+    sort_order: 4
+  }
+];
 
 const PRESETS: Record<
   "short" | "half",
@@ -202,6 +254,7 @@ https://genxrunning.com | hello@genxrunning.com | https://www.facebook.com/GenXR
 
 export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
   const [open, setOpen] = useState(false);
+  const [eventFormat, setEventFormat] = useState<EventType>("regular");
   const [title, setTitle] = useState("");
   const [city, setCity] = useState("Tagaytay City, Cavite");
   const [preset, setPreset] = useState<"short" | "half">("short");
@@ -256,47 +309,114 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
       const baseSlug = slugify(cleanTitle) || "sample-run";
       const slug = `${baseSlug}-demo-${suffix}`;
 
-      const eventDate = new Date(Date.now() + 45 * 24 * 3600 * 1000);
-      const earlyBirdUntil = new Date(Date.now() + 20 * 24 * 3600 * 1000);
+      const nowMs = Date.now();
+      const eventDate = new Date(nowMs + 45 * 24 * 3600 * 1000);
+      const earlyBirdUntil = new Date(nowMs + 20 * 24 * 3600 * 1000);
 
-      const created = await upsertEventWithConfig({
-        slug,
-        title: cleanTitle,
-        subtitle: "Sample Registration Page — Live GenX-Racereg Demo",
-        description:
-          "This is a sample pitch preview showing how runners register online with Direct GCash payment, live singlet stock limits, group 10+1 promos, discounts, digital waivers, and instant QR Race Passes.",
-        event_date: eventDate.toISOString(),
-        gun_start_note: "Assembly 4:30 AM · First Gun Start 5:15 AM",
-        venue: "Main Sports Complex & Activity Grounds",
-        city: city.trim() || "Cavite",
-        organizer_name: cleanTitle,
-        organizer_contact: "hello@genxrunning.com",
-        poster_url: posterUrl.trim() || selectedPreset.poster,
-        gcash_account_name: "DEMO ONLY — DO NOT PAY",
-        gcash_number: "0900 000 0000",
-        gcash_qr_url: "",
-        admin_fee_php: 30,
-        shipping_enabled: true,
-        shipping_fee_php: 150,
-        discount_enabled: true,
-        discount_percent: 20,
-        bulk_promo_enabled: true,
-        bulk_promo_buy_count: 10,
-        refund_policy:
-          "Demo preview only. Registration fees go directly to the organizer's GCash account. Each organizer sets their own refund, cancellation, and postponement policy.",
-        early_bird_until: earlyBirdUntil.toISOString(),
-        waiver_text: buildDefaultWaiver(cleanTitle, "regular"),
-        status,
-        categories: selectedPreset.categories,
-        shirt_sizes: [
-          { size_code: "XS", size_label: "Extra Small", stock_cap: 40, sort_order: 1 },
-          { size_code: "S", size_label: "Small", stock_cap: 80, sort_order: 2 },
-          { size_code: "M", size_label: "Medium", stock_cap: 120, sort_order: 3 },
-          { size_code: "L", size_label: "Large", stock_cap: 120, sort_order: 4 },
-          { size_code: "XL", size_label: "Extra Large", stock_cap: 80, sort_order: 5 },
-          { size_code: "2XL", size_label: "2X Large", stock_cap: 40, sort_order: 6 }
-        ]
-      });
+      let created: EventWithConfig;
+      if (eventFormat === "virtual") {
+        const challengeStart = new Date(nowMs);
+        const challengeEnd = new Date(nowMs + 30 * 24 * 3600 * 1000); // 31-day inclusive window
+        const displayTitle = /demo/i.test(cleanTitle)
+          ? cleanTitle
+          : `${cleanTitle} (Demo)`;
+        created = await upsertEventWithConfig({
+          slug,
+          title: displayTitle,
+          subtitle: "SAMPLE PREVIEW — DO NOT PAY · Virtual Run Demo",
+          description:
+            "SAMPLE PREVIEW — DO NOT PAY. This demo showcases a GenX-Racereg Virtual Run with Free Digital (₱0) entry, instant E-Bib download, Strava/Garmin/NRC/treadmill proof verification, public RA 10173-safe leaderboard, and optional physical Finisher Kit upgrades.",
+          event_type: "virtual",
+          virtual_mode: "both",
+          challenge_start_date: challengeStart.toISOString(),
+          challenge_end_date: challengeEnd.toISOString(),
+          submission_grace_days: 3,
+          allow_free_digital_tier: true,
+          no_completion_no_reward: true,
+          singlet_enabled: false,
+          finisher_shirt_enabled: false,
+          medal_only_price_php: 595,
+          medal_shirt_price_php: 1095,
+          shipping_rates_json: {
+            NCR: 100,
+            Luzon: 100,
+            Visayas: 120,
+            Mindanao: 130,
+            Island: 150
+          },
+          event_date: challengeEnd.toISOString(),
+          gun_start_note:
+            "Run or walk anywhere · Upload Strava, Garmin, NRC, Apple Health, or treadmill proof",
+          venue: "Anywhere (Virtual Run)",
+          city: city.trim() || "Nationwide, Philippines",
+          organizer_name: cleanTitle,
+          organizer_contact: "hello@genxrunning.com",
+          poster_url: posterUrl.trim() || selectedPreset.poster,
+          gcash_account_name: "DEMO ONLY — DO NOT PAY",
+          gcash_number: "0900 000 0000",
+          gcash_qr_url: "",
+          admin_fee_php: 30,
+          shipping_enabled: true,
+          shipping_fee_php: 100,
+          discount_enabled: false,
+          discount_percent: 0,
+          bulk_promo_enabled: false,
+          bulk_promo_buy_count: 10,
+          refund_policy:
+            "DEMO ONLY — DO NOT PAY. Free Digital entries are exempt from the ₱30 web admin fee; billing applies only to approved paid kit upgrades.",
+          early_bird_until: null,
+          waiver_text: buildDefaultWaiver(displayTitle, "virtual"),
+          status,
+          categories: VIRTUAL_DEMO_CATEGORIES,
+          shirt_sizes: [
+            {
+              size_code: "N/A",
+              size_label: "No Shirt (Digital / Medal Only)",
+              stock_cap: 2000,
+              sort_order: 1
+            }
+          ]
+        });
+      } else {
+        created = await upsertEventWithConfig({
+          slug,
+          title: cleanTitle,
+          subtitle: "Sample Registration Page — Live GenX-Racereg Demo",
+          description:
+            "This is a sample pitch preview showing how runners register online with Direct GCash payment, live singlet stock limits, group 10+1 promos, discounts, digital waivers, and instant QR Race Passes.",
+          event_date: eventDate.toISOString(),
+          gun_start_note: "Assembly 4:30 AM · First Gun Start 5:15 AM",
+          venue: "Main Sports Complex & Activity Grounds",
+          city: city.trim() || "Cavite",
+          organizer_name: cleanTitle,
+          organizer_contact: "hello@genxrunning.com",
+          poster_url: posterUrl.trim() || selectedPreset.poster,
+          gcash_account_name: "DEMO ONLY — DO NOT PAY",
+          gcash_number: "0900 000 0000",
+          gcash_qr_url: "",
+          admin_fee_php: 30,
+          shipping_enabled: true,
+          shipping_fee_php: 150,
+          discount_enabled: true,
+          discount_percent: 20,
+          bulk_promo_enabled: true,
+          bulk_promo_buy_count: 10,
+          refund_policy:
+            "Demo preview only. Registration fees go directly to the organizer's GCash account. Each organizer sets their own refund, cancellation, and postponement policy.",
+          early_bird_until: earlyBirdUntil.toISOString(),
+          waiver_text: buildDefaultWaiver(cleanTitle, "regular"),
+          status,
+          categories: selectedPreset.categories,
+          shirt_sizes: [
+            { size_code: "XS", size_label: "Extra Small", stock_cap: 40, sort_order: 1 },
+            { size_code: "S", size_label: "Small", stock_cap: 80, sort_order: 2 },
+            { size_code: "M", size_label: "Medium", stock_cap: 120, sort_order: 3 },
+            { size_code: "L", size_label: "Large", stock_cap: 120, sort_order: 4 },
+            { size_code: "XL", size_label: "Extra Large", stock_cap: 80, sort_order: 5 },
+            { size_code: "2XL", size_label: "2X Large", stock_cap: 40, sort_order: 6 }
+          ]
+        });
+      }
 
       setCreatedEvent(created);
       setTitle("");
@@ -392,31 +512,100 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
           onSubmit={handleCreate}
           className="space-y-3 pt-3 border-t border-petroleum-800"
         >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-300">
+              Event Format:
+            </span>
+            <div
+              role="tablist"
+              aria-label="Quick pitch demo format"
+              className="inline-flex rounded-xl bg-petroleum-900 border border-petroleum-700 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={eventFormat === "regular"}
+                onClick={() => {
+                  setEventFormat("regular");
+                  if (city === "Nationwide, Philippines") {
+                    setCity("Tagaytay City, Cavite");
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  eventFormat === "regular"
+                    ? "bg-track-400 text-abyss"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Regular In-Person
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={eventFormat === "virtual"}
+                onClick={() => {
+                  setEventFormat("virtual");
+                  if (city === "Tagaytay City, Cavite") {
+                    setCity("Nationwide, Philippines");
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  eventFormat === "virtual"
+                    ? "bg-indigo-500 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Virtual Run
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Client / Event Name (e.g. Naga Fun Run)"
+              placeholder={
+                eventFormat === "virtual"
+                  ? "Client / Event Name (e.g. PeakStride Virtual)"
+                  : "Client / Event Name (e.g. Naga Fun Run)"
+              }
               className="px-3.5 py-2.5 rounded-xl bg-petroleum-900 border border-petroleum-700 text-sm text-white placeholder:text-slate-400 lg:col-span-2"
             />
             <input
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="City / Province"
+              placeholder={
+                eventFormat === "virtual" ? "Coverage Area" : "City / Province"
+              }
               className="px-3.5 py-2.5 rounded-xl bg-petroleum-900 border border-petroleum-700 text-sm text-white placeholder:text-slate-400"
             />
-            <select
-              value={preset}
-              onChange={(e) => setPreset(e.target.value as "short" | "half")}
-              className="px-3.5 py-2.5 rounded-xl bg-petroleum-900 border border-petroleum-700 text-sm text-white"
-            >
-              <option value="short">3K / 5K / 10K</option>
-              <option value="half">5K / 10K / 21K</option>
-            </select>
+            {eventFormat === "virtual" ? (
+              <div className="px-3 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 text-[11px] font-semibold flex items-center">
+                Free (₱0): 5K / 25K / 50K / 100K
+              </div>
+            ) : (
+              <select
+                value={preset}
+                onChange={(e) => setPreset(e.target.value as "short" | "half")}
+                className="px-3.5 py-2.5 rounded-xl bg-petroleum-900 border border-petroleum-700 text-sm text-white"
+              >
+                <option value="short">3K / 5K / 10K</option>
+                <option value="half">5K / 10K / 21K</option>
+              </select>
+            )}
           </div>
+
+          {eventFormat === "virtual" && (
+            <p className="text-[11px] text-indigo-200 bg-indigo-950/60 border border-indigo-500/30 rounded-xl px-3 py-2">
+              Seeds a 31-day challenge (+3 grace days), Free Digital (₱0) entry,
+              Medal Only ₱595 / Medal + Shirt ₱1,095 upgrades, 5-region shipping
+              (NCR ₱100 · Luzon ₱100 · Visayas ₱120 · Mindanao ₱130 · Island ₱150),
+              and <strong>DEMO ONLY — DO NOT PAY</strong> payment info.
+            </p>
+          )}
 
           {/* Optional Event Poster Upload */}
           <div className="flex flex-wrap items-center gap-3 rounded-xl bg-petroleum-900 border border-petroleum-700 p-3">
