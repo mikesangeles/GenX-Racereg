@@ -195,34 +195,36 @@ export function VirtualFinisherCard({
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "bold 46px system-ui, sans-serif";
-    ctx.fillText(pass.event_title, 600, 220);
+    ctx.fillText(pass.event_title, 600, 220, 980);
 
     ctx.fillStyle = "#94A3B8";
     ctx.font = "24px system-ui, sans-serif";
-    ctx.fillText("THIS CERTIFIES THAT", 600, 315);
+    ctx.fillText("THIS CERTIFIES THAT", 600, 315, 980);
 
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "bold 62px system-ui, sans-serif";
-    ctx.fillText(pass.full_name.toUpperCase(), 600, 395);
+    ctx.fillText(pass.full_name.toUpperCase(), 600, 395, 980);
 
     ctx.fillStyle = "#CBD5E1";
     ctx.font = "26px system-ui, sans-serif";
     ctx.fillText(
       `has successfully completed ${verifiedKm.toFixed(2)} km (Target: ${targetKm} km)`,
       600,
-      465
+      465,
+      980
     );
 
     ctx.fillStyle = "#34D399";
     ctx.font = "bold 28px system-ui, sans-serif";
-    ctx.fillText(`${pass.category_name} · VERIFIED FINISHER`, 600, 525);
+    ctx.fillText(`${pass.category_name} · VERIFIED FINISHER`, 600, 525, 980);
 
     ctx.fillStyle = "#94A3B8";
     ctx.font = "20px system-ui, sans-serif";
     ctx.fillText(
       `Registration Code: ${pass.registration_code}  •  Organizer: ${pass.organizer_name}`,
       600,
-      625
+      625,
+      980
     );
 
     ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
@@ -302,21 +304,85 @@ export function VirtualFinisherCard({
       ctx.lineWidth = 8;
       ctx.strokeRect(48, 48, 984, 984);
 
+      const safeMaxW = 860; // 62px inner padding on each side of the border
+      const drawFittedText = (
+        text: string,
+        x: number,
+        y: number,
+        maxW: number,
+        startSize: number,
+        minSize: number,
+        weight: "bold" | "normal" = "bold"
+      ) => {
+        let size = startSize;
+        ctx.font = `${weight} ${size}px system-ui, sans-serif`;
+        while (ctx.measureText(text).width > maxW && size > minSize) {
+          size -= 2;
+          ctx.font = `${weight} ${size}px system-ui, sans-serif`;
+        }
+        ctx.fillText(text, x, y, maxW);
+      };
+
+      const drawWrappedTitle = (
+        text: string,
+        centerX: number,
+        startY: number,
+        maxW: number
+      ) => {
+        let size = 46;
+        let lines: string[] = [text];
+        while (size >= 26) {
+          ctx.font = `bold ${size}px system-ui, sans-serif`;
+          if (ctx.measureText(text).width <= maxW) {
+            lines = [text];
+            break;
+          }
+          const words = text.split(/\s+/).filter(Boolean);
+          const candidate: string[] = [];
+          let current = "";
+          for (const word of words) {
+            const next = current ? `${current} ${word}` : word;
+            if (ctx.measureText(next).width <= maxW) {
+              current = next;
+            } else {
+              if (current) candidate.push(current);
+              current = word;
+            }
+          }
+          if (current) candidate.push(current);
+          if (
+            candidate.length <= 2 &&
+            candidate.every((l) => ctx.measureText(l).width <= maxW)
+          ) {
+            lines = candidate;
+            break;
+          }
+          lines = candidate.slice(0, 2);
+          size -= 2;
+        }
+        const lineHeight = Math.round(size * 1.18);
+        lines.forEach((line, idx) => {
+          ctx.fillText(
+            line,
+            centerX,
+            startY + idx * lineHeight,
+            maxW
+          );
+        });
+      };
+
       ctx.textAlign = "center";
       ctx.fillStyle = "#34D399";
-      ctx.font = "bold 28px system-ui, sans-serif";
-      ctx.fillText("VIRTUAL FINISHER VERIFIED", 540, 190);
+      drawFittedText("VIRTUAL FINISHER VERIFIED", 540, 175, safeMaxW, 28, 18);
 
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 66px system-ui, sans-serif";
-      ctx.fillText("I CONQUERED", 540, 320);
+      drawFittedText("I CONQUERED", 540, 285, safeMaxW, 64, 40);
 
       ctx.fillStyle = "#5CE1E6";
-      ctx.font = "bold 52px system-ui, sans-serif";
-      ctx.fillText(pass.event_title, 540, 400);
+      drawWrappedTitle(pass.event_title, 540, 355, safeMaxW);
 
       ctx.beginPath();
-      ctx.arc(540, 590, 145, 0, Math.PI * 2);
+      ctx.arc(540, 595, 145, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(52, 211, 153, 0.14)";
       ctx.fill();
       ctx.lineWidth = 6;
@@ -324,23 +390,26 @@ export function VirtualFinisherCard({
       ctx.stroke();
 
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 74px system-ui, sans-serif";
-      ctx.fillText(`${verifiedKm.toFixed(1)}`, 540, 595);
+      drawFittedText(`${verifiedKm.toFixed(1)}`, 540, 600, 220, 74, 42);
       ctx.fillStyle = "#5CE1E6";
-      ctx.font = "bold 30px system-ui, sans-serif";
-      ctx.fillText("VERIFIED KM", 540, 650);
+      drawFittedText("VERIFIED KM", 540, 655, 220, 28, 18);
 
       ctx.fillStyle = "#F8FAFC";
-      ctx.font = "bold 40px system-ui, sans-serif";
-      ctx.fillText(pass.full_name, 540, 825);
+      drawFittedText(pass.full_name, 540, 825, safeMaxW, 40, 22);
 
       ctx.fillStyle = "#94A3B8";
-      ctx.font = "24px system-ui, sans-serif";
-      ctx.fillText(`${pass.category_name} · #${pass.registration_code}`, 540, 875);
+      drawFittedText(
+        `${pass.category_name} · #${pass.registration_code}`,
+        540,
+        875,
+        safeMaxW,
+        24,
+        16,
+        "normal"
+      );
 
       ctx.fillStyle = "rgba(148, 163, 184, 0.78)";
-      ctx.font = "20px system-ui, sans-serif";
-      ctx.fillText("Powered by GenX-Racereg", 540, 965);
+      drawFittedText("Powered by GenX-Racereg", 540, 965, safeMaxW, 20, 14, "normal");
 
       await downloadCanvas(
         canvas,
