@@ -10,14 +10,18 @@ import { buildDefaultWaiver } from "@/lib/waiver";
 
 interface VirtualFreeSignupCardProps {
   event: EventWithConfig;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onRegistered: (pass: RacePassRecord) => void;
 }
 
 export function VirtualFreeSignupCard({
   event,
+  defaultOpen = false,
+  onOpenChange,
   onRegistered
 }: VirtualFreeSignupCardProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [categoryId, setCategoryId] = useState(event.categories[0]?.id ?? "");
   const [shirtSizeId, setShirtSizeId] = useState(event.shirt_sizes[0]?.id ?? "");
   const [fullName, setFullName] = useState("");
@@ -26,12 +30,22 @@ export function VirtualFreeSignupCard({
   const [gender, setGender] = useState("");
   const [birthdate, setBirthdate] = useState("");
   const [clubName, setClubName] = useState("");
-  const [waitlist, setWaitlist] = useState(true);
+  const [waitlist, setWaitlist] = useState(false);
   const [waiverOk, setWaiverOk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const hasApparel =
+    event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
   const graceDays = event.submission_grace_days ?? 3;
+
+  const toggleOpen = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      onOpenChange?.(next);
+      return next;
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +62,7 @@ export function VirtualFreeSignupCard({
         body: JSON.stringify({
           event_id: event.id,
           category_id: categoryId,
-          shirt_size_id: shirtSizeId,
+          shirt_size_id: hasApparel && shirtSizeId ? shirtSizeId : undefined,
           full_name: fullName,
           email,
           phone,
@@ -159,7 +173,7 @@ export function VirtualFreeSignupCard({
             <button
               type="button"
               disabled={event.status !== "published"}
-              onClick={() => setOpen((v) => !v)}
+              onClick={toggleOpen}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 disabled:cursor-not-allowed text-white font-extrabold text-sm shrink-0 transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />

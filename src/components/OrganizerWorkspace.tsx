@@ -42,6 +42,7 @@ import {
 import {
   buildRegistrationsCsv,
   formatEventDate,
+  formatEventDateRange,
   formatPhp,
   formatTimestamp,
   suggestNextBibNumber
@@ -602,7 +603,7 @@ export function OrganizerWorkspace({
             </h2>
           )}
           <p className="text-xs sm:text-sm text-slate-600 truncate">
-            {formatEventDate(activeEvent.event_date)} · {activeEvent.venue},{" "}
+            {formatEventDateRange(activeEvent)} · {activeEvent.venue},{" "}
             {activeEvent.city}
           </p>
         </div>
@@ -779,13 +780,17 @@ export function OrganizerWorkspace({
         </div>
       </div>
 
-      <div data-tour="crew-pin">
-        <CrewScannerCard event={activeEvent} registrations={registrations} />
-      </div>
+      {activeEvent.event_type !== "virtual" && (
+        <>
+          <div data-tour="crew-pin">
+            <CrewScannerCard event={activeEvent} registrations={registrations} />
+          </div>
 
-      <div data-tour="slots-stock">
-        <ComplimentaryKitsCard event={activeEvent} />
-      </div>
+          <div data-tour="slots-stock">
+            <ComplimentaryKitsCard event={activeEvent} />
+          </div>
+        </>
+      )}
 
       <div data-tour="promote-tools" className="space-y-6">
         <ReminderTemplatesCard event={activeEvent} registrations={registrations} />
@@ -907,20 +912,22 @@ export function OrganizerWorkspace({
             <Users className="w-4 h-4" />
             Registrations
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "scanner"}
-            onClick={() => setTab("scanner")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
-              tab === "scanner"
-                ? "bg-abyss text-white"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <QrCode className="w-4 h-4" />
-            QR Kit Scanner
-          </button>
+          {activeEvent.event_type !== "virtual" && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "scanner"}
+              onClick={() => setTab("scanner")}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                tab === "scanner"
+                  ? "bg-abyss text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <QrCode className="w-4 h-4" />
+              QR Kit Scanner
+            </button>
+          )}
           <button
             type="button"
             role="tab"
@@ -933,7 +940,11 @@ export function OrganizerWorkspace({
             }`}
           >
             <PackageCheck className="w-4 h-4" />
-            Slots &amp; Shirt Stock
+            {activeEvent.event_type === "virtual" &&
+            activeEvent.singlet_enabled === false &&
+            activeEvent.finisher_shirt_enabled === false
+              ? "Category Slots"
+              : "Slots & Shirt Stock"}
           </button>
           {activeEvent.event_type === "virtual" && (
             <button
@@ -1035,19 +1046,25 @@ export function OrganizerWorkspace({
               ))}
             </select>
 
-            <select
-              value={shirtFilter}
-              onChange={(e) => setShirtFilter(e.target.value)}
-              aria-label="Filter by shirt size"
-              className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-            >
-              <option value="all">All singlet sizes</option>
-              {activeEvent.shirt_sizes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.size_code}
-                </option>
-              ))}
-            </select>
+            {!(
+              activeEvent.event_type === "virtual" &&
+              activeEvent.singlet_enabled === false &&
+              activeEvent.finisher_shirt_enabled === false
+            ) && (
+              <select
+                value={shirtFilter}
+                onChange={(e) => setShirtFilter(e.target.value)}
+                aria-label="Filter by shirt size"
+                className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+              >
+                <option value="all">All singlet sizes</option>
+                {activeEvent.shirt_sizes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.size_code}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {loading ? (

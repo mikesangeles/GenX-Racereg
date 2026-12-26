@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
 
   const { data: cat } = await admin
     .from("race_categories")
-    .select("id, name, distance_label, slot_cap")
+    .select("id, name, distance_label, bib_prefix, slot_cap")
     .eq("id", body.category_id)
     .eq("event_id", event.id)
     .maybeSingle();
@@ -167,6 +167,26 @@ export async function POST(req: NextRequest) {
     regCode = generateCode();
   }
 
+  // Auto-generate sequential e-bib (e.g. NY5K-001)
+  const bibPrefix = (cat.bib_prefix || cat.distance_label || "RUN")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  const { data: existingBibs } = await admin
+    .from("registrations")
+    .select("bib_number")
+    .eq("event_id", event.id)
+    .ilike("bib_number", `${bibPrefix}-%`);
+  let maxBibNum = 0;
+  for (const row of existingBibs ?? []) {
+    if (!row.bib_number) continue;
+    const parts = String(row.bib_number).split("-");
+    const num = Number.parseInt(parts[parts.length - 1] ?? "", 10);
+    if (!Number.isNaN(num) && num > maxBibNum) {
+      maxBibNum = num;
+    }
+  }
+  const eBibNumber = `${bibPrefix}-${String(maxBibNum + 1).padStart(3, "0")}`;
+
   const nowIso = new Date().toISOString();
   const { data: inserted, error: insErr } = await admin
     .from("registrations")
@@ -175,6 +195,7 @@ export async function POST(req: NextRequest) {
       category_id: cat.id,
       shirt_size_id: shirt.id,
       registration_code: regCode,
+      bib_number: eBibNumber,
       full_name: body.full_name.trim(),
       email: body.email.trim().toLowerCase(),
       phone: body.phone.trim(),
