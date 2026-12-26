@@ -159,6 +159,8 @@ export function EventRegistrationClient({
     custom_items: {}
   });
   const [shippingAddress, setShippingAddress] = useState("");
+  const [shippingRegion, setShippingRegion] = useState<string>("NCR");
+  const [showShirtChart, setShowShirtChart] = useState(false);
 
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
