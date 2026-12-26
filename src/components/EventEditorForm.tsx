@@ -483,7 +483,10 @@ export function EventEditorForm({
         (Number(c.early_bird_fee_php) || 0) === 0 &&
         (Number(c.regular_fee_php) || 0) === 0
     );
-  const gcashRequired = !(eventType === "virtual" && allCategoriesFree);
+  const gcashRequired = !(
+    eventType === "virtual" &&
+    (allowFreeDigitalTier || allCategoriesFree)
+  );
 
   return (
     <form

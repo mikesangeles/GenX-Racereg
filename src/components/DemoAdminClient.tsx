@@ -37,6 +37,7 @@ import {
   type DemoClockState,
   type DemoFinishResult
 } from "@/components/DemoScannerSimulator";
+import { DemoVirtualAdmin } from "@/components/DemoVirtualAdmin";
 import { EventQrCard } from "@/components/EventQrCard";
 import { ReminderTemplatesCard } from "@/components/ReminderTemplatesCard";
 import { createDemoAdminFixtures } from "@/lib/demo-admin-fixtures";
@@ -110,6 +111,8 @@ export function DemoAdminClient() {
   const [toast, setToast] = useState("");
   const [copiedSlug, setCopiedSlug] = useState(false);
   const [organizerAbsorbsFee, setOrganizerAbsorbsFee] = useState(false);
+  const [demoFormat, setDemoFormat] = useState<"regular" | "virtual">("regular");
+  const [virtualResetNonce, setVirtualResetNonce] = useState(0);
 
   // Mock Scanner & Finish-Line Timer (lifted so Reset Demo resets everything)
   const [clocks, setClocks] = useState<Record<string, DemoClockState>>(() =>
@@ -139,6 +142,7 @@ export function DemoAdminClient() {
     setCompKits(fresh.compKits);
     setPhotoLinks(fresh.photoLinks);
     setCrewPin(fresh.crewPin);
+    setVirtualResetNonce((n) => n + 1);
     setOrganizerAbsorbsFee(false);
     setShowPin(false);
     setInspectReg(null);
@@ -365,6 +369,54 @@ export function DemoAdminClient() {
           </div>
         )}
 
+        {/* Demo Format Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Demo format switcher"
+            className="inline-flex rounded-xl bg-white border border-paper-200 p-1 shadow-sm"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={demoFormat === "regular"}
+              onClick={() => setDemoFormat("regular")}
+              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors ${
+                demoFormat === "regular"
+                  ? "bg-abyss text-white"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-paper-50"
+              }`}
+            >
+              Regular In-Person Demo
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={demoFormat === "virtual"}
+              onClick={() => setDemoFormat("virtual")}
+              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors ${
+                demoFormat === "virtual"
+                  ? "bg-indigo-700 text-white"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-paper-50"
+              }`}
+            >
+              Virtual Run Demo
+            </button>
+          </div>
+          <p className="text-xs text-slate-500">
+            {demoFormat === "virtual"
+              ? "Viewing simulated Virtual Challenge dashboard (client-side only)."
+              : "Viewing simulated In-Person Race dashboard (client-side only)."}
+          </p>
+        </div>
+
+        {demoFormat === "virtual" ? (
+          <DemoVirtualAdmin
+            resetNonce={virtualResetNonce}
+            onShowToast={showToast}
+          />
+        ) : (
+          <>
         {/* Event Header Card */}
         <div
           data-tour="event-kpis"
@@ -1075,6 +1127,8 @@ export function DemoAdminClient() {
               })}
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
 
