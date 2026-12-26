@@ -206,7 +206,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             ))}
           </div>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
           {filteredEvents.map((ev) => {
             const prices = ev.categories.map(
               (c) => getActiveCategoryPrice(c, ev.early_bird_until).feePhp
@@ -222,29 +222,14 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 href={`/r/${ev.slug}`}
                 className="group rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm hover:border-track-600 transition-colors duration-150 flex flex-col"
               >
-                <div
-                  className={`relative w-full bg-petroleum-900 overflow-hidden ${
-                    ev.event_type === "virtual" ? "aspect-[4/3]" : "aspect-video"
-                  }`}
-                >
-                  {ev.event_type === "virtual" && (
-                    <img
-                      src={ev.poster_url || "/images/event-tagaytay-sunrise.jpg"}
-                      alt=""
-                      aria-hidden="true"
-                      className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
-                    />
-                  )}
+                <div className="relative w-full overflow-hidden bg-abyss">
                   <img
                     src={ev.poster_url || "/images/event-tagaytay-sunrise.jpg"}
                     alt={ev.title}
-                    className={`relative w-full h-full group-hover:scale-[1.02] transition-transform duration-300 ${
-                      ev.event_type === "virtual"
-                        ? "object-contain"
-                        : "object-cover"
-                    } ${isClosed ? "opacity-80" : ""}`}
+                    className={`w-full h-auto block group-hover:scale-[1.02] transition-transform duration-300 ${
+                      isClosed ? "opacity-80" : ""
+                    }`}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-abyss/85 via-abyss/15 to-transparent" />
                   {(ev.event_type === "virtual" ||
                     ev.has_results ||
                     (ev.photo_links?.length ?? 0) > 0) && (
@@ -271,15 +256,16 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                       Registration Closed
                     </span>
                   )}
-                  <div className="absolute bottom-4 left-4 right-4 text-white">
-                    <h3 className="font-display font-bold text-2xl sm:text-3xl tracking-tight leading-tight">
-                      {ev.title}
-                    </h3>
-                    <p className="text-sm text-track-300 mt-0.5 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      {ev.venue}, {ev.city}
-                    </p>
-                  </div>
+                </div>
+
+                <div className="bg-abyss px-5 py-3.5 text-white border-t border-petroleum-800/80">
+                  <h3 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-tight">
+                    {ev.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-track-300 mt-1 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    {ev.venue}, {ev.city}
+                  </p>
                 </div>
 
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
