@@ -683,11 +683,11 @@ export async function upsertEventWithConfig(
     no_completion_no_reward: payload.no_completion_no_reward !== false,
     medal_only_price_php: Math.max(
       0,
-      Number(payload.medal_only_price_php ?? 499) || 0
+      Number(payload.medal_only_price_php ?? 595) || 0
     ),
     medal_shirt_price_php: Math.max(
       0,
-      Number(payload.medal_shirt_price_php ?? 799) || 0
+      Number(payload.medal_shirt_price_php ?? 1095) || 0
     ),
     singlet_enabled: payload.singlet_enabled !== false,
     finisher_shirt_enabled: payload.finisher_shirt_enabled !== false,

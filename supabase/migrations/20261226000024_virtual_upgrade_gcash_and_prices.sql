@@ -1,0 +1,196 @@
+-- =========================================================================
+-- Virtual Run Upgrade Flow Fix:
+-- 1. Align DB column defaults for medal_only_price_php / medal_shirt_price_php
+--    to 595 / 1095 (matching /admin and PH supplier pricing).
+-- 2. Add organizer GCash details (gcash_qr_url, gcash_account_name, gcash_number)
+--    to the UNMASKED branch of public.lookup_race_pass so /pass Upgrade Card
+--    displays real payment details. Masked branch (RA 10173) stays unchanged.
+-- 3. Keeps jsonb_build_object chunked with || (well under Postgres 100-arg cap).
+-- =========================================================================
+
+alter table public.events
+  alter column medal_only_price_php set default 595,
+  alter column medal_shirt_price_php set default 1095;
+
+create or replace function public.lookup_race_pass(
+  p_query text,
+  p_event_slug text default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_q text := trim(coalesce(p_query, ''));
+  v_digits text;
+  v_results jsonb;
+begin
+  if v_q = '' then
+    return '[]'::jsonb;
+  end if;
+
+  v_digits := regexp_replace(v_q, '\D', '', 'g');
+
+  select coalesce(
+    jsonb_agg(
+      case
+        when (
+          upper(r.registration_code) = upper(v_q)
+          or upper(coalesce(r.group_id, '')) = upper(v_q)
+        ) then
+          jsonb_build_object(
+            'is_masked', false,
+            'id', r.id,
+            'registration_code', r.registration_code,
+            'group_id', r.group_id,
+            'event_slug', e.slug,
+            'event_title', e.title,
+            'event_type', coalesce(e.event_type, 'regular'),
+            'event_date', e.event_date,
+            'gun_start_note', e.gun_start_note,
+            'venue', e.venue,
+            'city', e.city,
+            'organizer_name', e.organizer_name,
+            'organizer_contact', e.organizer_contact,
+            'category_name', c.name,
+            'distance_label', c.distance_label,
+            'shirt_size_code', s.size_code,
+            'shirt_size_label', s.size_label,
+            'finisher_shirt_size', coalesce(r.finisher_shirt_size, ''),
+            'bib_number', r.bib_number,
+            'full_name', r.full_name,
+            'email', r.email,
+            'phone', r.phone
+          )
+          || jsonb_build_object(
+            'pricing_tier', r.pricing_tier,
+            'race_fee_php', r.race_fee_php,
+            'admin_fee_php', r.admin_fee_php,
+            'organizer_absorbs_admin_fee', coalesce(e.organizer_absorbs_admin_fee, false),
+            'shipping_fee_php', r.shipping_fee_php,
+            'claiming_method', r.claiming_method,
+            'shipping_address', r.shipping_address,
+            'shipping_region', coalesce(r.shipping_region, ''),
+            'discount_type', r.discount_type,
+            'discount_id_number', r.discount_id_number,
+            'discount_amount_php', r.discount_amount_php,
+            'promo_free_slot', r.promo_free_slot,
+            'total_fee_php', r.total_fee_php,
+            'gcash_ref_no', r.gcash_ref_no,
+            'waiver_accepted_at', r.waiver_accepted_at,
+            'status', r.status,
+            'rejection_reason', r.rejection_reason,
+            'kit_claimed', r.kit_claimed,
+            'kit_claimed_at', r.kit_claimed_at,
+            'created_at', r.created_at
+          )
+          || jsonb_build_object(
+            'medal_interest_waitlist', coalesce(r.medal_interest_waitlist, false),
+            'reward_tier', coalesce(r.reward_tier, 'standard'),
+            'verified_km', coalesce(r.verified_km, 0),
+            'virtual_finisher_verified', coalesce(r.virtual_finisher_verified, false),
+            'virtual_finisher_verified_at', r.virtual_finisher_verified_at,
+            'engraving_name', coalesce(r.engraving_name, ''),
+            'fulfillment_status', coalesce(r.fulfillment_status, 'none'),
+            'courier', coalesce(r.courier, ''),
+            'tracking_number', coalesce(r.tracking_number, ''),
+            'shipped_at', r.shipped_at,
+            'virtual_mode', coalesce(e.virtual_mode, 'cumulative'),
+            'challenge_start_date', e.challenge_start_date,
+            'challenge_end_date', e.challenge_end_date,
+            'submission_grace_days', coalesce(e.submission_grace_days, 3),
+            'allow_free_digital_tier', coalesce(e.allow_free_digital_tier, true),
+            'upgrade_preorder_close_at', e.upgrade_preorder_close_at,
+            'engraving_cutoff_at', e.engraving_cutoff_at,
+            'shipping_rates_json', coalesce(e.shipping_rates_json, '{"NCR":100,"Luzon":100,"Visayas":120,"Mindanao":130,"Island":150}'::jsonb),
+            'no_completion_no_reward', coalesce(e.no_completion_no_reward, true),
+            'medal_only_price_php', coalesce(e.medal_only_price_php, 595),
+            'medal_shirt_price_php', coalesce(e.medal_shirt_price_php, 1095),
+            'gcash_qr_url', coalesce(e.gcash_qr_url, ''),
+            'gcash_account_name', coalesce(e.gcash_account_name, ''),
+            'gcash_number', coalesce(e.gcash_number, '')
+          )
+        else
+          jsonb_build_object(
+            'is_masked', true,
+            'id', 'masked-' || right(r.id::text, 8),
+            'registration_code',
+              case
+                when length(r.registration_code) > 3 then 'GENX-•••' || right(r.registration_code, 3)
+                else 'GENX-••••'
+              end,
+            'group_id', null,
+            'event_slug', e.slug,
+            'event_title', e.title,
+            'event_type', coalesce(e.event_type, 'regular'),
+            'event_date', e.event_date,
+            'gun_start_note', e.gun_start_note,
+            'venue', e.venue,
+            'city', e.city,
+            'organizer_name', e.organizer_name,
+            'organizer_contact', e.organizer_contact,
+            'category_name', c.name,
+            'distance_label', c.distance_label,
+            'shirt_size_code', '—',
+            'shirt_size_label', '',
+            'bib_number', case when r.bib_number is not null and r.bib_number <> '' then 'Assigned' else '' end,
+            'full_name', public.mask_name_ra10173(r.full_name),
+            'email', public.mask_email_ra10173(r.email),
+            'phone',
+              case
+                when length(regexp_replace(r.phone, '\D', '', 'g')) >= 3
+                  then '••••' || right(regexp_replace(r.phone, '\D', '', 'g'), 3)
+                else '••••'
+              end
+          )
+          || jsonb_build_object(
+            'pricing_tier', '',
+            'race_fee_php', 0,
+            'admin_fee_php', 0,
+            'organizer_absorbs_admin_fee', coalesce(e.organizer_absorbs_admin_fee, false),
+            'shipping_fee_php', 0,
+            'claiming_method', r.claiming_method,
+            'shipping_address', '',
+            'discount_type', 'none',
+            'discount_id_number', '',
+            'discount_amount_php', 0,
+            'promo_free_slot', false,
+            'total_fee_php', 0,
+            'gcash_ref_no',
+              case
+                when length(r.gcash_ref_no) >= 4 then '••••' || right(r.gcash_ref_no, 4)
+                else '••••'
+              end,
+            'waiver_accepted_at', '',
+            'status', r.status,
+            'rejection_reason', r.rejection_reason,
+            'kit_claimed', r.kit_claimed,
+            'kit_claimed_at', r.kit_claimed_at,
+            'created_at', r.created_at
+          )
+      end
+      order by r.created_at desc
+    ),
+    '[]'::jsonb
+  )
+  into v_results
+  from public.registrations r
+  join public.events e on e.id = r.event_id
+  join public.race_categories c on c.id = r.category_id
+  join public.shirt_sizes s on s.id = r.shirt_size_id
+  where (p_event_slug is null or e.slug = p_event_slug)
+    and (
+      upper(r.registration_code) = upper(v_q)
+      or upper(coalesce(r.group_id, '')) = upper(v_q)
+      or lower(r.email) = lower(v_q)
+      or upper(r.gcash_ref_no) = upper(v_q)
+      or (length(v_digits) >= 7 and regexp_replace(r.phone, '\D', '', 'g') = v_digits)
+    );
+
+  return v_results;
+end;
+$$;
+
+grant execute on function public.lookup_race_pass(text, text) to anon, authenticated, service_role;

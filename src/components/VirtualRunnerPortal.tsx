@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Lock,
   Package,
   ShoppingBag,
@@ -122,16 +124,22 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     pass.challenge_end_date,
     pass.submission_grace_days
   );
+  const [copiedGcash, setCopiedGcash] = useState(false);
+
   const canUpgrade =
     localRewardTier === "digital_free" &&
     (!pass.upgrade_preorder_close_at ||
       Date.now() <= Date.parse(pass.upgrade_preorder_close_at));
-  const canEngrave =
-    !pass.engraving_cutoff_at ||
-    Date.now() <= Date.parse(pass.engraving_cutoff_at);
+  const canEngrave = Boolean(
+    pass.engraving_cutoff_at &&
+      Date.now() <= Date.parse(pass.engraving_cutoff_at)
+  );
+  const hasOrganizerGcash = Boolean(
+    pass.gcash_account_name?.trim() && pass.gcash_number?.trim()
+  );
 
-  const medalPrice = Math.max(0, Number(pass.medal_only_price_php ?? 499));
-  const medalShirtPrice = Math.max(0, Number(pass.medal_shirt_price_php ?? 799));
+  const medalPrice = Math.max(0, Number(pass.medal_only_price_php ?? 595));
+  const medalShirtPrice = Math.max(0, Number(pass.medal_shirt_price_php ?? 1095));
   const upgradeItemFee =
     upgradeTier === "medal_shirt" ? medalShirtPrice : medalPrice;
   const upgradeShippingFee = getShippingRateForRegion(
@@ -685,6 +693,62 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
               />
             </div>
+            {hasOrganizerGcash ? (
+              <div className="sm:col-span-2 rounded-xl bg-gcash-soft border border-blue-200 p-3.5 sm:p-4 flex flex-col sm:flex-row items-center gap-4">
+                {pass.gcash_qr_url && (
+                  <img
+                    src={pass.gcash_qr_url}
+                    alt={`GCash QR for ${pass.gcash_account_name}`}
+                    className="w-28 h-32 object-contain rounded-lg bg-white border border-blue-100 p-1 shrink-0"
+                  />
+                )}
+                <div className="space-y-1.5 text-center sm:text-left min-w-0 flex-1">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-gcash-dark">
+                    Send Exact Total via GCash
+                  </p>
+                  <p className="text-sm font-bold text-slate-900">
+                    {pass.gcash_account_name}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span className="text-base font-extrabold text-gcash-dark tabular-nums">
+                      {pass.gcash_number}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            (pass.gcash_number || "").replace(/\s+/g, "")
+                          );
+                          setCopiedGcash(true);
+                          setTimeout(() => setCopiedGcash(false), 2000);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gcash hover:bg-gcash-dark text-white text-[11px] font-bold transition-colors"
+                    >
+                      {copiedGcash ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      {copiedGcash ? "Copied" : "Copy #"}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-600">
+                    Exact amount:{" "}
+                    <strong className="text-slate-900">
+                      {formatPhp(upgradeTotalFee)}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="sm:col-span-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs font-semibold text-amber-900">
+                Medal pre-orders are not open yet. Organizer GCash payment details will appear here once pre-orders launch.
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 GCash Reference # *
@@ -692,22 +756,28 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               <input
                 type="text"
                 required
+                disabled={!hasOrganizerGcash}
                 value={upgradeGcashRef}
                 onChange={(e) => setUpgradeGcashRef(e.target.value)}
                 placeholder="13-digit GCash Ref #"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums disabled:opacity-60"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 GCash Receipt Screenshot *
               </label>
-              <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-indigo-400 bg-white cursor-pointer text-xs font-bold text-indigo-900">
+              <label
+                className={`flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-indigo-400 bg-white text-xs font-bold text-indigo-900 ${
+                  hasOrganizerGcash ? "cursor-pointer" : "opacity-60 cursor-not-allowed"
+                }`}
+              >
                 <Upload className="w-3.5 h-3.5" />
                 {upgradeReceipt ? upgradeReceipt.name : "Upload receipt"}
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={!hasOrganizerGcash}
                   className="sr-only"
                   onChange={(e) =>
                     setUpgradeReceipt(e.target.files?.[0] ?? null)
@@ -727,10 +797,14 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
             </p>
             <button
               type="submit"
-              disabled={submittingUpgrade}
-              className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-sm transition-colors disabled:opacity-50"
+              disabled={submittingUpgrade || !hasOrganizerGcash}
+              className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submittingUpgrade ? "Submitting..." : "Submit Upgrade Request"}
+              {!hasOrganizerGcash
+                ? "Pre-Orders Not Open Yet"
+                : submittingUpgrade
+                  ? "Submitting..."
+                  : "Submit Upgrade Request"}
             </button>
           </div>
         </form>

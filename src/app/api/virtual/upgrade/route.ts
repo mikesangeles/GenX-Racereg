@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
   const { data: event } = await admin
     .from("events")
     .select(
-      "id, slug, event_type, upgrade_preorder_close_at, engraving_cutoff_at, shipping_rates_json, medal_only_price_php, medal_shirt_price_php"
+      "id, slug, event_type, gcash_account_name, gcash_number, upgrade_preorder_close_at, engraving_cutoff_at, shipping_rates_json, medal_only_price_php, medal_shirt_price_php"
     )
     .eq("id", reg.event_id)
     .maybeSingle();
@@ -74,6 +74,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Upgrades are only available for virtual events." },
       { status: 400 }
+    );
+  }
+
+  if (!event.gcash_account_name?.trim() || !event.gcash_number?.trim()) {
+    return NextResponse.json(
+      { error: "Medal pre-orders are not open yet." },
+      { status: 409 }
     );
   }
 
@@ -87,15 +94,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const canEngrave =
-    !event.engraving_cutoff_at ||
-    Date.now() <= Date.parse(event.engraving_cutoff_at);
+  const canEngrave = Boolean(
+    event.engraving_cutoff_at &&
+      Date.now() <= Date.parse(event.engraving_cutoff_at)
+  );
   const finalEngraving = canEngrave ? engravingName.slice(0, 32) : "";
 
   const itemPrice =
     rewardTier === "medal_shirt"
-      ? Math.max(0, Number(event.medal_shirt_price_php ?? 799))
-      : Math.max(0, Number(event.medal_only_price_php ?? 499));
+      ? Math.max(0, Number(event.medal_shirt_price_php ?? 1095))
+      : Math.max(0, Number(event.medal_only_price_php ?? 595));
   const shippingFee = getShippingRateForRegion(
     event.shipping_rates_json as Record<string, number>,
     shippingRegion
