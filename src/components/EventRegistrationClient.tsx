@@ -358,6 +358,8 @@ export function EventRegistrationClient({
       ? (event.shipping_fee_php ?? 0)
       : 0;
   const totalFeePhp = totalRaceFeesPhp + totalAdminFeePhp + shippingFeePhp;
+  const isFreeVirtualTotal =
+    event.event_type === "virtual" && totalFeePhp === 0;
   const anyUploadingDiscount = runners.some((r) => r.uploading_discount);
 
   const runnersNeededForNextFree = event.bulk_promo_enabled
@@ -555,6 +557,12 @@ export function EventRegistrationClient({
     if (!privacyAccepted) {
       setSubmitError(
         "Please accept the RA 10173 Data Privacy notice before submitting."
+      );
+      return;
+    }
+    if (isFreeVirtualTotal) {
+      setSubmitError(
+        "This entry is FREE (₱0) — no GCash upload is needed. Use the green 'Register Free (₱0)' card at the top to complete your instant auto-approved registration."
       );
       return;
     }
@@ -1145,8 +1153,16 @@ export function EventRegistrationClient({
                                 </p>
                               </div>
                               <div className="text-right shrink-0 tabular-nums">
-                                <p className="text-lg font-extrabold text-slate-900">
-                                  {formatPhp(activePrice.feePhp)}
+                                <p
+                                  className={`text-lg font-extrabold ${
+                                    activePrice.feePhp === 0
+                                      ? "text-emerald-700"
+                                      : "text-slate-900"
+                                  }`}
+                                >
+                                  {activePrice.feePhp === 0
+                                    ? "FREE (₱0)"
+                                    : formatPhp(activePrice.feePhp)}
                                 </p>
                                 {activePrice.tier === "early_bird" &&
                                   cat.regular_fee_php >
@@ -1776,6 +1792,17 @@ export function EventRegistrationClient({
               )}
             </section>
 
+            {isFreeVirtualTotal ? (
+              <section className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 sm:p-6 space-y-2">
+                <h2 className="font-display font-bold text-2xl text-emerald-900">
+                  4. No Payment Required — FREE (₱0)
+                </h2>
+                <p className="text-sm text-emerald-900">
+                  No GCash transfer or receipt screenshot is needed for this Free Digital virtual run entry. Scroll up to the green{" "}
+                  <strong>Join Free — No GCash Needed Today</strong> card to register instantly and get your Race Pass right away.
+                </p>
+              </section>
+            ) : (
             <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-5">
               <div>
                 <h2 className="font-display font-bold text-2xl text-slate-900">
@@ -2021,6 +2048,7 @@ export function EventRegistrationClient({
                 </div>
               )}
             </section>
+            )}
 
             {submitError && (
               <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900 flex items-start gap-2.5">
@@ -2058,18 +2086,24 @@ export function EventRegistrationClient({
                 </p>
                 <p className="font-display font-extrabold text-xl sm:text-2xl text-track-300 leading-tight">
                   <span className="hidden sm:inline">Total </span>
-                  {formatPhp(totalFeePhp)}
+                  {isFreeVirtualTotal ? "FREE (₱0)" : formatPhp(totalFeePhp)}
                 </p>
                 <p className="text-[11px] text-slate-300 leading-tight truncate">
-                  {formatPhp(totalRaceFeesPhp)}
-                  {organizerAbsorbsFee
-                    ? " · All-in · No extra web fee"
-                    : totalAdminFeePhp > 0
-                      ? ` + ${formatPhp(totalAdminFeePhp)} web fee`
-                      : ""}
-                  {shippingFeePhp > 0
-                    ? ` + ${formatPhp(shippingFeePhp)} shipping`
-                    : ""}
+                  {isFreeVirtualTotal ? (
+                    "No GCash payment required"
+                  ) : (
+                    <>
+                      {formatPhp(totalRaceFeesPhp)}
+                      {organizerAbsorbsFee
+                        ? " · All-in · No extra web fee"
+                        : totalAdminFeePhp > 0
+                          ? ` + ${formatPhp(totalAdminFeePhp)} web fee`
+                          : ""}
+                      {shippingFeePhp > 0
+                        ? ` + ${formatPhp(shippingFeePhp)} shipping`
+                        : ""}
+                    </>
+                  )}
                 </p>
               </div>
               <button
