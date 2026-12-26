@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   formatEventDate,
+  formatEventDateRange,
   formatPhp,
   formatTimestamp
 } from "@/lib/format";
@@ -54,13 +55,33 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
     window.print();
   };
 
+  const isVirtual = pass.event_type === "virtual";
+  const isFreeDigital =
+    isVirtual &&
+    String(pass.gcash_ref_no || "").toUpperCase() === "FREE-DIGITAL" &&
+    (pass.total_fee_php ?? 0) === 0;
+  const hideSinglet =
+    isVirtual && (!pass.shirt_size_code || pass.shirt_size_code === "N/A");
+
   let statusBannerClass = "bg-amber-50 border-amber-200 text-amber-900";
   let statusTitle = "Pending GCash Verification";
   let statusSub =
     "Organizer is checking your GCash receipt. Bookmark this page or check back anytime.";
   let StatusIcon = Clock;
 
-  if (pass.kit_claimed) {
+  if (isVirtual && pass.virtual_finisher_verified) {
+    statusBannerClass = "bg-emerald-50 border-emerald-200 text-emerald-950";
+    statusTitle = "Finisher Verified";
+    statusSub =
+      "Congratulations! You completed your target distance and unlocked your digital finisher rewards.";
+    StatusIcon = CheckCircle2;
+  } else if (isVirtual && pass.status === "approved") {
+    statusBannerClass = "bg-indigo-50 border-indigo-200 text-indigo-950";
+    statusTitle = "Registered · Virtual Challenge In Progress";
+    statusSub =
+      "Log your runs below to track verified KM and unlock your Digital Finisher Badge & E-Certificate.";
+    StatusIcon = CheckCircle2;
+  } else if (pass.kit_claimed) {
     statusBannerClass = "bg-emerald-50 border-emerald-200 text-emerald-950";
     statusTitle = "Approved · Race Kit Claimed";
     statusSub = `Claimed on ${formatTimestamp(pass.kit_claimed_at)}. See you at the starting line!`;
@@ -143,6 +164,8 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
               ? "Protected under RA 10173"
               : isPending
               ? "QR activates after GCash approval"
+              : isVirtual
+              ? "Digital E-Bib QR"
               : "Scan at Race-Kit Claiming Booth"}
           </p>
         </div>
@@ -172,28 +195,38 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                 {pass.category_name}
               </p>
             </div>
+            {!hideSinglet && (
+              <div>
+                <p className="text-xs text-slate-500">Singlet Size</p>
+                <p className="font-display font-extrabold text-2xl text-track-700 leading-none mt-1">
+                  {pass.shirt_size_code}
+                </p>
+              </div>
+            )}
             <div>
-              <p className="text-xs text-slate-500">Singlet Size</p>
-              <p className="font-display font-extrabold text-2xl text-track-700 leading-none mt-1">
-                {pass.shirt_size_code}
+              <p className="text-xs text-slate-500">
+                {isVirtual ? "E-Bib #" : "Race Bib #"}
               </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Race Bib #</p>
               <p className="text-base font-bold text-slate-900 tabular-nums mt-0.5">
                 {pass.bib_number || "Pending"}
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Race Date</p>
+              <p className="text-xs text-slate-500">
+                {isVirtual ? "Challenge Window" : "Race Date"}
+              </p>
               <p className="text-sm font-semibold text-slate-900 mt-0.5">
-                {formatEventDate(pass.event_date)}
+                {isVirtual
+                  ? formatEventDateRange(pass)
+                  : formatEventDate(pass.event_date)}
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">GCash Ref #</p>
+              <p className="text-xs text-slate-500">
+                {isFreeDigital ? "Entry Type" : "GCash Ref #"}
+              </p>
               <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
-                {pass.gcash_ref_no}
+                {isFreeDigital ? "Free Digital (₱0)" : pass.gcash_ref_no}
               </p>
             </div>
           </div>
@@ -201,58 +234,76 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           {!pass.is_masked && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="space-y-1">
-                <p className="text-xs text-slate-500">Payment Breakdown</p>
-                <p className="text-slate-700 tabular-nums">
-                  Race fee ({pass.pricing_tier === "early_bird" ? "Early Bird" : "Regular"}):{" "}
-                  <span className="font-semibold text-slate-900">
-                    {formatPhp(pass.race_fee_php)}
-                  </span>
-                  {pass.promo_free_slot && (
-                    <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                      10+1 Free Slot
-                    </span>
-                  )}
+                <p className="text-xs text-slate-500">
+                  {isFreeDigital ? "Entry Summary" : "Payment Breakdown"}
                 </p>
-                {pass.discount_type && pass.discount_type !== "none" && (
-                  <p className="text-emerald-700 tabular-nums">
-                    Discount ({pass.discount_type.toUpperCase()}):{" "}
-                    <span className="font-semibold">
-                      -{formatPhp(pass.discount_amount_php ?? 0)}
-                    </span>
-                    {pass.discount_id_number ? ` (ID #${pass.discount_id_number})` : ""}
+                {isFreeDigital ? (
+                  <p className="text-slate-900 font-bold tabular-nums">
+                    Entry Type: Free Digital (₱0)
                   </p>
+                ) : (
+                  <>
+                    <p className="text-slate-700 tabular-nums">
+                      Race fee ({pass.pricing_tier === "early_bird" ? "Early Bird" : "Regular"}):{" "}
+                      <span className="font-semibold text-slate-900">
+                        {formatPhp(pass.race_fee_php)}
+                      </span>
+                      {pass.promo_free_slot && (
+                        <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                          10+1 Free Slot
+                        </span>
+                      )}
+                    </p>
+                    {pass.discount_type && pass.discount_type !== "none" && (
+                      <p className="text-emerald-700 tabular-nums">
+                        Discount ({pass.discount_type.toUpperCase()}):{" "}
+                        <span className="font-semibold">
+                          -{formatPhp(pass.discount_amount_php ?? 0)}
+                        </span>
+                        {pass.discount_id_number ? ` (ID #${pass.discount_id_number})` : ""}
+                      </p>
+                    )}
+                    <p className="text-slate-700 tabular-nums">
+                      Web admin fee:{" "}
+                      {pass.organizer_absorbs_admin_fee ? (
+                        <span className="font-semibold text-emerald-700">
+                          ₱0 (Covered by organizer)
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-slate-900">
+                          {formatPhp(pass.admin_fee_php)}
+                        </span>
+                      )}
+                    </p>
+                    {(pass.shipping_fee_php ?? 0) > 0 && (
+                      <p className="text-slate-700 tabular-nums">
+                        Shipping fee:{" "}
+                        <span className="font-semibold text-slate-900">
+                          {formatPhp(pass.shipping_fee_php ?? 0)}
+                        </span>
+                      </p>
+                    )}
+                    <p className="text-slate-900 font-bold tabular-nums">
+                      Total paid via GCash: {formatPhp(pass.total_fee_php)}
+                    </p>
+                  </>
                 )}
-                <p className="text-slate-700 tabular-nums">
-                  Web admin fee:{" "}
-                  {pass.organizer_absorbs_admin_fee ? (
-                    <span className="font-semibold text-emerald-700">
-                      ₱0 (Covered by organizer)
-                    </span>
-                  ) : (
-                    <span className="font-semibold text-slate-900">
-                      {formatPhp(pass.admin_fee_php)}
-                    </span>
-                  )}
-                </p>
-                {(pass.shipping_fee_php ?? 0) > 0 && (
-                  <p className="text-slate-700 tabular-nums">
-                    Shipping fee:{" "}
-                    <span className="font-semibold text-slate-900">
-                      {formatPhp(pass.shipping_fee_php ?? 0)}
-                    </span>
-                  </p>
-                )}
-                <p className="text-slate-900 font-bold tabular-nums">
-                  Total paid via GCash: {formatPhp(pass.total_fee_php)}
-                </p>
               </div>
 
               <div className="space-y-1">
-                <p className="text-xs text-slate-500">Claiming, Waiver &amp; Organizer</p>
+                <p className="text-xs text-slate-500">
+                  {isVirtual
+                    ? "Format, Waiver & Organizer"
+                    : "Claiming, Waiver & Organizer"}
+                </p>
                 <p className="text-slate-700">
-                  Kit Claiming:{" "}
+                  {isVirtual ? "Run Format: " : "Kit Claiming: "}
                   <span className="font-semibold text-slate-900">
-                    {pass.claiming_method === "shipping" ? "Ship Race Kit" : "Booth Pickup"}
+                    {pass.claiming_method === "shipping"
+                      ? "Ship Race Kit"
+                      : isVirtual
+                      ? "Virtual Run"
+                      : "Booth Pickup"}
                   </span>
                 </p>
                 {pass.claiming_method === "shipping" && pass.shipping_address && (

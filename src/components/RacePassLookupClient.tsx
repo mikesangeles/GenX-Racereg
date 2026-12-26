@@ -10,7 +10,8 @@ import { RacePassCard } from "./RacePassCard";
 
 function LookupInner() {
   const searchParams = useSearchParams();
-  const initialQuery = searchParams.get("q") || "";
+  const initialQuery =
+    searchParams.get("code") || searchParams.get("q") || "";
   const isDemoMode = !isSupabaseConfigured();
 
   const [query, setQuery] = useState(initialQuery);
