@@ -610,6 +610,9 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               <p className="text-xs text-indigo-900">
                 Lock in your physical finisher medal (or medal + shirt bundle) before pre-order closes.
               </p>
+              <p className="text-[11px] text-indigo-800/80 mt-1">
+                Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
+              </p>
             </div>
           </div>
 
