@@ -764,48 +764,59 @@ export async function upsertEventWithConfig(
     }
   }
 
-  const { data: existingShirts } = await client
-    .from("shirt_sizes")
-    .select("id")
-    .eq("event_id", eventId);
+  const noApparel =
+    payload.singlet_enabled === false &&
+    payload.finisher_shirt_enabled === false &&
+    payload.shirt_sizes.length === 0;
 
-  const incomingShirtIds = new Set(
-    payload.shirt_sizes.map((s) => s.id).filter(Boolean) as string[]
-  );
-  const shirtsToDelete = (existingShirts ?? [])
-    .map((s) => s.id as string)
-    .filter((id) => !incomingShirtIds.has(id));
-
-  if (shirtsToDelete.length > 0) {
-    const { error: delShirtErr } = await client
+  if (!noApparel) {
+    const { data: existingShirts } = await client
       .from("shirt_sizes")
-      .delete()
-      .in("id", shirtsToDelete);
-    if (delShirtErr) {
-      throw new Error(
-        "Cannot delete a shirt size that already has registered runners."
-      );
-    }
-  }
+      .select("id, size_code")
+      .eq("event_id", eventId);
 
-  for (let i = 0; i < payload.shirt_sizes.length; i += 1) {
-    const s = payload.shirt_sizes[i];
-    const row = {
-      event_id: eventId,
-      size_code: s.size_code,
-      size_label: s.size_label,
-      stock_cap: s.stock_cap,
-      sort_order: i + 1
-    };
-    if (s.id) {
-      const { error } = await client
+    const incomingShirtIds = new Set(
+      payload.shirt_sizes.map((s) => s.id).filter(Boolean) as string[]
+    );
+    const shirtsToDelete = (existingShirts ?? [])
+      .filter(
+        (s) =>
+          !incomingShirtIds.has(s.id as string) &&
+          String(s.size_code || "").toUpperCase() !== "N/A"
+      )
+      .map((s) => s.id as string);
+
+    if (shirtsToDelete.length > 0) {
+      const { error: delShirtErr } = await client
         .from("shirt_sizes")
-        .update(row)
-        .eq("id", s.id);
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await client.from("shirt_sizes").insert(row);
-      if (error) throw new Error(error.message);
+        .delete()
+        .in("id", shirtsToDelete);
+      if (delShirtErr) {
+        throw new Error(
+          "Cannot delete a shirt size that already has registered runners."
+        );
+      }
+    }
+
+    for (let i = 0; i < payload.shirt_sizes.length; i += 1) {
+      const s = payload.shirt_sizes[i];
+      const row = {
+        event_id: eventId,
+        size_code: s.size_code,
+        size_label: s.size_label,
+        stock_cap: s.stock_cap,
+        sort_order: i + 1
+      };
+      if (s.id) {
+        const { error } = await client
+          .from("shirt_sizes")
+          .update(row)
+          .eq("id", s.id);
+        if (error) throw new Error(error.message);
+      } else {
+        const { error } = await client.from("shirt_sizes").insert(row);
+        if (error) throw new Error(error.message);
+      }
     }
   }
 
