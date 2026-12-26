@@ -111,13 +111,21 @@ export async function GET(req: NextRequest) {
   });
 
   const regRows = regs ?? [];
+  const paidStatuses = new Set([
+    "preorder_paid",
+    "in_production",
+    "packed",
+    "shipped",
+    "delivered"
+  ]);
   const kpis = {
     totalRegistered: regRows.filter((r) => r.status !== "rejected").length,
     waitlistCount: regRows.filter((r) => r.medal_interest_waitlist).length,
     verifiedFinishers: regRows.filter((r) => r.virtual_finisher_verified).length,
     paidUpgrades: regRows.filter(
       (r) =>
-        r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt"
+        (r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt") &&
+        paidStatuses.has(String(r.fulfillment_status || ""))
     ).length,
     totalVerifiedKm:
       Math.round(

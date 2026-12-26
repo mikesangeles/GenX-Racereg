@@ -429,6 +429,9 @@ export interface RacePassRecord {
   no_completion_no_reward?: boolean;
   medal_only_price_php?: number;
   medal_shirt_price_php?: number;
+  gcash_qr_url?: string;
+  gcash_account_name?: string;
+  gcash_number?: string;
   created_at: string;
 }
 

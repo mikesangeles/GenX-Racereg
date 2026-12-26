@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { SignedPrivateImage } from "@/components/SignedPrivateImage";
-import { formatTimestamp } from "@/lib/format";
+import { formatPhp, formatTimestamp } from "@/lib/format";
 import type {
   EventWithConfig,
   FulfillmentStatus,
@@ -82,6 +82,8 @@ export function OrganizerVirtualTab({
   const [loading, setLoading] = useState(true);
   const [logFilter, setLogFilter] = useState<"pending" | "approved" | "rejected" | "all">("pending");
   const [inspectLog, setInspectLog] = useState<VirtualRunLogRecord | null>(null);
+  const [inspectReceiptReg, setInspectReceiptReg] =
+    useState<RegistrationRecord | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -477,6 +479,17 @@ export function OrganizerVirtualTab({
                       <strong>{reg.shipping_region || "—"}</strong>
                       {reg.engraving_name ? ` · Engraving: "${reg.engraving_name}"` : ""}
                     </p>
+                    {(reg.gcash_ref_no || (reg.total_fee_php ?? 0) > 0) && (
+                      <p className="text-slate-700 tabular-nums">
+                        GCash Ref #:{" "}
+                        <strong className="font-mono">
+                          {reg.gcash_ref_no || "—"}
+                        </strong>
+                        {(reg.total_fee_php ?? 0) > 0
+                          ? ` · ${formatPhp(reg.total_fee_php)}`
+                          : ""}
+                      </p>
+                    )}
                     {reg.shipped_at && (
                       <p className="text-emerald-700">
                         Shipped {formatTimestamp(reg.shipped_at)}
@@ -484,6 +497,16 @@ export function OrganizerVirtualTab({
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {reg.receipt_url && (
+                      <button
+                        type="button"
+                        onClick={() => setInspectReceiptReg(reg)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-xs font-bold"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Inspect Receipt
+                      </button>
+                    )}
                     <select
                       value={draft.status}
                       onChange={(e) =>
@@ -655,6 +678,95 @@ export function OrganizerVirtualTab({
                 >
                   <XCircle className="w-4 h-4" />
                   Reject
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Private Signed-URL Upgrade Receipt Inspection Modal */}
+      {inspectReceiptReg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-abyss/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto grid grid-cols-1 md:grid-cols-2 shadow-2xl">
+            <div className="bg-paper-100 p-4 flex items-center justify-center min-w-0 min-h-[280px]">
+              <SignedPrivateImage
+                bucket="race-receipts"
+                urlOrPath={inspectReceiptReg.receipt_url}
+                alt={`GCash upgrade receipt for ${inspectReceiptReg.full_name}`}
+                imgClassName="max-h-[420px] w-auto object-contain rounded-lg border border-paper-200"
+                asLink
+              />
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-display font-bold text-xl text-slate-900">
+                    {inspectReceiptReg.full_name}
+                  </h4>
+                  <p className="text-xs font-mono text-slate-500">
+                    {inspectReceiptReg.registration_code}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInspectReceiptReg(null)}
+                  className="p-1.5 rounded-lg hover:bg-paper-100 text-slate-600"
+                  aria-label="Close receipt modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-paper-50 border border-paper-200 p-3 text-xs space-y-1.5 tabular-nums">
+                <p>
+                  <strong>Tier:</strong>{" "}
+                  {inspectReceiptReg.reward_tier === "medal_shirt"
+                    ? "Medal + Finisher Shirt"
+                    : "Medal Only"}
+                </p>
+                <p>
+                  <strong>Expected Total:</strong>{" "}
+                  {formatPhp(inspectReceiptReg.total_fee_php)}
+                </p>
+                <p>
+                  <strong>GCash Ref #:</strong>{" "}
+                  <span className="font-mono font-bold">
+                    {inspectReceiptReg.gcash_ref_no || "—"}
+                  </span>
+                </p>
+                <p>
+                  <strong>Region:</strong>{" "}
+                  {inspectReceiptReg.shipping_region || "—"}
+                </p>
+                <p>
+                  <strong>Current Status:</strong>{" "}
+                  {
+                    FULFILLMENT_STATUS_LABELS[
+                      (inspectReceiptReg.fulfillment_status ??
+                        "none") as FulfillmentStatus
+                    ]
+                  }
+                </p>
+              </div>
+
+              <p className="text-[11px] text-slate-500">
+                Receipt is loaded via a short-lived signed URL from the private{" "}
+                <span className="font-mono">race-receipts</span> bucket.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setInspectReceiptReg(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+                >
+                  Close
                 </button>
               </div>
             </div>

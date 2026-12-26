@@ -14,21 +14,45 @@ export function formatPhp(amount: number): string {
   return `₱${safe.toLocaleString("en-PH")}`;
 }
 
+const PAID_UPGRADE_FULFILLMENT_STATUSES = new Set([
+  "preorder_paid",
+  "in_production",
+  "packed",
+  "shipped",
+  "delivered"
+]);
+
 /**
  * Returns false ONLY for Free Digital (₱0) virtual run entries that have not
- * upgraded to a paid physical tier. All regular events and paid registrations
+ * confirmed a paid physical upgrade yet (fulfillment_status in
+ * none | awaiting_upgrade_payment). All regular events and paid registrations
  * remain billable as usual.
  */
 export function isBillableRegistration(reg: {
   reward_tier?: string | null;
   gcash_ref_no?: string | null;
   total_fee_php?: number | null;
+  fulfillment_status?: string | null;
 }): boolean {
   const isFreeDigital =
     reg.reward_tier === "digital_free" &&
     String(reg.gcash_ref_no || "").toUpperCase() === "FREE-DIGITAL" &&
     (reg.total_fee_php ?? 0) === 0;
-  return !isFreeDigital;
+  if (isFreeDigital) return false;
+
+  // Virtual upgrade awaiting organizer verification of GCash receipt
+  if (reg.fulfillment_status === "awaiting_upgrade_payment") return false;
+
+  // If marked as an upgrade tier, require confirmed paid fulfillment status
+  if (
+    (reg.reward_tier === "medal_only" || reg.reward_tier === "medal_shirt") &&
+    reg.fulfillment_status &&
+    !PAID_UPGRADE_FULFILLMENT_STATUSES.has(reg.fulfillment_status)
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 export function formatEventDate(iso: string): string {
