@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { getEventBySlug } from "@/lib/data-service";
 import {
   drawDefaultEbibToCanvas,
   drawEbibToCanvas,
@@ -95,12 +96,26 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           loaded.revoke?.();
         }
       } else {
-        await drawDefaultEbibToCanvas({
-          canvas,
-          data: ebibData,
-          organizerName: pass.organizer_name,
-          qrUrl
-        });
+        let loadedPoster: Awaited<ReturnType<typeof loadEbibImage>> | null = null;
+        try {
+          const ev = await getEventBySlug(pass.event_slug);
+          if (ev?.poster_url) {
+            loadedPoster = await loadEbibImage(ev.poster_url);
+          }
+        } catch {
+          // Proceed with clean GenX branding if poster cannot be loaded
+        }
+        try {
+          await drawDefaultEbibToCanvas({
+            canvas,
+            data: ebibData,
+            organizerName: pass.organizer_name,
+            qrUrl,
+            posterImage: loadedPoster?.img ?? null
+          });
+        } finally {
+          loadedPoster?.revoke?.();
+        }
       }
 
       const safeSlug = String(bibNumber)

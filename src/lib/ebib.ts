@@ -284,16 +284,43 @@ export async function drawEbibToCanvas(params: {
   }
 }
 
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const scale = Math.max(w / iw, h / ih);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (iw - sw) / 2;
+  const sy = (ih - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
 /**
  * Clean built-in Digital E-Bib fallback when no custom template is uploaded.
+ * Optionally blends the event poster softly into the header and bib body.
  */
 export async function drawDefaultEbibToCanvas(params: {
   canvas: HTMLCanvasElement;
   data: EbibRenderData;
   organizerName?: string;
   qrUrl?: string;
+  posterImage?: HTMLImageElement | null;
 }): Promise<void> {
-  const { canvas, data, organizerName = "GEN-X RUNNING", qrUrl } = params;
+  const {
+    canvas,
+    data,
+    organizerName = "GEN-X RUNNING",
+    qrUrl,
+    posterImage
+  } = params;
   const W = 1600;
   const H = 1000;
   canvas.width = W;
@@ -315,9 +342,56 @@ export async function drawDefaultEbibToCanvas(params: {
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, W, H);
 
+  // Subtle blurred poster tint behind white bib body (keeps bib number super crisp)
+  if (posterImage) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 254, W, H - 254);
+    ctx.clip();
+    ctx.globalAlpha = 0.08;
+    ctx.filter = "blur(20px)";
+    drawCover(ctx, posterImage, -30, 234, W + 60, H - 214);
+    ctx.restore();
+  }
+
   // Top dark header strip
   ctx.fillStyle = "#04151E";
   ctx.fillRect(0, 0, W, 240);
+
+  if (posterImage) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, 240);
+    ctx.clip();
+    ctx.globalAlpha = 0.42;
+    ctx.filter = "blur(10px)";
+    drawCover(ctx, posterImage, -24, -24, W + 48, 288);
+    ctx.restore();
+
+    const headerOverlay = ctx.createLinearGradient(0, 0, W, 0);
+    headerOverlay.addColorStop(0, "rgba(4, 21, 30, 0.88)");
+    headerOverlay.addColorStop(0.5, "rgba(4, 21, 30, 0.72)");
+    headerOverlay.addColorStop(1, "rgba(4, 21, 30, 0.88)");
+    ctx.fillStyle = headerOverlay;
+    ctx.fillRect(0, 0, W, 240);
+
+    // Small rounded event poster emblem in header left
+    const px = 116;
+    const py = 52;
+    const pSize = 136;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(px, py, pSize, pSize, 18);
+    ctx.clip();
+    drawCover(ctx, posterImage, px, py, pSize, pSize);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(74, 227, 232, 0.65)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pSize, pSize, 18);
+    ctx.stroke();
+  }
+
   ctx.fillStyle = "#4AE3E8";
   ctx.fillRect(0, 240, W, 14);
 
