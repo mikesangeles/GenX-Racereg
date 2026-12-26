@@ -36,8 +36,8 @@ export function VirtualLeaderboardClient({
   }, [rows, selectedCategory]);
 
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href={`/r/${slug}`}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-abyss"
@@ -53,20 +53,20 @@ export function VirtualLeaderboardClient({
         </Link>
       </div>
 
-      <section className="rounded-2xl bg-abyss text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <section className="rounded-2xl bg-abyss text-white p-5 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-300/40 text-indigo-100 text-[11px] font-extrabold uppercase tracking-wide mb-2">
             <Trophy className="w-3.5 h-3.5" />
             Virtual Run Leaderboard
           </span>
-          <h1 className="font-display font-extrabold text-3xl sm:text-4xl tracking-tight">
+          <h1 className="font-display font-extrabold text-2xl sm:text-4xl tracking-tight break-words">
             {event?.title ?? "Virtual Challenge Leaderboard"}
           </h1>
-          <p className="text-sm text-slate-300 mt-1">
+          <p className="text-xs sm:text-sm text-slate-300 mt-1">
             Verified cumulative kilometers only. Zero personal info shown (RA 10173 compliant).
           </p>
         </div>
-        <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-center shrink-0 tabular-nums">
+        <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-center shrink-0 tabular-nums self-start sm:self-auto">
           <p className="text-[11px] uppercase tracking-wider text-slate-300">
             Finishers
           </p>
@@ -108,7 +108,7 @@ export function VirtualLeaderboardClient({
 
       <section className="rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm">
         {filtered.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
+          <div className="p-8 sm:p-10 text-center space-y-2">
             <Award className="w-8 h-8 text-slate-400 mx-auto" />
             <p className="text-sm font-semibold text-slate-700">
               No verified runs logged yet.
@@ -118,69 +118,135 @@ export function VirtualLeaderboardClient({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-paper-50 border-b border-paper-200 text-xs uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="py-3 px-4">Rank</th>
-                  <th className="py-3 px-4">Runner</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4 text-right">Verified KM</th>
-                  <th className="py-3 px-4">Progress</th>
-                  <th className="py-3 px-4">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-paper-100">
-                {filtered.map((row, idx) => (
-                  <tr key={`${row.display_name}-${row.rank}-${idx}`} className="hover:bg-paper-50/60">
-                    <td className="py-3 px-4 font-display font-extrabold text-lg text-abyss tabular-nums">
-                      #{idx + 1}
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-900">
-                      {row.display_name}
-                    </td>
-                    <td className="py-3 px-4 text-slate-600">
-                      {row.distance_label || row.category_name}
-                    </td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">
-                      {Number(row.verified_km).toFixed(2)}{" "}
-                      <span className="text-xs font-normal text-slate-500">
-                        / {row.target_km} km
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 min-w-[140px]">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 h-2 rounded-full bg-paper-100 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              row.finisher_verified ? "bg-emerald-600" : "bg-track-600"
-                            }`}
-                            style={{ width: `${Math.min(100, Number(row.progress_pct))}%` }}
-                          />
-                        </div>
-                        <span className="text-xs font-bold tabular-nums text-slate-700 w-10 text-right">
-                          {Math.round(Number(row.progress_pct))}%
+          <>
+            {/* Mobile card layout — zero horizontal scroll */}
+            <ul className="sm:hidden divide-y divide-paper-100">
+              {filtered.map((row, idx) => {
+                const pct = Math.min(100, Math.round(Number(row.progress_pct)));
+                return (
+                  <li
+                    key={`m-${row.display_name}-${row.rank}-${idx}`}
+                    className="p-4 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="inline-flex items-center justify-center min-w-[2.25rem] px-2 py-1 rounded-lg bg-paper-100 font-display font-extrabold text-sm text-abyss tabular-nums shrink-0">
+                          #{idx + 1}
                         </span>
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 text-sm truncate">
+                            {row.display_name}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {row.distance_label || row.category_name}
+                          </p>
+                        </div>
                       </div>
-                    </td>
-                    <td className="py-3 px-4">
                       {row.finisher_verified ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold whitespace-nowrap">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Finisher Verified
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold whitespace-nowrap shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Verified
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-paper-100 border border-paper-200 text-slate-700 text-xs font-semibold whitespace-nowrap">
-                          <Clock className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-paper-100 border border-paper-200 text-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                          <Clock className="w-3 h-3" />
                           In Progress
                         </span>
                       )}
-                    </td>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs tabular-nums">
+                        <span className="font-bold text-slate-900">
+                          {Number(row.verified_km).toFixed(2)}{" "}
+                          <span className="font-normal text-slate-500">
+                            / {row.target_km} km
+                          </span>
+                        </span>
+                        <span className="font-bold text-slate-700">{pct}%</span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-paper-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            row.finisher_verified ? "bg-emerald-600" : "bg-track-600"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Desktop table layout */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-paper-50 border-b border-paper-200 text-xs uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-3 px-4">Rank</th>
+                    <th className="py-3 px-4">Runner</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4 text-right">Verified KM</th>
+                    <th className="py-3 px-4">Progress</th>
+                    <th className="py-3 px-4">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-paper-100">
+                  {filtered.map((row, idx) => (
+                    <tr
+                      key={`${row.display_name}-${row.rank}-${idx}`}
+                      className="hover:bg-paper-50/60"
+                    >
+                      <td className="py-3 px-4 font-display font-extrabold text-lg text-abyss tabular-nums">
+                        #{idx + 1}
+                      </td>
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        {row.display_name}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600">
+                        {row.distance_label || row.category_name}
+                      </td>
+                      <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">
+                        {Number(row.verified_km).toFixed(2)}{" "}
+                        <span className="text-xs font-normal text-slate-500">
+                          / {row.target_km} km
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 min-w-[140px]">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2 rounded-full bg-paper-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                row.finisher_verified ? "bg-emerald-600" : "bg-track-600"
+                              }`}
+                              style={{ width: `${Math.min(100, Number(row.progress_pct))}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-bold tabular-nums text-slate-700 w-10 text-right">
+                            {Math.round(Number(row.progress_pct))}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        {row.finisher_verified ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold whitespace-nowrap">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Finisher Verified
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-paper-100 border border-paper-200 text-slate-700 text-xs font-semibold whitespace-nowrap">
+                            <Clock className="w-3.5 h-3.5" />
+                            In Progress
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </main>

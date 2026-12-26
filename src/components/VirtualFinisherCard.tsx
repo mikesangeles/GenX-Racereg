@@ -7,6 +7,7 @@ import {
   loadCertificateImage,
   normalizeCertificateLayout
 } from "@/lib/certificate";
+import { getEventBySlug } from "@/lib/data-service";
 import type { RacePassRecord } from "@/lib/types";
 
 interface VirtualFinisherCardProps {
@@ -132,6 +133,41 @@ export function VirtualFinisherCard({
     grad.addColorStop(1, "#0B2A3C");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1200, 800);
+
+    // Subtle blurred event poster backdrop (falls back cleanly to GenX gradient)
+    try {
+      const ev = await getEventBySlug(pass.event_slug);
+      if (ev?.poster_url) {
+        const loadedPoster = await loadCertificateImage(ev.poster_url);
+        try {
+          const pImg = loadedPoster.img;
+          const iw = pImg.naturalWidth || pImg.width;
+          const ih = pImg.naturalHeight || pImg.height;
+          if (iw && ih) {
+            const scale = Math.max(1248 / iw, 848 / ih);
+            const sw = 1248 / scale;
+            const sh = 848 / scale;
+            const sx = (iw - sw) / 2;
+            const sy = (ih - sh) / 2;
+            ctx.save();
+            ctx.globalAlpha = 0.34;
+            ctx.filter = "blur(14px)";
+            ctx.drawImage(pImg, sx, sy, sw, sh, -24, -24, 1248, 848);
+            ctx.restore();
+
+            const overlay = ctx.createLinearGradient(0, 0, 1200, 800);
+            overlay.addColorStop(0, "rgba(4, 19, 28, 0.78)");
+            overlay.addColorStop(1, "rgba(11, 42, 60, 0.86)");
+            ctx.fillStyle = overlay;
+            ctx.fillRect(0, 0, 1200, 800);
+          }
+        } finally {
+          loadedPoster.revoke?.();
+        }
+      }
+    } catch {
+      // Keep clean GenX gradient fallback
+    }
 
     ctx.strokeStyle = "#5CE1E6";
     ctx.lineWidth = 6;
