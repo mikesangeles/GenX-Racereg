@@ -1720,29 +1720,41 @@ export function EventEditorForm({
                 className="w-4 h-4 accent-volt-600"
               />
             </label>
-            <p className="text-xs text-slate-600">
-              Let runners choose Booth Pickup (₱0) or Delivery (+flat fee).
-            </p>
-            {shippingEnabled && (
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Flat Shipping Fee (₱)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  placeholder="150"
-                  value={shippingFeePhp === 0 ? "" : shippingFeePhp}
-                  onChange={(e) =>
-                    setShippingFeePhp(
-                      e.target.value === ""
-                        ? 0
-                        : Math.max(0, Number(e.target.value) || 0)
-                    )
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                />
-              </div>
+            {eventType === "virtual" ? (
+              <p className="text-xs text-slate-600">
+                Uses your 5-region{" "}
+                <strong className="text-slate-800">
+                  Regional Shipping Rates (₱)
+                </strong>{" "}
+                configured above (NCR, Luzon, Visayas, Mindanao, Island).
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-slate-600">
+                  Let runners choose Booth Pickup (₱0) or Delivery (+flat fee).
+                </p>
+                {shippingEnabled && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Flat Shipping Fee (₱)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="150"
+                      value={shippingFeePhp === 0 ? "" : shippingFeePhp}
+                      onChange={(e) =>
+                        setShippingFeePhp(
+                          e.target.value === ""
+                            ? 0
+                            : Math.max(0, Number(e.target.value) || 0)
+                        )
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
 

@@ -890,6 +890,15 @@ export function DemoVirtualAdmin({
               </button>
             </div>
           </div>
+          <div className="px-5 py-2.5 bg-paper-50 border-b border-paper-200">
+            <p className="text-[11px] font-medium text-slate-600 tabular-nums">
+              <span className="font-bold text-slate-800">
+                Sample Regional Shipping Rates
+              </span>{" "}
+              (editable per event): NCR ₱100 · Luzon ₱100 · Visayas ₱120 ·
+              Mindanao ₱130 · Island ₱150
+            </p>
+          </div>
           <div className="divide-y divide-paper-100">
             {paidRows.map((reg) => (
               <div
