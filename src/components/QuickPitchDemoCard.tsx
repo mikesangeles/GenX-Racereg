@@ -28,7 +28,7 @@ interface QuickPitchDemoCardProps {
 
 const VIRTUAL_DEMO_CATEGORIES: UpsertCategoryInput[] = [
   {
-    name: "5K Starter",
+    name: "5K Digital Only",
     distance_label: "5K",
     early_bird_fee_php: 0,
     regular_fee_php: 0,
@@ -39,36 +39,36 @@ const VIRTUAL_DEMO_CATEGORIES: UpsertCategoryInput[] = [
     sort_order: 1
   },
   {
-    name: "25K Resolution",
+    name: "25K Finisher Medal",
     distance_label: "25K",
-    early_bird_fee_php: 0,
-    regular_fee_php: 0,
-    slot_cap: 500,
+    early_bird_fee_php: 595,
+    regular_fee_php: 595,
+    slot_cap: 300,
     bib_prefix: "V25K",
     inclusions:
-      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+      "Digital E-Bib, Live Leaderboard, E-Certificate, Physical Finisher Medal (shipped)",
     sort_order: 2
   },
   {
-    name: "50K Momentum",
+    name: "50K Medal + Finisher Shirt",
     distance_label: "50K",
-    early_bird_fee_php: 0,
-    regular_fee_php: 0,
-    slot_cap: 500,
+    early_bird_fee_php: 1095,
+    regular_fee_php: 1095,
+    slot_cap: 300,
     bib_prefix: "V50K",
     inclusions:
-      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+      "Digital E-Bib, Live Leaderboard, E-Certificate, Physical Finisher Medal, Finisher Shirt (shipped)",
     sort_order: 3
   },
   {
-    name: "100K Strong",
+    name: "100K Medal + Finisher Shirt",
     distance_label: "100K",
-    early_bird_fee_php: 0,
-    regular_fee_php: 0,
-    slot_cap: 500,
+    early_bird_fee_php: 1095,
+    regular_fee_php: 1095,
+    slot_cap: 300,
     bib_prefix: "V100K",
     inclusions:
-      "Digital E-Bib, Live Leaderboard, Digital Finisher Badge, Downloadable E-Certificate",
+      "Digital E-Bib, Live Leaderboard, E-Certificate, Physical Finisher Medal, Finisher Shirt (shipped)",
     sort_order: 4
   }
 ];
@@ -334,7 +334,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
           allow_free_digital_tier: true,
           no_completion_no_reward: true,
           singlet_enabled: false,
-          finisher_shirt_enabled: false,
+          finisher_shirt_enabled: true,
           medal_only_price_php: 595,
           medal_shirt_price_php: 1095,
           shipping_rates_json: {
@@ -363,18 +363,18 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
           bulk_promo_enabled: false,
           bulk_promo_buy_count: 10,
           refund_policy:
-            "DEMO ONLY — DO NOT PAY. Free Digital entries are exempt from the ₱30 web admin fee; billing applies only to approved paid kit upgrades.",
+            "DEMO ONLY — DO NOT PAY. Free Digital entries are exempt from the ₱30 web admin fee; billing applies only to approved paid virtual entries and kit upgrades.",
           early_bird_until: null,
           waiver_text: buildDefaultWaiver(displayTitle, "virtual"),
           status,
           categories: VIRTUAL_DEMO_CATEGORIES,
           shirt_sizes: [
-            {
-              size_code: "N/A",
-              size_label: "No Shirt (Digital / Medal Only)",
-              stock_cap: 2000,
-              sort_order: 1
-            }
+            { size_code: "XS", size_label: "Extra Small", stock_cap: 100, sort_order: 1 },
+            { size_code: "S", size_label: "Small", stock_cap: 100, sort_order: 2 },
+            { size_code: "M", size_label: "Medium", stock_cap: 100, sort_order: 3 },
+            { size_code: "L", size_label: "Large", stock_cap: 100, sort_order: 4 },
+            { size_code: "XL", size_label: "Extra Large", stock_cap: 100, sort_order: 5 },
+            { size_code: "2XL", size_label: "2X Large", stock_cap: 100, sort_order: 6 }
           ]
         });
       } else {
@@ -584,7 +584,7 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
             />
             {eventFormat === "virtual" ? (
               <div className="px-3 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 text-[11px] font-semibold flex items-center">
-                Free (₱0): 5K / 25K / 50K / 100K
+                Hybrid: ₱0 / ₱595 / ₱1,095
               </div>
             ) : (
               <select
@@ -600,9 +600,10 @@ export function QuickPitchDemoCard({ onCreated }: QuickPitchDemoCardProps) {
 
           {eventFormat === "virtual" && (
             <p className="text-[11px] text-indigo-200 bg-indigo-950/60 border border-indigo-500/30 rounded-xl px-3 py-2">
-              Seeds a 31-day challenge (+3 grace days), Free Digital (₱0) entry,
-              Medal Only ₱595 / Medal + Shirt ₱1,095 upgrades, 5-region shipping
-              (NCR ₱100 · Luzon ₱100 · Visayas ₱120 · Mindanao ₱130 · Island ₱150),
+              Seeds a paid-first hybrid Virtual Run: <strong>5K Digital Only (₱0)</strong>,{" "}
+              <strong>25K Finisher Medal (₱595)</strong>,{" "}
+              <strong>50K &amp; 100K Medal + Finisher Shirt (₱1,095)</strong> with XS–2XL
+              shirts, 5-region shipping (NCR ₱100 · Luzon ₱100 · Visayas ₱120 · Mindanao ₱130 · Island ₱150),
               and <strong>DEMO ONLY — DO NOT PAY</strong> payment info.
             </p>
           )}
