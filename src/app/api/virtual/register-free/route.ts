@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendVirtualFreeConfirmationEmail } from "@/lib/email";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
   const { data: event, error: evErr } = await admin
     .from("events")
     .select(
-      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, gun_start_note, venue, city, organizer_name, organizer_contact"
+      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, challenge_start_date, challenge_end_date, submission_grace_days, gun_start_note, venue, city, organizer_name, organizer_contact"
     )
     .eq("id", body.event_id)
     .maybeSingle();
@@ -236,8 +237,35 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let emailSent = false;
+  try {
+    const emailRes = await sendVirtualFreeConfirmationEmail({
+      toEmail: inserted.email,
+      fullName: inserted.full_name,
+      eventSlug: event.slug,
+      eventTitle: event.title,
+      organizerName: event.organizer_name,
+      eventDate: event.event_date,
+      challengeStartDate: event.challenge_start_date,
+      challengeEndDate: event.challenge_end_date,
+      submissionGraceDays: event.submission_grace_days,
+      registrationCode: inserted.registration_code,
+      bibNumber: inserted.bib_number || eBibNumber,
+      categoryName: cat.name,
+      distanceLabel: cat.distance_label,
+      requestOrigin: req.nextUrl.origin
+    });
+    emailSent = Boolean(emailRes.sent);
+  } catch (err) {
+    console.error(
+      "[GenX-Racereg] Free digital confirmation email failed:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
+  }
+
   return NextResponse.json({
     ok: true,
+    email_sent: emailSent,
     pass: {
       is_masked: false,
       id: inserted.id,

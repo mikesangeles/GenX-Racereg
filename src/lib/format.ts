@@ -14,6 +14,23 @@ export function formatPhp(amount: number): string {
   return `₱${safe.toLocaleString("en-PH")}`;
 }
 
+/**
+ * Returns false ONLY for Free Digital (₱0) virtual run entries that have not
+ * upgraded to a paid physical tier. All regular events and paid registrations
+ * remain billable as usual.
+ */
+export function isBillableRegistration(reg: {
+  reward_tier?: string | null;
+  gcash_ref_no?: string | null;
+  total_fee_php?: number | null;
+}): boolean {
+  const isFreeDigital =
+    reg.reward_tier === "digital_free" &&
+    String(reg.gcash_ref_no || "").toUpperCase() === "FREE-DIGITAL" &&
+    (reg.total_fee_php ?? 0) === 0;
+  return !isFreeDigital;
+}
+
 export function formatEventDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {

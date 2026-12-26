@@ -35,7 +35,8 @@ import {
   formatEventDate,
   formatEventDateRange,
   formatPhp,
-  formatTimestamp
+  formatTimestamp,
+  isBillableRegistration
 } from "@/lib/format";
 import type {
   EventBillingRow,
@@ -131,9 +132,13 @@ export function SuperAdminWorkspace({
       const pending = evRegs.filter((r) => r.status === "pending").length;
       const approvedRegs = evRegs.filter((r) => r.status === "approved");
       const approved = approvedRegs.length;
+      const billableApproved =
+        ev.event_type === "virtual"
+          ? approvedRegs.filter(isBillableRegistration).length
+          : approved;
       const rejected = evRegs.filter((r) => r.status === "rejected").length;
       const claimed = evRegs.filter((r) => r.kit_claimed).length;
-      const totalDue = approved * ev.admin_fee_php;
+      const totalDue = billableApproved * ev.admin_fee_php;
       const paid = ev.platform_fee_paid_php ?? 0;
       const grossRunnerPayments = approvedRegs.reduce(
         (sum, r) => sum + r.total_fee_php,
@@ -603,13 +608,14 @@ export function SuperAdminWorkspace({
                         <div className="rounded-xl bg-paper-50 border border-paper-200 px-3.5 py-2.5 text-sm">
                           <p className="text-xs text-slate-500">
                             {ev.event_type === "virtual" &&
-                            ev.categories.length > 0 &&
-                            ev.categories.every(
-                              (c) =>
-                                c.early_bird_fee_php === 0 &&
-                                c.regular_fee_php === 0
-                            ) &&
-                            bill.admin_fee_php === 0
+                            bill.total_fee_due_php === 0 &&
+                            (bill.admin_fee_php === 0 ||
+                              (ev.categories.length > 0 &&
+                                ev.categories.every(
+                                  (c) =>
+                                    c.early_bird_fee_php === 0 &&
+                                    c.regular_fee_php === 0
+                                )))
                               ? "Free Digital (exempt from ₱30 fee)"
                               : `${bill.approved_count} approved × ${formatPhp(bill.admin_fee_php)}`}
                           </p>
