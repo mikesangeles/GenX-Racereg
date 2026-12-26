@@ -628,21 +628,59 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {upgradeTier === "medal_shirt" && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Finisher Shirt Size
-                </label>
-                <select
-                  value={shirtSize}
-                  onChange={(e) => setShirtSize(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-                >
-                  {["XS", "S", "M", "L", "XL", "2XL"].map((sz) => (
-                    <option key={sz} value={sz}>
-                      {sz}
-                    </option>
-                  ))}
-                </select>
+              <div className="sm:col-span-2 space-y-2">
+                <div className="max-w-xs">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Finisher Shirt Size *
+                  </label>
+                  <select
+                    required
+                    value={shirtSize}
+                    onChange={(e) => setShirtSize(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  >
+                    {["XS", "S", "M", "L", "XL", "2XL"].map((sz) => (
+                      <option key={sz} value={sz}>
+                        {sz}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <details className="rounded-xl bg-white border border-indigo-200 px-3 py-2 text-xs">
+                  <summary className="cursor-pointer font-bold text-indigo-900 select-none">
+                    Standard PH Unisex Dri-Fit Size Chart (inches)
+                  </summary>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[11px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-paper-200 text-slate-600">
+                          <th className="py-1 pr-3 font-bold">Size</th>
+                          <th className="py-1 pr-3 font-bold">Chest</th>
+                          <th className="py-1 font-bold">Length</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-paper-100 text-slate-800">
+                        {[
+                          ["XS", '18"', '25"'],
+                          ["S", '19"', '26"'],
+                          ["M", '20"', '27"'],
+                          ["L", '21"', '28"'],
+                          ["XL", '22"', '29"'],
+                          ["2XL", '23"', '30"']
+                        ].map(([sz, chest, len]) => (
+                          <tr key={sz}>
+                            <td className="py-1 pr-3 font-bold">{sz}</td>
+                            <td className="py-1 pr-3">{chest}</td>
+                            <td className="py-1">{len}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Standard Asian/PH flat-lay reference (±0.5&quot; tolerance). Final sizing will be confirmed against our supplier before production.
+                  </p>
+                </details>
               </div>
             )}
             {canEngrave && (

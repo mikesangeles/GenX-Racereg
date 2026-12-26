@@ -41,6 +41,7 @@ interface VirtualKpis {
   waitlistCount: number;
   verifiedFinishers: number;
   paidUpgrades: number;
+  totalCollected: number;
   totalVerifiedKm: number;
   pendingProofLogs: number;
 }
@@ -76,6 +77,7 @@ export function OrganizerVirtualTab({
     waitlistCount: 0,
     verifiedFinishers: 0,
     paidUpgrades: 0,
+    totalCollected: 0,
     totalVerifiedKm: 0,
     pendingProofLogs: 0
   });
@@ -263,8 +265,8 @@ export function OrganizerVirtualTab({
         </div>
       </div>
 
-      {/* 6 Summary KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+      {/* 7 Summary KPIs */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <div className="rounded-2xl bg-white border border-paper-200 p-3.5">
           <p className="text-[11px] font-medium text-slate-500">Total Registered</p>
           <p className="font-display font-extrabold text-2xl text-slate-900 tabular-nums mt-0.5">
@@ -287,6 +289,12 @@ export function OrganizerVirtualTab({
           <p className="text-[11px] font-medium text-slate-500">Paid Upgrades</p>
           <p className="font-display font-extrabold text-2xl text-abyss tabular-nums mt-0.5">
             {kpis.paidUpgrades}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
+          <p className="text-[11px] font-semibold text-emerald-800">Total Collected</p>
+          <p className="font-display font-extrabold text-2xl text-emerald-700 tabular-nums mt-0.5">
+            {formatPhp(kpis.totalCollected)}
           </p>
         </div>
         <div className="rounded-2xl bg-white border border-paper-200 p-3.5">
@@ -475,8 +483,11 @@ export function OrganizerVirtualTab({
                       </span>
                     </p>
                     <p className="text-slate-600">
-                      Tier: <strong>{reg.reward_tier ?? "standard"}</strong> · Region:{" "}
-                      <strong>{reg.shipping_region || "—"}</strong>
+                      Tier: <strong>{reg.reward_tier ?? "standard"}</strong>
+                      {reg.finisher_shirt_size
+                        ? ` · Shirt Size: ${reg.finisher_shirt_size}`
+                        : ""}{" "}
+                      · Region: <strong>{reg.shipping_region || "—"}</strong>
                       {reg.engraving_name ? ` · Engraving: "${reg.engraving_name}"` : ""}
                     </p>
                     {(reg.gcash_ref_no || (reg.total_fee_php ?? 0) > 0) && (

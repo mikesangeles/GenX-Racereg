@@ -33,6 +33,12 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+  if (rewardTier === "medal_shirt" && !finisherShirtSize) {
+    return NextResponse.json(
+      { error: "Please select your Finisher Shirt size." },
+      { status: 400 }
+    );
+  }
   if (!shippingAddress) {
     return NextResponse.json(
       { error: "Full shipping address is required." },
