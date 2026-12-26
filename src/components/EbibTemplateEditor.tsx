@@ -736,8 +736,8 @@ export function EbibTemplateEditor({ event }: EbibTemplateEditorProps) {
               </button>
             </div>
 
-            <div className="space-y-2 min-w-0">
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <div className="space-y-2 min-w-0 w-full">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500">
                 <span className="font-bold text-slate-700">
                   Live E-Bib Preview (Sample: NY100K-001)
                 </span>
@@ -747,8 +747,23 @@ export function EbibTemplateEditor({ event }: EbibTemplateEditorProps) {
                   </span>
                 )}
               </div>
-              <div className="rounded-xl overflow-hidden border border-paper-200 bg-paper-100 shadow-inner">
-                <canvas ref={canvasRef} className="w-full h-auto block" />
+              <div
+                className="w-full max-w-full rounded-xl overflow-hidden border border-paper-200 bg-paper-100 shadow-inner"
+                style={
+                  imgDimensions
+                    ? { aspectRatio: `${imgDimensions.w} / ${imgDimensions.h}` }
+                    : undefined
+                }
+              >
+                <canvas
+                  ref={canvasRef}
+                  className="w-full max-w-full h-auto block"
+                  style={
+                    imgDimensions
+                      ? { aspectRatio: `${imgDimensions.w} / ${imgDimensions.h}` }
+                      : undefined
+                  }
+                />
               </div>
             </div>
           </div>
