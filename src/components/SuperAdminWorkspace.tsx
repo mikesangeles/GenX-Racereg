@@ -161,6 +161,20 @@ export function SuperAdminWorkspace({
     return map;
   }, [events, registrations]);
 
+  const virtualBillingCountsByEvent = useMemo(() => {
+    const map = new Map<string, { billable: number; freeExempt: number }>();
+    for (const ev of events) {
+      if (ev.event_type !== "virtual") continue;
+      const approvedRegs = registrations.filter(
+        (r) => r.event_id === ev.id && r.status === "approved"
+      );
+      const billable = approvedRegs.filter(isBillableRegistration).length;
+      const freeExempt = Math.max(0, approvedRegs.length - billable);
+      map.set(ev.id, { billable, freeExempt });
+    }
+    return map;
+  }, [events, registrations]);
+
   const virtualCollectedByEvent = useMemo(() => {
     const paidStatuses = new Set([
       "preorder_paid",
@@ -631,16 +645,16 @@ export function SuperAdminWorkspace({
                       <div className="flex flex-wrap items-center gap-4 tabular-nums">
                         <div className="rounded-xl bg-paper-50 border border-paper-200 px-3.5 py-2.5 text-sm">
                           <p className="text-xs text-slate-500">
-                            {ev.event_type === "virtual" &&
-                            bill.total_fee_due_php === 0 &&
-                            (bill.admin_fee_php === 0 ||
-                              (ev.categories.length > 0 &&
-                                ev.categories.every(
-                                  (c) =>
-                                    c.early_bird_fee_php === 0 &&
-                                    c.regular_fee_php === 0
-                                )))
-                              ? "Free Digital (exempt from ₱30 fee)"
+                            {ev.event_type === "virtual"
+                              ? (() => {
+                                  const vc = virtualBillingCountsByEvent.get(
+                                    ev.id
+                                  ) ?? { billable: 0, freeExempt: 0 };
+                                  if (vc.freeExempt > 0) {
+                                    return `${vc.billable} billable × ${formatPhp(bill.admin_fee_php)} (${vc.freeExempt} Free Digital exempt)`;
+                                  }
+                                  return `${vc.billable} billable × ${formatPhp(bill.admin_fee_php)}`;
+                                })()
                               : `${bill.approved_count} approved × ${formatPhp(bill.admin_fee_php)}`}
                           </p>
                           <p className="font-bold text-slate-900">

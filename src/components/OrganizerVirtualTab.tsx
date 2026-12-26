@@ -58,6 +58,19 @@ function downloadCsv(filename: string, csvText: string) {
   URL.revokeObjectURL(url);
 }
 
+function formatRewardTierLabel(tier?: string | null): string {
+  switch (tier) {
+    case "medal_shirt":
+      return "Medal + Finisher Shirt";
+    case "medal_only":
+      return "Medal Only";
+    case "digital_free":
+      return "Free Digital";
+    default:
+      return "Standard";
+  }
+}
+
 const FULFILLMENT_OPTIONS: FulfillmentStatus[] = [
   "none",
   "awaiting_upgrade_payment",
@@ -490,7 +503,7 @@ export function OrganizerVirtualTab({
                       </span>
                     </p>
                     <p className="text-slate-600">
-                      Tier: <strong>{reg.reward_tier ?? "standard"}</strong>
+                      Tier: <strong>{formatRewardTierLabel(reg.reward_tier)}</strong>
                       {reg.finisher_shirt_size
                         ? ` · Shirt Size: ${reg.finisher_shirt_size}`
                         : ""}{" "}
