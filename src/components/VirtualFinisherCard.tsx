@@ -8,7 +8,13 @@ import {
   normalizeCertificateLayout
 } from "@/lib/certificate";
 import { getEventBySlug } from "@/lib/data-service";
+import {
+  canvasToPngBlob,
+  isMobileOrTabletBrowser,
+  triggerBlobDownload
+} from "@/lib/download-canvas";
 import type { RacePassRecord } from "@/lib/types";
+import { CanvasExportModal, type CanvasExportItem } from "./CanvasExportModal";
 
 interface VirtualFinisherCardProps {
   pass: RacePassRecord;
@@ -30,6 +36,7 @@ export function VirtualFinisherCard({
   const [busy, setBusy] = useState<"cert" | "share" | "print" | null>(null);
   const [certError, setCertError] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
 
   const parsedLayout = normalizeCertificateLayout(pass.certificate_layout);
   const photoEnabled = Boolean(
@@ -58,11 +65,16 @@ export function VirtualFinisherCard({
     .trim()
     .replace(/[^a-zA-Z0-9_-]/g, "");
 
-  const downloadCanvas = (canvas: HTMLCanvasElement, filename: string) => {
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+  const downloadCanvas = async (
+    canvas: HTMLCanvasElement,
+    filename: string,
+    title: string
+  ) => {
+    const blob = await canvasToPngBlob(canvas);
+    if (isMobileOrTabletBrowser()) {
+      setExportItem({ blob, filename, title });
+    }
+    triggerBlobDownload(blob, filename);
   };
 
   const renderCertificateCanvas = async (): Promise<HTMLCanvasElement | null> => {
@@ -226,7 +238,11 @@ export function VirtualFinisherCard({
     try {
       const canvas = await renderCertificateCanvas();
       if (!canvas) return;
-      downloadCanvas(canvas, `genx-certificate-${safeId}.png`);
+      await downloadCanvas(
+        canvas,
+        `genx-certificate-${safeId}.png`,
+        "Your E-Certificate"
+      );
     } catch (err) {
       setCertError(
         err instanceof Error
@@ -265,7 +281,7 @@ export function VirtualFinisherCard({
     }
   };
 
-  const handleDownloadShareCard = () => {
+  const handleDownloadShareCard = async () => {
     setBusy("share");
     setCertError("");
     try {
@@ -441,6 +457,10 @@ export function VirtualFinisherCard({
           {busy === "share" ? "Generating..." : "Shareable Card"}
         </button>
       </div>
+      <CanvasExportModal
+        item={exportItem}
+        onClose={() => setExportItem(null)}
+      />
     </div>
   );
 }
