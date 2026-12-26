@@ -325,36 +325,127 @@ export function CertificateTemplateEditor({
           <div className="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-5 items-start">
             {/* Field Controls */}
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-1.5">
-                {CERTIFICATE_TEXT_FIELDS.map((f) => (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Fields ({
+                    CERTIFICATE_TEXT_FIELDS.filter((f) => layout[f.key].enabled)
+                      .length + (layout.qr_code.enabled ? 1 : 0)
+                  }{" "}
+                  / {CERTIFICATE_TEXT_FIELDS.length + 1} shown)
+                </span>
+                <div className="flex items-center gap-1.5">
                   <button
-                    key={f.key}
                     type="button"
-                    onClick={() => setActiveField(f.key)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
-                      activeField === f.key
-                        ? "bg-abyss text-track-300 border-abyss"
-                        : layout[f.key].enabled
-                          ? "bg-white text-slate-700 border-paper-200 hover:border-slate-300"
-                          : "bg-slate-100 text-slate-400 border-slate-200 line-through"
-                    }`}
+                    onClick={() =>
+                      setLayout((prev) => ({
+                        runner_name: { ...prev.runner_name, enabled: true },
+                        category_distance: {
+                          ...prev.category_distance,
+                          enabled: true
+                        },
+                        elapsed_time: { ...prev.elapsed_time, enabled: true },
+                        avg_pace: { ...prev.avg_pace, enabled: true },
+                        completion_date: {
+                          ...prev.completion_date,
+                          enabled: true
+                        },
+                        bib_code: { ...prev.bib_code, enabled: true },
+                        qr_code: { ...prev.qr_code, enabled: true }
+                      }))
+                    }
+                    className="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold transition-colors"
                   >
-                    {f.label}
+                    Enable All
                   </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setActiveField("qr_code")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLayout((prev) => ({
+                        runner_name: { ...prev.runner_name, enabled: false },
+                        category_distance: {
+                          ...prev.category_distance,
+                          enabled: false
+                        },
+                        elapsed_time: { ...prev.elapsed_time, enabled: false },
+                        avg_pace: { ...prev.avg_pace, enabled: false },
+                        completion_date: {
+                          ...prev.completion_date,
+                          enabled: false
+                        },
+                        bib_code: { ...prev.bib_code, enabled: false },
+                        qr_code: { ...prev.qr_code, enabled: false }
+                      }))
+                    }
+                    className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
+                  >
+                    Disable All
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {CERTIFICATE_TEXT_FIELDS.map((f) => {
+                  const enabled = layout[f.key].enabled;
+                  const isActive = activeField === f.key;
+                  return (
+                    <div
+                      key={f.key}
+                      className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                        isActive
+                          ? "bg-abyss text-track-300 border-abyss"
+                          : enabled
+                            ? "bg-white text-slate-700 border-paper-200 hover:border-slate-300"
+                            : "bg-slate-100 text-slate-400 border-slate-200"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={`Show ${f.label}`}
+                        checked={enabled}
+                        onChange={(e) =>
+                          updateTextField(f.key, { enabled: e.target.checked })
+                        }
+                        className="rounded border-slate-300 cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setActiveField(f.key)}
+                        className={!enabled ? "line-through" : ""}
+                      >
+                        {f.label}
+                      </button>
+                    </div>
+                  );
+                })}
+                <div
+                  className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
                     activeField === "qr_code"
                       ? "bg-abyss text-track-300 border-abyss"
                       : layout.qr_code.enabled
                         ? "bg-white text-slate-700 border-paper-200 hover:border-slate-300"
-                        : "bg-slate-100 text-slate-400 border-slate-200 line-through"
+                        : "bg-slate-100 text-slate-400 border-slate-200"
                   }`}
                 >
-                  QR Code
-                </button>
+                  <input
+                    type="checkbox"
+                    aria-label="Show QR Code"
+                    checked={layout.qr_code.enabled}
+                    onChange={(e) =>
+                      setLayout((prev) => ({
+                        ...prev,
+                        qr_code: { ...prev.qr_code, enabled: e.target.checked }
+                      }))
+                    }
+                    className="rounded border-slate-300 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveField("qr_code")}
+                    className={!layout.qr_code.enabled ? "line-through" : ""}
+                  >
+                    QR Code
+                  </button>
+                </div>
               </div>
 
               {activeField === "qr_code" ? (
