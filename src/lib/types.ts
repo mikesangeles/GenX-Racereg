@@ -235,6 +235,8 @@ export interface EventRecord {
   no_completion_no_reward?: boolean;
   medal_only_price_php?: number;
   medal_shirt_price_php?: number;
+  certificate_template_url?: string | null;
+  certificate_layout?: CertificateLayout | null;
   custom_apparel_items?: CustomApparelItem[];
   gcash_account_name: string;
   gcash_number: string;
@@ -432,7 +434,45 @@ export interface RacePassRecord {
   gcash_qr_url?: string;
   gcash_account_name?: string;
   gcash_number?: string;
+  certificate_template_url?: string | null;
+  certificate_layout?: CertificateLayout | null;
   created_at: string;
+}
+
+export type CertificateTextFieldKey =
+  | "runner_name"
+  | "category_distance"
+  | "elapsed_time"
+  | "avg_pace"
+  | "completion_date"
+  | "bib_code";
+
+export interface CertificateFieldConfig {
+  enabled: boolean;
+  x: number;
+  y: number;
+  fontSize: number;
+  color: string;
+  align: "left" | "center" | "right";
+  weight: "normal" | "bold";
+  maxWidthPct?: number;
+}
+
+export interface CertificateQrConfig {
+  enabled: boolean;
+  x: number;
+  y: number;
+  sizePct: number;
+}
+
+export interface CertificateLayout {
+  runner_name: CertificateFieldConfig;
+  category_distance: CertificateFieldConfig;
+  elapsed_time: CertificateFieldConfig;
+  avg_pace: CertificateFieldConfig;
+  completion_date: CertificateFieldConfig;
+  bib_code: CertificateFieldConfig;
+  qr_code: CertificateQrConfig;
 }
 
 export interface UserProfile {

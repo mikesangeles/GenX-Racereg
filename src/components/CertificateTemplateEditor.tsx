@@ -1,0 +1,724 @@
+"use client";
+
+import {
+  Award,
+  CheckCircle2,
+  Download,
+  RotateCcw,
+  Save,
+  Trash2,
+  Upload
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  CERTIFICATE_TEXT_FIELDS,
+  DEFAULT_CERTIFICATE_LAYOUT,
+  SAMPLE_CERTIFICATE_DATA,
+  drawCertificateToCanvas,
+  loadCertificateImage,
+  normalizeCertificateLayout
+} from "@/lib/certificate";
+import type {
+  CertificateFieldConfig,
+  CertificateLayout,
+  CertificateTextFieldKey,
+  EventWithConfig
+} from "@/lib/types";
+
+interface CertificateTemplateEditorProps {
+  event: EventWithConfig;
+}
+
+export function CertificateTemplateEditor({
+  event
+}: CertificateTemplateEditorProps) {
+  const [templateUrl, setTemplateUrl] = useState<string>(
+    event.certificate_template_url || ""
+  );
+  const [layout, setLayout] = useState<CertificateLayout>(() =>
+    normalizeCertificateLayout(event.certificate_layout)
+  );
+  const [activeField, setActiveField] =
+    useState<CertificateTextFieldKey | "qr_code">("runner_name");
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [imgDimensions, setImgDimensions] = useState<{
+    w: number;
+    h: number;
+  } | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const loadedImgRef = useRef<{
+    url: string;
+    img: HTMLImageElement;
+    revoke?: () => void;
+  } | null>(null);
+
+  useEffect(() => {
+    setTemplateUrl(event.certificate_template_url || "");
+    setLayout(normalizeCertificateLayout(event.certificate_layout));
+  }, [event.id, event.certificate_template_url, event.certificate_layout]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 3200);
+  };
+
+  // Load template image (CORS-safe blob URL) & render live preview canvas
+  useEffect(() => {
+    let cancelled = false;
+    const render = async () => {
+      const canvas = canvasRef.current;
+      if (!canvas || !templateUrl) {
+        setImgDimensions(null);
+        return;
+      }
+
+      try {
+        let entry = loadedImgRef.current;
+        if (!entry || entry.url !== templateUrl) {
+          if (entry?.revoke) entry.revoke();
+          const loaded = await loadCertificateImage(templateUrl);
+          if (cancelled) {
+            loaded.revoke?.();
+            return;
+          }
+          entry = { url: templateUrl, img: loaded.img, revoke: loaded.revoke };
+          loadedImgRef.current = entry;
+        }
+        setImgDimensions({
+          w: entry.img.naturalWidth,
+          h: entry.img.naturalHeight
+        });
+
+        const origin =
+          typeof window !== "undefined"
+            ? window.location.origin
+            : "https://reg.genxrunning.com";
+        await drawCertificateToCanvas({
+          canvas,
+          templateImage: entry.img,
+          layout,
+          data: SAMPLE_CERTIFICATE_DATA,
+          qrUrl: `${origin}/r/${event.slug}/leaderboard`
+        });
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Could not render certificate preview."
+          );
+        }
+      }
+    };
+    render();
+    return () => {
+      cancelled = true;
+    };
+  }, [templateUrl, layout, event.slug]);
+
+  useEffect(() => {
+    return () => {
+      if (loadedImgRef.current?.revoke) {
+        loadedImgRef.current.revoke();
+      }
+    };
+  }, []);
+
+  const updateTextField = (
+    key: CertificateTextFieldKey,
+    patch: Partial<CertificateFieldConfig>
+  ) => {
+    setLayout((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], ...patch }
+    }));
+  };
+
+  const handleUpload = async (file: File | null) => {
+    if (!file) return;
+    setError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Template image must be 5 MB or smaller.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.set("eventId", event.id);
+      fd.set("file", file);
+      const res = await fetch("/api/virtual/certificate", {
+        method: "POST",
+        body: fd
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        certificate_template_url?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.certificate_template_url) {
+        throw new Error(json.error || "Upload failed.");
+      }
+      setTemplateUrl(json.certificate_template_url);
+      showToast("Template uploaded! Adjust positions below and click Save.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    setError("");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/virtual/certificate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: event.id,
+          certificate_layout: layout
+        })
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        certificate_layout?: CertificateLayout;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not save certificate settings.");
+      }
+      if (json.certificate_layout) setLayout(json.certificate_layout);
+      showToast("Certificate settings saved!");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveTemplate = async () => {
+    setError("");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/virtual/certificate", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: event.id,
+          certificate_layout: layout,
+          removeTemplate: true
+        })
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not remove template.");
+      }
+      setTemplateUrl("");
+      setImgDimensions(null);
+      if (loadedImgRef.current?.revoke) {
+        loadedImgRef.current.revoke();
+      }
+      loadedImgRef.current = null;
+      showToast("Template removed. Runners will receive the default e-certificate.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Remove failed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestDownload = async () => {
+    if (!canvasRef.current || !templateUrl) return;
+    setTesting(true);
+    setError("");
+    try {
+      const link = document.createElement("a");
+      link.download = `genx-certificate-preview-${event.slug}.png`;
+      link.href = canvasRef.current.toDataURL("image/png");
+      link.click();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not export preview PNG."
+      );
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
+      <div className="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <Award className="w-5 h-5 text-track-700 mt-0.5 shrink-0" />
+          <div>
+            <h4 className="font-display font-bold text-xl text-slate-900">
+              Custom E-Certificate Template
+            </h4>
+            <p className="text-xs text-slate-500">
+              Upload a landscape design from Canva, Figma, or Photoshop (recommended:{" "}
+              <strong>1920 × 1080 px</strong> or A4 landscape{" "}
+              <strong>2000 × 1414 px</strong>, PNG/JPG/WebP, max 5 MB). If empty, runners get the default e-certificate.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            {uploading
+              ? "Uploading..."
+              : templateUrl
+                ? "Replace Template"
+                : "Upload Template"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={uploading}
+              className="sr-only"
+              onChange={(e) => {
+                handleUpload(e.target.files?.[0] ?? null);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {templateUrl && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleRemoveTemplate}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Remove
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="p-5 space-y-4">
+        {toast && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-semibold text-emerald-900 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            {toast}
+          </div>
+        )}
+        {error && (
+          <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-800">
+            {error}
+          </div>
+        )}
+
+        {!templateUrl ? (
+          <div className="rounded-2xl border-2 border-dashed border-paper-300 bg-paper-50 p-8 text-center space-y-2">
+            <p className="text-sm font-bold text-slate-800">
+              No custom template uploaded yet
+            </p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Verified Finishers currently receive the clean built-in GenX-Racereg e-certificate. Upload a landscape PNG, JPG, or WebP background above to customize text placement with live preview.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-5 items-start">
+            {/* Field Controls */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {CERTIFICATE_TEXT_FIELDS.map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setActiveField(f.key)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                      activeField === f.key
+                        ? "bg-abyss text-track-300 border-abyss"
+                        : layout[f.key].enabled
+                          ? "bg-white text-slate-700 border-paper-200 hover:border-slate-300"
+                          : "bg-slate-100 text-slate-400 border-slate-200 line-through"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setActiveField("qr_code")}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                    activeField === "qr_code"
+                      ? "bg-abyss text-track-300 border-abyss"
+                      : layout.qr_code.enabled
+                        ? "bg-white text-slate-700 border-paper-200 hover:border-slate-300"
+                        : "bg-slate-100 text-slate-400 border-slate-200 line-through"
+                  }`}
+                >
+                  QR Code
+                </button>
+              </div>
+
+              {activeField === "qr_code" ? (
+                <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-3 text-xs">
+                  <label className="flex items-center justify-between font-bold text-slate-800">
+                    <span>Show Verification QR Code</span>
+                    <input
+                      type="checkbox"
+                      checked={layout.qr_code.enabled}
+                      onChange={(e) =>
+                        setLayout((prev) => ({
+                          ...prev,
+                          qr_code: { ...prev.qr_code, enabled: e.target.checked }
+                        }))
+                      }
+                      className="rounded border-slate-300"
+                    />
+                  </label>
+                  <p className="text-[11px] text-slate-500">
+                    Links to the public leaderboard/verification view (never exposes email or phone).
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="font-semibold text-slate-700">X (%)</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={layout.qr_code.x}
+                        onChange={(e) =>
+                          setLayout((prev) => ({
+                            ...prev,
+                            qr_code: { ...prev.qr_code, x: Number(e.target.value) }
+                          }))
+                        }
+                        className="w-full"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={layout.qr_code.x}
+                        onChange={(e) =>
+                          setLayout((prev) => ({
+                            ...prev,
+                            qr_code: { ...prev.qr_code, x: Number(e.target.value) || 0 }
+                          }))
+                        }
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white tabular-nums"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="font-semibold text-slate-700">Y (%)</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={layout.qr_code.y}
+                        onChange={(e) =>
+                          setLayout((prev) => ({
+                            ...prev,
+                            qr_code: { ...prev.qr_code, y: Number(e.target.value) }
+                          }))
+                        }
+                        className="w-full"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={layout.qr_code.y}
+                        onChange={(e) =>
+                          setLayout((prev) => ({
+                            ...prev,
+                            qr_code: { ...prev.qr_code, y: Number(e.target.value) || 0 }
+                          }))
+                        }
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white tabular-nums"
+                      />
+                    </label>
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="font-semibold text-slate-700">
+                      QR Size (% of width)
+                    </span>
+                    <input
+                      type="range"
+                      min={3}
+                      max={25}
+                      step={0.5}
+                      value={layout.qr_code.sizePct}
+                      onChange={(e) =>
+                        setLayout((prev) => ({
+                          ...prev,
+                          qr_code: {
+                            ...prev.qr_code,
+                            sizePct: Number(e.target.value)
+                          }
+                        }))
+                      }
+                      className="w-full"
+                    />
+                    <span className="text-[11px] text-slate-500 tabular-nums">
+                      {layout.qr_code.sizePct}% of image width
+                    </span>
+                  </label>
+                </div>
+              ) : (
+                (() => {
+                  const cfg = layout[activeField];
+                  const def = CERTIFICATE_TEXT_FIELDS.find(
+                    (f) => f.key === activeField
+                  )!;
+                  return (
+                    <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-3 text-xs">
+                      <label className="flex items-center justify-between font-bold text-slate-800">
+                        <span>Show {def.label}</span>
+                        <input
+                          type="checkbox"
+                          checked={cfg.enabled}
+                          onChange={(e) =>
+                            updateTextField(activeField, {
+                              enabled: e.target.checked
+                            })
+                          }
+                          className="rounded border-slate-300"
+                        />
+                      </label>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            X (%)
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={cfg.x}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                x: Number(e.target.value)
+                              })
+                            }
+                            className="w-full"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={cfg.x}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                x: Number(e.target.value) || 0
+                              })
+                            }
+                            className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white tabular-nums"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Y (%)
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={cfg.y}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                y: Number(e.target.value)
+                              })
+                            }
+                            className="w-full"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={cfg.y}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                y: Number(e.target.value) || 0
+                              })
+                            }
+                            className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white tabular-nums"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Font Size
+                          </span>
+                          <input
+                            type="number"
+                            min={8}
+                            max={220}
+                            value={cfg.fontSize}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                fontSize: Number(e.target.value) || 24
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white tabular-nums"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Color
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={cfg.color}
+                              onChange={(e) =>
+                                updateTextField(activeField, {
+                                  color: e.target.value
+                                })
+                              }
+                              className="w-8 h-8 rounded border border-slate-300 bg-white p-0.5 cursor-pointer"
+                            />
+                            <input
+                              type="text"
+                              value={cfg.color}
+                              onChange={(e) =>
+                                updateTextField(activeField, {
+                                  color: e.target.value
+                                })
+                              }
+                              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
+                            />
+                          </div>
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Align
+                          </span>
+                          <select
+                            value={cfg.align}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                align: e.target.value as "left" | "center" | "right"
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          >
+                            <option value="left">Left</option>
+                            <option value="center">Center</option>
+                            <option value="right">Right</option>
+                          </select>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Weight
+                          </span>
+                          <select
+                            value={cfg.weight}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                weight: e.target.value as "normal" | "bold"
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          >
+                            <option value="normal">Normal</option>
+                            <option value="bold">Bold</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      {def.hasMaxWidth && (
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-slate-700">
+                            Max Name Width (% of image) — auto-shrinks long names
+                          </span>
+                          <input
+                            type="range"
+                            min={30}
+                            max={96}
+                            step={1}
+                            value={cfg.maxWidthPct ?? 78}
+                            onChange={(e) =>
+                              updateTextField(activeField, {
+                                maxWidthPct: Number(e.target.value)
+                              })
+                            }
+                            className="w-full"
+                          />
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            {cfg.maxWidthPct ?? 78}%
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })()
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSave}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {saving ? "Saving..." : "Save Certificate Settings"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLayout(DEFAULT_CERTIFICATE_LAYOUT)}
+                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl border border-paper-200 bg-white hover:bg-paper-100 text-slate-700 text-xs font-bold"
+                  title="Reset field positions to balanced defaults"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={testing}
+                onClick={handleTestDownload}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-900 text-xs font-bold disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {testing ? "Exporting..." : "Test Download PNG"}
+              </button>
+            </div>
+
+            {/* Live Canvas Preview */}
+            <div className="space-y-2 min-w-0">
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <span className="font-bold text-slate-700">
+                  Live Preview (Sample: Juan Dela Cruz)
+                </span>
+                {imgDimensions && (
+                  <span className="tabular-nums font-mono">
+                    {imgDimensions.w} × {imgDimensions.h} px
+                  </span>
+                )}
+              </div>
+              <div className="rounded-xl overflow-hidden border border-paper-200 bg-paper-100 shadow-inner">
+                <canvas
+                  ref={canvasRef}
+                  className="w-full h-auto block"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
