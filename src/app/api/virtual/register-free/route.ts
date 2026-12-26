@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   const { data: event, error: evErr } = await admin
     .from("events")
     .select(
-      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, challenge_start_date, challenge_end_date, submission_grace_days, gun_start_note, venue, city, organizer_name, organizer_contact"
+      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, challenge_start_date, challenge_end_date, submission_grace_days, gun_start_note, venue, city, organizer_name, organizer_contact, ebib_template_url, ebib_layout"
     )
     .eq("id", body.event_id)
     .maybeSingle();
@@ -303,6 +303,8 @@ export async function POST(req: NextRequest) {
       verified_km: 0,
       virtual_finisher_verified: false,
       fulfillment_status: "none",
+      ebib_template_url: event.ebib_template_url ?? null,
+      ebib_layout: event.ebib_layout ?? null,
       created_at: inserted.created_at
     }
   });
