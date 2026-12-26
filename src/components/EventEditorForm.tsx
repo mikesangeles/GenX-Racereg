@@ -363,21 +363,27 @@ export function EventEditorForm({
       setError("Add at least one race distance category.");
       return;
     }
-    if (shirtSizes.length === 0) {
+    if ((singletEnabled || finisherShirtEnabled) && shirtSizes.length === 0) {
       setError("Add at least one singlet/shirt size.");
       return;
     }
 
     setSaving(true);
     try {
+      const effectiveEventDate =
+        eventType === "virtual"
+          ? fromDateTimeLocalInputValue(challengeEndDate) ||
+            fromDateTimeLocalInputValue(eventDate) ||
+            new Date().toISOString()
+          : fromDateTimeLocalInputValue(eventDate) || new Date().toISOString();
+
       const saved = await upsertEventWithConfig({
         id: initialEvent?.id,
         slug: cleanSlug,
         title: title.trim(),
         subtitle: subtitle.trim(),
         description: description.trim(),
-        event_date:
-          fromDateTimeLocalInputValue(eventDate) || new Date().toISOString(),
+        event_date: effectiveEventDate,
         gun_start_note: gunStartNote.trim(),
         venue: venue.trim(),
         city: city.trim(),
@@ -449,10 +455,13 @@ export function EventEditorForm({
           ...c,
           sort_order: idx + 1
         })),
-        shirt_sizes: shirtSizes.map((s, idx) => ({
-          ...s,
-          sort_order: idx + 1
-        }))
+        shirt_sizes:
+          singletEnabled || finisherShirtEnabled
+            ? shirtSizes.map((s, idx) => ({
+                ...s,
+                sort_order: idx + 1
+              }))
+            : []
       });
       onSaved(saved);
     } catch (err) {
@@ -461,6 +470,16 @@ export function EventEditorForm({
       setSaving(false);
     }
   };
+
+  const shirtsEnabled = singletEnabled || finisherShirtEnabled;
+  const allCategoriesFree =
+    categories.length > 0 &&
+    categories.every(
+      (c) =>
+        (Number(c.early_bird_fee_php) || 0) === 0 &&
+        (Number(c.regular_fee_php) || 0) === 0
+    );
+  const gcashRequired = !(eventType === "virtual" && allCategoriesFree);
 
   return (
     <form
@@ -483,6 +502,229 @@ export function EventEditorForm({
         >
           Cancel
         </button>
+      </div>
+
+      {/* Event Format Toggle at VERY TOP */}
+      <div className="rounded-2xl bg-paper-50 border border-paper-200 p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-slate-900">
+              Event Format (Regular vs. Virtual Run)
+            </p>
+            <p className="text-xs text-slate-500">
+              Choose the event type first so fields, dates, and shirt options adjust automatically.
+            </p>
+          </div>
+          <div className="inline-flex p-1 rounded-xl bg-white border border-paper-200">
+            <button
+              type="button"
+              onClick={() => {
+                setEventType("regular");
+                if (venue.trim() === "Anywhere (Virtual Run)") setVenue("");
+                if (city.trim() === "Nationwide, Philippines") setCity("");
+                if (!gunStartNote.trim()) {
+                  setGunStartNote("Assembly 4:30 AM, Gun Start 5:30 AM");
+                }
+                if (!waiverCustomized) {
+                  setWaiverText(buildDefaultWaiver(title, "regular"));
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
+                eventType === "regular"
+                  ? "bg-abyss text-track-300"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Regular In-Person
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEventType("virtual");
+                setShippingEnabled(true);
+                if (!venue.trim()) setVenue("Anywhere (Virtual Run)");
+                if (!city.trim()) setCity("Nationwide, Philippines");
+                if (gunStartNote.trim() === "Assembly 4:30 AM, Gun Start 5:30 AM") {
+                  setGunStartNote("");
+                }
+                setSingletEnabled(false);
+                setFinisherShirtEnabled(false);
+                if (!waiverCustomized) {
+                  setWaiverText(buildDefaultWaiver(title, "virtual"));
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
+                eventType === "virtual"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Virtual Run
+            </button>
+          </div>
+        </div>
+
+        {eventType === "virtual" && (
+          <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-4">
+            <p className="text-sm font-bold text-indigo-950">
+              Virtual Run Settings
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Virtual Mode
+                </label>
+                <select
+                  value={virtualMode}
+                  onChange={(e) => setVirtualMode(e.target.value as VirtualMode)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                >
+                  <option value="cumulative">Cumulative KM</option>
+                  <option value="single">Single Run</option>
+                  <option value="both">Both (Single or Cumulative)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Challenge Start Date
+                </label>
+                <input
+                  type="datetime-local"
+                  value={challengeStartDate}
+                  onChange={(e) => setChallengeStartDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Challenge End Date *
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={challengeEndDate || eventDate}
+                  onChange={(e) => {
+                    setChallengeEndDate(e.target.value);
+                    setEventDate(e.target.value);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Submission Grace Days
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={submissionGraceDays}
+                  onChange={(e) =>
+                    setSubmissionGraceDays(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Upgrade Pre-order Cutoff
+                </label>
+                <input
+                  type="datetime-local"
+                  value={upgradePreorderCloseAt}
+                  onChange={(e) => setUpgradePreorderCloseAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Engraving Name Cutoff
+                </label>
+                <input
+                  type="datetime-local"
+                  value={engravingCutoffAt}
+                  onChange={(e) => setEngravingCutoffAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Medal Only Upgrade Price (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={medalOnlyPricePhp}
+                  onChange={(e) =>
+                    setMedalOnlyPricePhp(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Medal + Shirt Upgrade Price (₱)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={medalShirtPricePhp}
+                  onChange={(e) =>
+                    setMedalShirtPricePhp(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-slate-700">
+                Regional Shipping Rates (₱)
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {SHIPPING_REGIONS.map((region) => (
+                  <div key={region}>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                      {region}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={shippingRates[region] ?? DEFAULT_SHIPPING_RATES[region]}
+                      onChange={(e) =>
+                        setShippingRates((prev) => ({
+                          ...prev,
+                          [region]: Math.max(0, Number(e.target.value) || 0)
+                        }))
+                      }
+                      className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowFreeDigitalTier}
+                  onChange={(e) => setAllowFreeDigitalTier(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                />
+                Allow Free Digital Tier (₱0 auto-approved)
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={noCompletionNoReward}
+                  onChange={(e) => setNoCompletionNoReward(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                />
+                No Completion, No Reward
+              </label>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -559,23 +801,29 @@ export function EventEditorForm({
             rows={5}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Include gun start times, assembly area, route highlights, kit claiming schedule, etc."
+            placeholder={
+              eventType === "virtual"
+                ? "Share challenge rules, accepted tracking apps (Strava, Garmin, NRC, treadmill), proof submission guidelines, and shipping/medal timelines."
+                : "Include gun start times, assembly area, route highlights, kit claiming schedule, etc."
+            }
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            Race Date &amp; Time *
-          </label>
-          <input
-            type="datetime-local"
-            required
-            value={eventDate}
-            onChange={(e) => setEventDate(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
+        {eventType !== "virtual" && (
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Race Date &amp; Time *
+            </label>
+            <input
+              type="datetime-local"
+              required
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -591,40 +839,57 @@ export function EventEditorForm({
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            Venue / Starting Area *
+            {eventType === "virtual"
+              ? "Platform / Location *"
+              : "Venue / Starting Area *"}
           </label>
           <input
             type="text"
             required
             value={venue}
             onChange={(e) => setVenue(e.target.value)}
-            placeholder="e.g. Vermosa Sports Hub"
+            placeholder={
+              eventType === "virtual"
+                ? "e.g. Anywhere (Virtual Run)"
+                : "e.g. Vermosa Sports Hub"
+            }
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
         </div>
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            City / Province *
+            {eventType === "virtual" ? "Coverage Area *" : "City / Province *"}
           </label>
           <input
             type="text"
             required
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            placeholder="e.g. Imus, Cavite"
+            placeholder={
+              eventType === "virtual"
+                ? "e.g. Nationwide, Philippines"
+                : "e.g. Imus, Cavite"
+            }
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
         </div>
 
         <div className="sm:col-span-2">
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            Gun Start Schedule Note
+            {eventType === "virtual"
+              ? "Tracking / Proof Submission Note"
+              : "Gun Start Schedule Note"}
           </label>
           <input
             type="text"
             value={gunStartNote}
             onChange={(e) => setGunStartNote(e.target.value)}
+            placeholder={
+              eventType === "virtual"
+                ? "e.g. Run or walk anywhere · Submit Strava, Garmin, NRC, or treadmill proof"
+                : "e.g. Assembly 4:30 AM, Gun Start 5:30 AM"
+            }
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
         </div>
@@ -794,11 +1059,12 @@ export function EventEditorForm({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Organizer GCash Account Name *
+              Organizer GCash Account Name{" "}
+              {gcashRequired ? "*" : "(optional for ₱0 virtual)"}
             </label>
             <input
               type="text"
-              required
+              required={gcashRequired}
               value={gcashAccountName}
               onChange={(e) => setGcashAccountName(e.target.value)}
               placeholder="Juan Dela Cruz"
@@ -808,11 +1074,12 @@ export function EventEditorForm({
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Organizer GCash Number *
+              Organizer GCash Number{" "}
+              {gcashRequired ? "*" : "(optional for ₱0 virtual)"}
             </label>
             <input
               type="text"
-              required
+              required={gcashRequired}
               value={gcashNumber}
               onChange={(e) => setGcashNumber(e.target.value)}
               placeholder="0917 000 0000"
@@ -1218,10 +1485,7 @@ export function EventEditorForm({
               <input
                 type="checkbox"
                 checked={singletEnabled}
-                onChange={(e) => {
-                  if (!e.target.checked && !finisherShirtEnabled) return;
-                  setSingletEnabled(e.target.checked);
-                }}
+                onChange={(e) => setSingletEnabled(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
               />
               <span>
@@ -1238,10 +1502,7 @@ export function EventEditorForm({
               <input
                 type="checkbox"
                 checked={finisherShirtEnabled}
-                onChange={(e) => {
-                  if (!e.target.checked && !singletEnabled) return;
-                  setFinisherShirtEnabled(e.target.checked);
-                }}
+                onChange={(e) => setFinisherShirtEnabled(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-track-700"
               />
               <span>
@@ -1256,6 +1517,14 @@ export function EventEditorForm({
           </div>
         </div>
 
+        {!shirtsEnabled ? (
+          <div className="rounded-xl bg-paper-50 border border-paper-200 px-4 py-3 text-xs text-slate-600">
+            No shirt sizes required — both Singlet and Finisher Shirt are turned
+            off (ideal for Digital-Only or Medal-Only virtual runs). Re-check
+            either box above to manage shirt size stock caps.
+          </div>
+        ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {shirtSizes.map((s, idx) => (
             <div
@@ -1268,7 +1537,7 @@ export function EventEditorForm({
                 </label>
                 <input
                   type="text"
-                  required
+                  required={shirtsEnabled}
                   value={s.size_code}
                   onChange={(e) =>
                     setShirtSizes((prev) =>
@@ -1288,7 +1557,7 @@ export function EventEditorForm({
                 </label>
                 <input
                   type="text"
-                  required
+                  required={shirtsEnabled}
                   value={s.size_label}
                   onChange={(e) =>
                     setShirtSizes((prev) =>
@@ -1309,7 +1578,7 @@ export function EventEditorForm({
                 <input
                   type="number"
                   min={0}
-                  required
+                  required={shirtsEnabled}
                   placeholder="0"
                   value={s.stock_cap === 0 ? "" : s.stock_cap}
                   onChange={(e) =>
@@ -1400,6 +1669,8 @@ export function EventEditorForm({
             </div>
           );
         })()}
+        </>
+        )}
       </div>
 
       {/* Shipping, Discounts & Bulk Promo */}
@@ -1654,211 +1925,6 @@ export function EventEditorForm({
       </div>
 
       <div className="pt-4 border-t border-paper-200 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold text-slate-900">
-              Event Format (Regular vs. Virtual Run)
-            </p>
-            <p className="text-xs text-slate-500">
-              Virtual runs appear separately from regular events on the homepage
-              and admin filters.
-            </p>
-          </div>
-          <div className="inline-flex p-1 rounded-xl bg-paper-100 border border-paper-200">
-            <button
-              type="button"
-              onClick={() => {
-                setEventType("regular");
-                if (!waiverCustomized) {
-                  setWaiverText(buildDefaultWaiver(title, "regular"));
-                }
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
-                eventType === "regular"
-                  ? "bg-abyss text-track-300"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Regular In-Person
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEventType("virtual");
-                setShippingEnabled(true);
-                if (!waiverCustomized) {
-                  setWaiverText(buildDefaultWaiver(title, "virtual"));
-                }
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 ${
-                eventType === "virtual"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Virtual Run
-            </button>
-          </div>
-        </div>
-
-        {eventType === "virtual" && (
-          <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-4">
-            <p className="text-sm font-bold text-indigo-950">
-              Virtual Run Settings
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Virtual Mode
-                </label>
-                <select
-                  value={virtualMode}
-                  onChange={(e) => setVirtualMode(e.target.value as VirtualMode)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                >
-                  <option value="cumulative">Cumulative KM</option>
-                  <option value="single">Single Run</option>
-                  <option value="both">Both (Single or Cumulative)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Challenge Start Date
-                </label>
-                <input
-                  type="datetime-local"
-                  value={challengeStartDate}
-                  onChange={(e) => setChallengeStartDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Challenge End Date
-                </label>
-                <input
-                  type="datetime-local"
-                  value={challengeEndDate}
-                  onChange={(e) => setChallengeEndDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Submission Grace Days
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={submissionGraceDays}
-                  onChange={(e) =>
-                    setSubmissionGraceDays(Math.max(0, Number(e.target.value) || 0))
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Upgrade Pre-order Cutoff
-                </label>
-                <input
-                  type="datetime-local"
-                  value={upgradePreorderCloseAt}
-                  onChange={(e) => setUpgradePreorderCloseAt(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Engraving Name Cutoff
-                </label>
-                <input
-                  type="datetime-local"
-                  value={engravingCutoffAt}
-                  onChange={(e) => setEngravingCutoffAt(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Medal Only Upgrade Price (₱)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={medalOnlyPricePhp}
-                  onChange={(e) =>
-                    setMedalOnlyPricePhp(Math.max(0, Number(e.target.value) || 0))
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Medal + Shirt Upgrade Price (₱)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={medalShirtPricePhp}
-                  onChange={(e) =>
-                    setMedalShirtPricePhp(Math.max(0, Number(e.target.value) || 0))
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-slate-700">
-                Regional Shipping Rates (₱)
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {SHIPPING_REGIONS.map((region) => (
-                  <div key={region}>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                      {region}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={shippingRates[region] ?? DEFAULT_SHIPPING_RATES[region]}
-                      onChange={(e) =>
-                        setShippingRates((prev) => ({
-                          ...prev,
-                          [region]: Math.max(0, Number(e.target.value) || 0)
-                        }))
-                      }
-                      className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-4">
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowFreeDigitalTier}
-                  onChange={(e) => setAllowFreeDigitalTier(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
-                />
-                Allow Free Digital Tier (₱0 auto-approved)
-              </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={noCompletionNoReward}
-                  onChange={(e) => setNoCompletionNoReward(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
-                />
-                No Completion, No Reward
-              </label>
-            </div>
-          </div>
-        )}
-
         {singletEnabled && finisherShirtEnabled && (
           <div className="space-y-2.5">
             <label className="flex items-start gap-2.5 cursor-pointer rounded-xl bg-paper-50 border border-paper-200 p-3.5">

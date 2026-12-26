@@ -1182,6 +1182,8 @@ export function EventRegistrationClient({
                     </div>
 
                     {/* Primary Shirt Size (Singlet, or Finisher Shirt when Singlet is toggled off) */}
+                    {(event.singlet_enabled !== false ||
+                      event.finisher_shirt_enabled !== false) && (
                     <div className="pt-1 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-semibold text-slate-900">
@@ -1245,6 +1247,7 @@ export function EventRegistrationClient({
                         })}
                       </div>
                     </div>
+                    )}
 
                     {/* Finisher Shirt Size (Default ON when both enabled & category includes it) & Custom Apparel Items */}
                     {(() => {

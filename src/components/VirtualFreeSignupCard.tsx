@@ -195,23 +195,27 @@ export function VirtualFreeSignupCard({
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Preferred Shirt Size *
-                </label>
-                <select
-                  required
-                  value={shirtSizeId}
-                  onChange={(e) => setShirtSizeId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-                >
-                  {event.shirt_sizes.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.size_code}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {(event.singlet_enabled !== false ||
+                event.finisher_shirt_enabled !== false) &&
+                event.shirt_sizes.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Preferred Shirt Size *
+                    </label>
+                    <select
+                      required
+                      value={shirtSizeId}
+                      onChange={(e) => setShirtSizeId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                    >
+                      {event.shirt_sizes.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.size_code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
