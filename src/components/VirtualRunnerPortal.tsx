@@ -330,13 +330,43 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       )}
 
       {/* Digital Finisher Rewards */}
-      {finisherVerified && (
-        <VirtualFinisherCard
-          pass={pass}
-          verifiedKm={verifiedKm}
-          targetKm={targetKm}
-        />
-      )}
+      {finisherVerified && (() => {
+        const approvedLogs = logs.filter((l) => l.status === "approved");
+        const totalSeconds = approvedLogs.reduce(
+          (sum, l) => sum + Number(l.elapsed_seconds ?? 0),
+          0
+        );
+        const totalKmLogs = approvedLogs.reduce(
+          (sum, l) => sum + Number(l.distance_km ?? 0),
+          0
+        );
+        const effectiveKm = totalKmLogs > 0 ? totalKmLogs : verifiedKm;
+        const avgPaceSecs =
+          effectiveKm > 0 && totalSeconds > 0
+            ? totalSeconds / effectiveKm
+            : 0;
+        const compIso =
+          pass.virtual_finisher_verified_at ||
+          approvedLogs[0]?.run_date ||
+          new Date().toISOString();
+        const compDate = new Intl.DateTimeFormat("en-PH", {
+          month: "short",
+          day: "numeric",
+          year: "numeric"
+        }).format(new Date(compIso));
+        return (
+          <VirtualFinisherCard
+            pass={pass}
+            verifiedKm={verifiedKm}
+            targetKm={targetKm}
+            elapsedTime={
+              totalSeconds > 0 ? formatSecondsToHms(totalSeconds) : "—"
+            }
+            avgPace={avgPaceSecs > 0 ? formatPace(avgPaceSecs) : "—"}
+            completionDate={compDate}
+          />
+        );
+      })()}
 
       {error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-800">

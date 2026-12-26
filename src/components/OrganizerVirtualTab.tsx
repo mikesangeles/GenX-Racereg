@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { CertificateTemplateEditor } from "@/components/CertificateTemplateEditor";
 import { SignedPrivateImage } from "@/components/SignedPrivateImage";
 import { formatPhp, formatTimestamp } from "@/lib/format";
 import type {
@@ -350,6 +351,9 @@ export function OrganizerVirtualTab({
           </button>
         </div>
       </div>
+
+      {/* Custom E-Certificate Template Editor */}
+      <CertificateTemplateEditor event={event} />
 
       {/* Run-Proof Review Queue */}
       <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
