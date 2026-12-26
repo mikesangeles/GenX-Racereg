@@ -203,10 +203,10 @@ export function EventEditorForm({
     initialEvent?.no_completion_no_reward !== false
   );
   const [medalOnlyPricePhp, setMedalOnlyPricePhp] = useState(
-    initialEvent?.medal_only_price_php ?? 499
+    initialEvent?.medal_only_price_php ?? 595
   );
   const [medalShirtPricePhp, setMedalShirtPricePhp] = useState(
-    initialEvent?.medal_shirt_price_php ?? 799
+    initialEvent?.medal_shirt_price_php ?? 1095
   );
   const [singletEnabled, setSingletEnabled] = useState<boolean>(
     initialEvent?.singlet_enabled !== false

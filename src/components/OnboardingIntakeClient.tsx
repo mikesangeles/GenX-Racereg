@@ -26,7 +26,8 @@ import type {
   EntitlementImage,
   EventType,
   UpsertCategoryInput,
-  UpsertShirtSizeInput
+  UpsertShirtSizeInput,
+  VirtualMode
 } from "@/lib/types";
 
 import { buildDefaultWaiver } from "@/lib/waiver";
@@ -69,6 +70,9 @@ export function OnboardingIntakeClient() {
 
   const [earlyBirdUntil, setEarlyBirdUntil] = useState("");
   const [eventType, setEventType] = useState<EventType>("regular");
+  const [challengeStartDate, setChallengeStartDate] = useState("");
+  const [virtualMode, setVirtualMode] = useState<VirtualMode>("cumulative");
+  const [freeDigitalOnlyNoGcash, setFreeDigitalOnlyNoGcash] = useState(false);
   const [singletEnabled, setSingletEnabled] = useState(true);
   const [finisherShirtEnabled, setFinisherShirtEnabled] = useState(true);
   const [customFinisherStock, setCustomFinisherStock] = useState(false);
@@ -238,6 +242,13 @@ export function OnboardingIntakeClient() {
         organizer_absorbs_admin_fee: organizerAbsorbsAdminFee,
         early_bird_until: fromDateTimeLocalInputValue(earlyBirdUntil),
         event_type: eventType,
+        ...(eventType === "virtual"
+          ? {
+              virtual_mode: virtualMode,
+              challenge_start_date:
+                fromDateTimeLocalInputValue(challengeStartDate) || null
+            }
+          : {}),
         singlet_enabled: singletEnabled,
         finisher_shirt_enabled: finisherShirtEnabled,
         finisher_shirt_stock:
@@ -568,6 +579,36 @@ export function OnboardingIntakeClient() {
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>
+            {eventType === "virtual" && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Challenge Start Date *
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={challengeStartDate}
+                    onChange={(e) => setChallengeStartDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Virtual Mode
+                  </label>
+                  <select
+                    value={virtualMode}
+                    onChange={(e) => setVirtualMode(e.target.value as VirtualMode)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
+                  >
+                    <option value="cumulative">Cumulative KM</option>
+                    <option value="single">Single Run</option>
+                    <option value="both">Both (Single or Cumulative)</option>
+                  </select>
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 {eventType === "virtual" ? "Run Window Deadline / Target Date *" : "Race Date & Assembly Time *"}
@@ -601,7 +642,7 @@ export function OnboardingIntakeClient() {
                 required
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                placeholder="e.g. Legazpi Boulevard"
+                placeholder={eventType === "virtual" ? "e.g. Anywhere (Virtual Run)" : "e.g. Legazpi Boulevard"}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -614,7 +655,7 @@ export function OnboardingIntakeClient() {
                 required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Legazpi City, Albay"
+                placeholder={eventType === "virtual" ? "e.g. Nationwide, Philippines" : "e.g. Legazpi City, Albay"}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -632,21 +673,30 @@ export function OnboardingIntakeClient() {
             </div>
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Event Details, Kit Claiming Schedule &amp; Route Notes
+                {eventType === "virtual"
+                  ? "Challenge Rules, Proof Submission & Shipping Notes"
+                  : "Event Details, Kit Claiming Schedule & Route Notes"}
               </label>
               <textarea
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Share gun starts, kit claiming dates/venue, cash prizes, or beneficiary info..."
+                placeholder={
+                  eventType === "virtual"
+                    ? "Share accepted tracking apps (Strava, Garmin, NRC, treadmill), proof rules, medal pre-order details, or shipping timelines..."
+                    : "Share gun starts, kit claiming dates/venue, cash prizes, or beneficiary info..."
+                }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
               />
             </div>
           </div>
         </section>
 
-        {/* 3. Free Promo Kit + Asset Uploads */}
+        {/* 3. Payment, Assets & Admin Fee */}
         <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-5">
+          <h2 className="font-display font-bold text-2xl text-slate-900">
+            3. Payment, Assets &amp; Admin Fee
+          </h2>
           <div className="rounded-xl bg-track-300/20 border border-track-500/40 p-4">
             <label className="flex items-start gap-3 cursor-pointer">
               <input
@@ -702,9 +752,32 @@ export function OnboardingIntakeClient() {
               )}
             </div>
 
+            {eventType === "virtual" && (
+              <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+                <input
+                  type="checkbox"
+                  checked={freeDigitalOnlyNoGcash}
+                  onChange={(e) => setFreeDigitalOnlyNoGcash(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-slate-900">
+                    Free Digital only for now (no GCash payments yet)
+                  </span>
+                  <span className="block text-xs text-slate-600 mt-0.5">
+                    Skip GCash details today if you&apos;re launching a free
+                    virtual challenge and collecting medal pre-orders later.
+                  </span>
+                </span>
+              </label>
+            )}
+
             <div className="space-y-2">
               <label className="block text-sm font-medium text-slate-700">
-                Organizer GCash QR Image *
+                Organizer GCash QR Image{" "}
+                {eventType === "virtual" && freeDigitalOnlyNoGcash
+                  ? "(optional)"
+                  : "*"}
               </label>
               <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-blue-400 hover:border-gcash bg-gcash-soft cursor-pointer text-sm font-semibold text-gcash-dark">
                 <Upload className="w-4 h-4" />
@@ -738,11 +811,14 @@ export function OnboardingIntakeClient() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                GCash Account Name *
+                GCash Account Name{" "}
+                {eventType === "virtual" && freeDigitalOnlyNoGcash
+                  ? "(optional)"
+                  : "*"}
               </label>
               <input
                 type="text"
-                required
+                required={!(eventType === "virtual" && freeDigitalOnlyNoGcash)}
                 value={gcashAccountName}
                 onChange={(e) => setGcashAccountName(e.target.value)}
                 placeholder="Juan Dela Cruz"
@@ -752,11 +828,14 @@ export function OnboardingIntakeClient() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                GCash Mobile Number *
+                GCash Mobile Number{" "}
+                {eventType === "virtual" && freeDigitalOnlyNoGcash
+                  ? "(optional)"
+                  : "*"}
               </label>
               <input
                 type="text"
-                required
+                required={!(eventType === "virtual" && freeDigitalOnlyNoGcash)}
                 value={gcashNumber}
                 onChange={(e) => setGcashNumber(e.target.value)}
                 placeholder="0917 000 0000"
@@ -818,8 +897,9 @@ export function OnboardingIntakeClient() {
                 </label>
               </div>
               <p className="text-[11px] text-slate-500">
-                Either way, GenX-Racereg bills the flat web fee per approved
-                runner via your Event Billing Ledger.
+                ₱30 flat web fee applies only to approved paid registrations or
+                paid physical kit upgrades. Free Digital (₱0) entries are
+                exempt.
               </p>
             </div>
           </div>
@@ -1160,6 +1240,13 @@ export function OnboardingIntakeClient() {
             </div>
 
             <div className="space-y-2">
+              {eventType === "virtual" && (
+                <p className="text-[11px] font-medium text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-1.5">
+                  Optional for virtual runs — digital-only or medal-only tiers
+                  are fine (shirt sizes won&apos;t apply unless you offer
+                  apparel).
+                </p>
+              )}
               <p className="text-sm font-semibold text-slate-900">
                 {singletEnabled && finisherShirtEnabled
                   ? customFinisherStock
@@ -1460,32 +1547,49 @@ export function OnboardingIntakeClient() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl bg-paper-50 border border-paper-200 p-4 space-y-2">
-              <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-sm font-semibold text-slate-900">
-                  {eventType === "virtual" ? "Race-Kit Shipping (Default ON for Virtual)" : "Race-Kit Shipping"}
+              <label className="flex items-start justify-between gap-2 cursor-pointer">
+                <span className="text-sm font-semibold text-slate-900 leading-snug">
+                  Race-Kit Shipping
+                  {eventType === "virtual" && (
+                    <span className="block text-[11px] font-medium text-indigo-700">
+                      Default ON for Virtual
+                    </span>
+                  )}
                 </span>
                 <input
                   type="checkbox"
                   checked={shippingEnabled}
                   onChange={(e) => setShippingEnabled(e.target.checked)}
-                  className="w-4 h-4 accent-track-700"
+                  className="mt-0.5 w-4 h-4 accent-track-700 shrink-0"
                 />
               </label>
               {shippingEnabled && (
-                <input
-                  type="number"
-                  min={0}
-                  placeholder="150"
-                  value={shippingFeePhp === 0 ? "" : shippingFeePhp}
-                  onChange={(e) =>
-                    setShippingFeePhp(
-                      e.target.value === ""
-                        ? 0
-                        : Math.max(0, Number(e.target.value) || 0)
-                    )
-                  }
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
-                />
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
+                      ₱
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="150"
+                      value={shippingFeePhp === 0 ? "" : shippingFeePhp}
+                      onChange={(e) =>
+                        setShippingFeePhp(
+                          e.target.value === ""
+                            ? 0
+                            : Math.max(0, Number(e.target.value) || 0)
+                        )
+                      }
+                      className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    Estimated flat shipping fee (regional rates for
+                    NCR/Luzon/Visayas/Mindanao/Island can be fine-tuned before
+                    launch).
+                  </p>
+                </div>
               )}
             </div>
 
@@ -1609,7 +1713,8 @@ export function OnboardingIntakeClient() {
           <div className="max-h-44 overflow-y-auto rounded-xl bg-paper-50 border border-paper-200 p-4 text-xs sm:text-sm text-slate-700 space-y-2 leading-relaxed">
             <p>
               <strong>1. Platform Fee &amp; Billing:</strong> GenX-Racereg charges{" "}
-              <strong>₱30 per approved runner</strong> (₱0 upfront setup; pending or rejected entries are not billed). Invoices are settled weekly or per milestone within 48 hours of billing notice.
+              <strong>₱30 per approved runner</strong> (₱0 upfront setup; pending or rejected entries are not billed).{" "}
+              <strong>Free Digital (₱0) virtual run entries are exempt</strong> — the ₱30 flat web fee applies only to approved paid registrations or paid physical kit upgrades. Invoices are settled weekly or per milestone within 48 hours of billing notice.
             </p>
             <p>
               <strong>2. Direct GCash &amp; Organizer Responsibility:</strong> All registration payments go directly to the organizer&apos;s GCash account. The organizer is solely responsible for event permits, safety, prizes, singlets/medals, shipping, and refunds. GEN-X RUNNING acts strictly as the registration software provider.

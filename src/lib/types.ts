@@ -636,6 +636,8 @@ export interface CreateOnboardingPayload {
   bulk_promo_buy_count: number;
   refund_policy?: string;
   event_type?: EventType;
+  virtual_mode?: VirtualMode;
+  challenge_start_date?: string | null;
   singlet_enabled?: boolean;
   finisher_shirt_enabled?: boolean;
   finisher_shirt_stock?: Record<string, number>;
