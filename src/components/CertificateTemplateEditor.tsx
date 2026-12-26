@@ -10,6 +10,12 @@ import {
   Upload
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CanvasExportModal, type CanvasExportItem } from "@/components/CanvasExportModal";
+import {
+  canvasToPngBlob,
+  isMobileOrTabletBrowser,
+  triggerBlobDownload
+} from "@/lib/download-canvas";
 import {
   CERTIFICATE_TEXT_FIELDS,
   DEFAULT_CERTIFICATE_LAYOUT,
@@ -44,6 +50,7 @@ export function CertificateTemplateEditor({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [imgDimensions, setImgDimensions] = useState<{
@@ -239,10 +246,12 @@ export function CertificateTemplateEditor({
     setTesting(true);
     setError("");
     try {
-      const link = document.createElement("a");
-      link.download = `genx-certificate-preview-${event.slug}.png`;
-      link.href = canvasRef.current.toDataURL("image/png");
-      link.click();
+      const filename = `genx-certificate-preview-${event.slug}.png`;
+      const blob = await canvasToPngBlob(canvasRef.current);
+      if (isMobileOrTabletBrowser()) {
+        setExportItem({ blob, filename, title: "E-Certificate Preview" });
+      }
+      triggerBlobDownload(blob, filename);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not export preview PNG."
@@ -1028,6 +1037,10 @@ export function CertificateTemplateEditor({
           </div>
         )}
       </div>
+      <CanvasExportModal
+        item={exportItem}
+        onClose={() => setExportItem(null)}
+      />
     </div>
   );
 }

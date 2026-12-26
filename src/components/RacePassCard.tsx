@@ -16,6 +16,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getEventBySlug } from "@/lib/data-service";
 import {
+  canvasToPngBlob,
+  isMobileOrTabletBrowser,
+  triggerBlobDownload
+} from "@/lib/download-canvas";
+import {
   drawDefaultEbibToCanvas,
   drawEbibToCanvas,
   loadEbibImage,
@@ -28,6 +33,7 @@ import {
   formatTimestamp
 } from "@/lib/format";
 import type { RacePassRecord } from "@/lib/types";
+import { CanvasExportModal, type CanvasExportItem } from "./CanvasExportModal";
 import { QrCodeCanvas } from "./QrCodeCanvas";
 import { SendOffCardGenerator } from "./SendOffCardGenerator";
 import { VirtualRunnerPortal } from "./VirtualRunnerPortal";
@@ -41,6 +47,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
   const [copied, setCopied] = useState(false);
   const [showSendOff, setShowSendOff] = useState(false);
   const [downloadingEbib, setDownloadingEbib] = useState(false);
+  const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
   const [origin, setOrigin] = useState("");
 
   useEffect(() => {
@@ -122,10 +129,12 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, "-")
         .replace(/^-|-$/g, "");
-      const link = document.createElement("a");
-      link.download = `genx-ebib-${safeSlug || "runner"}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const filename = `genx-ebib-${safeSlug || "runner"}.png`;
+      const blob = await canvasToPngBlob(canvas);
+      if (isMobileOrTabletBrowser()) {
+        setExportItem({ blob, filename, title: `Your E-Bib (${bibNumber})` });
+      }
+      triggerBlobDownload(blob, filename);
     } catch {
       // Fallback to default e-bib if custom template fails to load
       try {
@@ -146,10 +155,12 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           .toLowerCase()
           .replace(/[^a-z0-9-]+/g, "-")
           .replace(/^-|-$/g, "");
-        const link = document.createElement("a");
-        link.download = `genx-ebib-${safeSlug || "runner"}.png`;
-        link.href = fallbackCanvas.toDataURL("image/png");
-        link.click();
+        const filename = `genx-ebib-${safeSlug || "runner"}.png`;
+        const blob = await canvasToPngBlob(fallbackCanvas);
+        if (isMobileOrTabletBrowser()) {
+          setExportItem({ blob, filename, title: `Your E-Bib (${bibNumber})` });
+        }
+        triggerBlobDownload(blob, filename);
       } catch {
         // Ignore
       }
@@ -494,6 +505,11 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           onClose={() => setShowSendOff(false)}
         />
       )}
+
+      <CanvasExportModal
+        item={exportItem}
+        onClose={() => setExportItem(null)}
+      />
     </article>
   );
 }
