@@ -23,6 +23,7 @@ import {
   isEarlyBirdActive
 } from "@/lib/format";
 import type { EventWithConfig } from "@/lib/types";
+import { SavedRacePassBanner } from "./SavedRacePassBanner";
 
 interface HomeEventsClientProps {
   initialEvents: EventWithConfig[];
@@ -78,6 +79,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
 
   return (
     <div className="flex flex-col">
+      <SavedRacePassBanner variant="home" />
       <section className="relative bg-abyss text-white overflow-hidden">
         <div
           className="absolute inset-0 pointer-events-none opacity-45"

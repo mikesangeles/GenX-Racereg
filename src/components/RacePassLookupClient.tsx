@@ -4,9 +4,11 @@ import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { lookupRacePasses } from "@/lib/data-service";
+import { saveRacePass } from "@/lib/saved-passes";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { RacePassRecord } from "@/lib/types";
 import { RacePassCard } from "./RacePassCard";
+import { SavedRacePassBanner } from "./SavedRacePassBanner";
 
 function LookupInner() {
   const searchParams = useSearchParams();
@@ -18,6 +20,7 @@ function LookupInner() {
   const [results, setResults] = useState<RacePassRecord[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [savedRefreshKey, setSavedRefreshKey] = useState(0);
 
   const runSearch = async (term: string) => {
     const clean = term.trim();
@@ -27,6 +30,16 @@ function LookupInner() {
     try {
       const hits = await lookupRacePasses(clean);
       setResults(hits);
+      let didSave = false;
+      for (const hit of hits) {
+        if (!hit.is_masked && hit.registration_code) {
+          saveRacePass(hit);
+          didSave = true;
+        }
+      }
+      if (didSave) {
+        setSavedRefreshKey((k) => k + 1);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not look up race pass."
@@ -58,6 +71,15 @@ function LookupInner() {
           No runner login needed. Check GCash approval status, bib assignment, and your claiming QR code using your registration code, email, mobile number, or GCash reference number.
         </p>
       </div>
+
+      <SavedRacePassBanner
+        variant="lookup"
+        refreshKey={savedRefreshKey}
+        onSelectCode={(code) => {
+          setQuery(code);
+          runSearch(code);
+        }}
+      />
 
       <form
         onSubmit={handleSubmit}
