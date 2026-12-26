@@ -25,6 +25,7 @@ import {
 import { ComplimentaryKitsCard } from "@/components/ComplimentaryKitsCard";
 import { CrewScannerCard } from "@/components/CrewScannerCard";
 import { EventQrCard } from "@/components/EventQrCard";
+import { OrganizerVirtualTab } from "@/components/OrganizerVirtualTab";
 import { PhotoLinksManager } from "@/components/PhotoLinksManager";
 import { ReminderTemplatesCard } from "@/components/ReminderTemplatesCard";
 import { ResultsManager } from "@/components/ResultsManager";
@@ -81,9 +82,9 @@ export function OrganizerWorkspace({
   const [selectedEventId, setSelectedEventId] = useState<string>(
     initialEventId || events[0]?.id || ""
   );
-  const [tab, setTab] = useState<"registrations" | "scanner" | "stock">(
-    "registrations"
-  );
+  const [tab, setTab] = useState<
+    "registrations" | "scanner" | "stock" | "virtual"
+  >("registrations");
 
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [availability, setAvailability] = useState<EventAvailability>({
@@ -934,6 +935,21 @@ export function OrganizerWorkspace({
             <PackageCheck className="w-4 h-4" />
             Slots &amp; Shirt Stock
           </button>
+          {activeEvent.event_type === "virtual" && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "virtual"}
+              onClick={() => setTab("virtual")}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                tab === "virtual"
+                  ? "bg-indigo-700 text-white"
+                  : "text-indigo-700 hover:text-indigo-900"
+              }`}
+            >
+              Virtual Run
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1387,6 +1403,14 @@ export function OrganizerWorkspace({
             )}
           </div>
         </div>
+      )}
+
+      {tab === "virtual" && activeEvent.event_type === "virtual" && (
+        <OrganizerVirtualTab
+          event={activeEvent}
+          registrations={registrations}
+          onRefreshRegistrations={() => loadEventData()}
+        />
       )}
 
       {tab === "stock" && (

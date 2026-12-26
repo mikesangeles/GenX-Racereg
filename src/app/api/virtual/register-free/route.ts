@@ -1,0 +1,231 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+
+function generateCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "GENX-";
+  for (let i = 0; i < 6; i += 1) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return code;
+}
+
+export async function POST(req: NextRequest) {
+  const admin = createAdminSupabaseClient();
+  if (!admin) {
+    return NextResponse.json(
+      { error: "Supabase service role is not configured." },
+      { status: 503 }
+    );
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    event_id?: string;
+    category_id?: string;
+    shirt_size_id?: string;
+    full_name?: string;
+    email?: string;
+    phone?: string;
+    gender?: string;
+    birthdate?: string;
+    club_name?: string;
+    emergency_contact_name?: string;
+    emergency_contact_phone?: string;
+    medal_interest_waitlist?: boolean;
+    waiver_accepted?: boolean;
+    waiver_accepted_at?: string;
+  } | null;
+
+  if (!body?.event_id || !body?.category_id || !body?.shirt_size_id) {
+    return NextResponse.json(
+      { error: "Event, category, and shirt size are required." },
+      { status: 400 }
+    );
+  }
+  if (!body.waiver_accepted) {
+    return NextResponse.json(
+      { error: "Digital waiver acceptance is required." },
+      { status: 400 }
+    );
+  }
+  if (
+    !body.full_name?.trim() ||
+    !body.email?.trim() ||
+    !body.phone?.trim() ||
+    !body.birthdate?.trim()
+  ) {
+    return NextResponse.json(
+      { error: "Name, email, mobile number, and birthdate are required." },
+      { status: 400 }
+    );
+  }
+
+  const { data: event, error: evErr } = await admin
+    .from("events")
+    .select(
+      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, gun_start_note, venue, city, organizer_name, organizer_contact"
+    )
+    .eq("id", body.event_id)
+    .maybeSingle();
+
+  if (evErr || !event) {
+    return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  }
+  if (event.status !== "published") {
+    return NextResponse.json(
+      { error: "Registration for this event is currently closed." },
+      { status: 409 }
+    );
+  }
+  if (event.event_type !== "virtual" || event.allow_free_digital_tier === false) {
+    return NextResponse.json(
+      { error: "Free Digital entry is not enabled for this event." },
+      { status: 400 }
+    );
+  }
+
+  const { data: cat } = await admin
+    .from("race_categories")
+    .select("id, name, distance_label, slot_cap")
+    .eq("id", body.category_id)
+    .eq("event_id", event.id)
+    .maybeSingle();
+
+  if (!cat) {
+    return NextResponse.json(
+      { error: "Selected category is invalid." },
+      { status: 400 }
+    );
+  }
+
+  const { count: usedSlots } = await admin
+    .from("registrations")
+    .select("id", { count: "exact", head: true })
+    .eq("category_id", cat.id)
+    .in("status", ["pending", "approved"]);
+
+  if ((usedSlots ?? 0) >= cat.slot_cap) {
+    return NextResponse.json(
+      { error: `${cat.name} is already full.` },
+      { status: 409 }
+    );
+  }
+
+  const { data: shirt } = await admin
+    .from("shirt_sizes")
+    .select("id, size_code, size_label")
+    .eq("id", body.shirt_size_id)
+    .eq("event_id", event.id)
+    .maybeSingle();
+
+  if (!shirt) {
+    return NextResponse.json(
+      { error: "Selected shirt size is invalid." },
+      { status: 400 }
+    );
+  }
+
+  let regCode = generateCode();
+  for (let i = 0; i < 15; i += 1) {
+    const { data: exists } = await admin
+      .from("registrations")
+      .select("id")
+      .eq("registration_code", regCode)
+      .maybeSingle();
+    if (!exists) break;
+    regCode = generateCode();
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: inserted, error: insErr } = await admin
+    .from("registrations")
+    .insert({
+      event_id: event.id,
+      category_id: cat.id,
+      shirt_size_id: shirt.id,
+      registration_code: regCode,
+      full_name: body.full_name.trim(),
+      email: body.email.trim().toLowerCase(),
+      phone: body.phone.trim(),
+      gender: (body.gender || "Prefer not to say").trim(),
+      birthdate: body.birthdate.trim(),
+      club_name: (body.club_name || "").trim(),
+      emergency_contact_name: (body.emergency_contact_name || body.full_name).trim(),
+      emergency_contact_phone: (body.emergency_contact_phone || body.phone).trim(),
+      pricing_tier: "regular",
+      race_fee_php: 0,
+      admin_fee_php: 0,
+      shipping_fee_php: 0,
+      claiming_method: "pickup",
+      shipping_address: "",
+      discount_type: "none",
+      discount_id_number: "",
+      discount_id_url: "",
+      discount_amount_php: 0,
+      promo_free_slot: false,
+      total_fee_php: 0,
+      gcash_ref_no: "FREE-DIGITAL",
+      receipt_url: "",
+      waiver_accepted: true,
+      waiver_accepted_at: body.waiver_accepted_at || nowIso,
+      status: "approved",
+      approved_at: nowIso,
+      reward_tier: "digital_free",
+      medal_interest_waitlist: Boolean(body.medal_interest_waitlist),
+      fulfillment_status: "none"
+    })
+    .select("*")
+    .single();
+
+  if (insErr || !inserted) {
+    return NextResponse.json(
+      { error: insErr?.message || "Could not complete free registration." },
+      { status: 400 }
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    pass: {
+      is_masked: false,
+      id: inserted.id,
+      registration_code: inserted.registration_code,
+      event_slug: event.slug,
+      event_title: event.title,
+      event_type: "virtual",
+      event_date: event.event_date,
+      gun_start_note: event.gun_start_note,
+      venue: event.venue,
+      city: event.city,
+      organizer_name: event.organizer_name,
+      organizer_contact: event.organizer_contact,
+      category_name: cat.name,
+      distance_label: cat.distance_label,
+      shirt_size_code: shirt.size_code,
+      shirt_size_label: shirt.size_label,
+      bib_number: inserted.bib_number,
+      full_name: inserted.full_name,
+      email: inserted.email,
+      phone: inserted.phone,
+      pricing_tier: inserted.pricing_tier,
+      race_fee_php: 0,
+      admin_fee_php: 0,
+      shipping_fee_php: 0,
+      total_fee_php: 0,
+      gcash_ref_no: "FREE-DIGITAL",
+      waiver_accepted_at: inserted.waiver_accepted_at,
+      status: "approved",
+      rejection_reason: null,
+      kit_claimed: false,
+      kit_claimed_at: null,
+      reward_tier: "digital_free",
+      medal_interest_waitlist: Boolean(inserted.medal_interest_waitlist),
+      verified_km: 0,
+      virtual_finisher_verified: false,
+      fulfillment_status: "none",
+      created_at: inserted.created_at
+    }
+  });
+}

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSignedReceiptUrl } from "@/lib/data-service";
+import { createSignedPrivateUrl } from "@/lib/data-service";
 
 interface SignedPrivateImageProps {
   urlOrPath: string;
   alt: string;
+  bucket?: "race-receipts" | "virtual-proofs";
   imgClassName?: string;
   loadingClassName?: string;
   fallbackText?: string;
@@ -17,6 +18,7 @@ interface SignedPrivateImageProps {
 export function SignedPrivateImage({
   urlOrPath,
   alt,
+  bucket = "race-receipts",
   imgClassName = "",
   loadingClassName = "w-full min-h-[240px] rounded-lg bg-paper-200 animate-pulse",
   fallbackText = "Could not load private image.",
@@ -39,7 +41,7 @@ export function SignedPrivateImage({
 
     setLoading(true);
     setFailed(false);
-    createSignedReceiptUrl(urlOrPath, 300)
+    createSignedPrivateUrl(bucket, urlOrPath, 300)
       .then((url) => {
         if (active) setSignedUrl(url);
       })

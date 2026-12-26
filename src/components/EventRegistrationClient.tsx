@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { buildDefaultWaiver } from "@/lib/waiver";
+import { VirtualFreeSignupCard } from "@/components/VirtualFreeSignupCard";
 import {
   getEventAvailability,
   getExtraApparelAvailability,
@@ -988,15 +989,13 @@ export function EventRegistrationClient({
             />
 
             {event.event_type === "virtual" && (
-              <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 text-sm text-indigo-950 flex items-center gap-2.5">
-                <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wide shrink-0">
-                  Virtual Run
-                </span>
-                <span>
-                  Run anywhere at your own pace during the event window. Race
-                  kits are fulfilled via delivery or designated pickup.
-                </span>
-              </div>
+              <VirtualFreeSignupCard
+                event={event}
+                onRegistered={(pass) => {
+                  setCreatedPasses([pass]);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
             )}
 
             {event.status === "draft" ? (

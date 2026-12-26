@@ -1,0 +1,710 @@
+"use client";
+
+import {
+  CheckCircle2,
+  Clock,
+  Lock,
+  Package,
+  ShoppingBag,
+  Trophy,
+  Upload,
+  XCircle
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { formatPhp, formatTimestamp } from "@/lib/format";
+import type { RacePassRecord, VirtualRunLogRecord } from "@/lib/types";
+import {
+  ALLOWED_VIRTUAL_APPS,
+  FULFILLMENT_STATUS_LABELS,
+  SHIPPING_REGIONS,
+  computeGraceDeadlineIso,
+  formatPace,
+  formatSecondsToHms,
+  getShippingRateForRegion,
+  isPastGraceWindow,
+  parseTargetKm
+} from "@/lib/virtual";
+import { VirtualFinisherCard } from "./VirtualFinisherCard";
+
+interface VirtualRunnerPortalProps {
+  pass: RacePassRecord;
+}
+
+export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
+  const targetKm = parseTargetKm(pass.distance_label, pass.category_name);
+  const [logs, setLogs] = useState<VirtualRunLogRecord[]>([]);
+  const [verifiedKm, setVerifiedKm] = useState(Number(pass.verified_km ?? 0));
+  const [finisherVerified, setFinisherVerified] = useState(
+    Boolean(pass.virtual_finisher_verified)
+  );
+  const [loadingLogs, setLoadingLogs] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  // Run log submission form
+  const [runDate, setRunDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [distanceKm, setDistanceKm] = useState("");
+  const [elapsedHms, setElapsedHms] = useState("");
+  const [sourceApp, setSourceApp] = useState<string>("Strava");
+  const [activityUrl, setActivityUrl] = useState("");
+  const [isTreadmill, setIsTreadmill] = useState(false);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [submittingLog, setSubmittingLog] = useState(false);
+
+  // Self-serve upgrade form
+  const [upgradeTier, setUpgradeTier] = useState<"medal_only" | "medal_shirt">(
+    "medal_only"
+  );
+  const [upgradeRegion, setUpgradeRegion] = useState<string>(
+    pass.shipping_region || "NCR"
+  );
+  const [upgradeAddress, setUpgradeAddress] = useState(
+    pass.shipping_address || ""
+  );
+  const [engravingName, setEngravingName] = useState(pass.engraving_name || "");
+  const [shirtSize, setShirtSize] = useState(
+    pass.finisher_shirt_size || pass.shirt_size_code || "M"
+  );
+  const [upgradeGcashRef, setUpgradeGcashRef] = useState("");
+  const [upgradeReceipt, setUpgradeReceipt] = useState<File | null>(null);
+  const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
+  const [localFulfillment, setLocalFulfillment] = useState(
+    pass.fulfillment_status || "none"
+  );
+  const [localRewardTier, setLocalRewardTier] = useState(
+    pass.reward_tier || "standard"
+  );
+
+  const loadLogs = useCallback(async () => {
+    setLoadingLogs(true);
+    try {
+      const res = await fetch(
+        `/api/virtual/logs?code=${encodeURIComponent(pass.registration_code)}`,
+        { cache: "no-store" }
+      );
+      const json = (await res.json()) as {
+        ok?: boolean;
+        verified_km?: number;
+        virtual_finisher_verified?: boolean;
+        logs?: VirtualRunLogRecord[];
+      };
+      if (res.ok && json.ok) {
+        setLogs(json.logs ?? []);
+        if (typeof json.verified_km === "number") {
+          setVerifiedKm(json.verified_km);
+        }
+        if (typeof json.virtual_finisher_verified === "boolean") {
+          setFinisherVerified(json.virtual_finisher_verified);
+        }
+      }
+    } catch {
+      // Keep UI usable
+    } finally {
+      setLoadingLogs(false);
+    }
+  }, [pass.registration_code]);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  const progressPct = Math.min(100, Math.round((verifiedKm / targetKm) * 100));
+  const remainingKm = Math.max(0, targetKm - verifiedKm);
+  const pastGrace = isPastGraceWindow(
+    pass.challenge_end_date,
+    pass.submission_grace_days
+  );
+  const graceDeadline = computeGraceDeadlineIso(
+    pass.challenge_end_date,
+    pass.submission_grace_days
+  );
+  const canUpgrade =
+    localRewardTier === "digital_free" &&
+    (!pass.upgrade_preorder_close_at ||
+      Date.now() <= Date.parse(pass.upgrade_preorder_close_at));
+  const canEngrave =
+    !pass.engraving_cutoff_at ||
+    Date.now() <= Date.parse(pass.engraving_cutoff_at);
+
+  const medalPrice = Math.max(0, Number(pass.medal_only_price_php ?? 499));
+  const medalShirtPrice = Math.max(0, Number(pass.medal_shirt_price_php ?? 799));
+  const upgradeItemFee =
+    upgradeTier === "medal_shirt" ? medalShirtPrice : medalPrice;
+  const upgradeShippingFee = getShippingRateForRegion(
+    pass.shipping_rates_json,
+    upgradeRegion
+  );
+  const upgradeTotalFee = upgradeItemFee + upgradeShippingFee;
+
+  const hasPendingLog = logs.some((l) => l.status === "pending");
+  const statusBadgeLabel = finisherVerified
+    ? "Finisher Verified"
+    : hasPendingLog
+      ? "Pending Review"
+      : "In Progress";
+
+  const handleSubmitRunLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    if (!proofFile) {
+      setError("Please attach a proof screenshot.");
+      return;
+    }
+
+    setSubmittingLog(true);
+    try {
+      const fd = new FormData();
+      fd.set("registration_code", pass.registration_code);
+      fd.set("run_date", runDate);
+      fd.set("distance_km", distanceKm);
+      fd.set("elapsed_hms", elapsedHms);
+      fd.set("source_app", sourceApp);
+      fd.set("activity_url", activityUrl);
+      fd.set("is_treadmill", String(isTreadmill));
+      fd.set("proof", proofFile);
+
+      const res = await fetch("/api/virtual/logs", {
+        method: "POST",
+        body: fd
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not submit run log.");
+      }
+
+      setDistanceKm("");
+      setElapsedHms("");
+      setActivityUrl("");
+      setProofFile(null);
+      setIsTreadmill(false);
+      setSuccess("Run log uploaded securely! Waiting for organizer verification.");
+      await loadLogs();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setSubmittingLog(false);
+    }
+  };
+
+  const handleSubmitUpgrade = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    if (!upgradeReceipt) {
+      setError("Please upload your GCash payment receipt screenshot.");
+      return;
+    }
+
+    setSubmittingUpgrade(true);
+    try {
+      const fd = new FormData();
+      fd.set("registration_code", pass.registration_code);
+      fd.set("reward_tier", upgradeTier);
+      fd.set("shipping_region", upgradeRegion);
+      fd.set("shipping_address", upgradeAddress);
+      fd.set("engraving_name", canEngrave ? engravingName : "");
+      fd.set("finisher_shirt_size", shirtSize);
+      fd.set("gcash_ref_no", upgradeGcashRef);
+      fd.set("receipt", upgradeReceipt);
+
+      const res = await fetch("/api/virtual/upgrade", {
+        method: "POST",
+        body: fd
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not submit upgrade.");
+      }
+
+      setLocalRewardTier(upgradeTier);
+      setLocalFulfillment("awaiting_upgrade_payment");
+      setSuccess(
+        "Upgrade request submitted! Organizer will verify your GCash payment shortly."
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upgrade failed.");
+    } finally {
+      setSubmittingUpgrade(false);
+    }
+  };
+
+  return (
+    <section className="px-5 pb-6 sm:px-7 sm:pb-7 space-y-5 border-t border-paper-200 pt-5">
+      {/* Progress Tracker */}
+      <div className="rounded-2xl bg-paper-50 border border-paper-200 p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-700">
+              Virtual Challenge Progress
+            </p>
+            <h3 className="font-display font-bold text-2xl text-slate-900 tabular-nums">
+              {verifiedKm.toFixed(2)} / {targetKm} km{" "}
+              <span className="text-sm font-semibold text-slate-500">
+                ({progressPct}%)
+              </span>
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                finisherVerified
+                  ? "bg-emerald-100 text-emerald-900 border border-emerald-200"
+                  : hasPendingLog
+                    ? "bg-amber-100 text-amber-900 border border-amber-200"
+                    : "bg-indigo-100 text-indigo-900 border border-indigo-200"
+              }`}
+            >
+              {finisherVerified ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <Clock className="w-3.5 h-3.5" />
+              )}
+              {statusBadgeLabel}
+            </span>
+            <Link
+              href={`/r/${pass.event_slug}/leaderboard`}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-paper-200 text-slate-800 hover:bg-paper-100"
+            >
+              <Trophy className="w-3.5 h-3.5 text-track-700" />
+              Leaderboard
+            </Link>
+          </div>
+        </div>
+
+        <div className="h-3 rounded-full bg-paper-200 overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              finisherVerified ? "bg-emerald-600" : "bg-track-600"
+            }`}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <p className="text-xs text-slate-600 tabular-nums">
+          {finisherVerified
+            ? "Target reached and verified! Your digital finisher rewards are unlocked below."
+            : `${remainingKm.toFixed(2)} km remaining to complete your ${pass.category_name}.`}
+          {graceDeadline && (
+            <>
+              {" "}
+              · Proof upload deadline: {formatTimestamp(graceDeadline)}
+            </>
+          )}
+        </p>
+      </div>
+
+      {/* Fulfillment / Tracking Banner */}
+      {(localFulfillment !== "none" || pass.tracking_number) && (
+        <div className="rounded-xl bg-sky-50 border border-sky-200 p-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Package className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-sky-800">
+                Finisher Kit Fulfillment
+              </p>
+              <p className="text-sm font-bold text-slate-900">
+                {FULFILLMENT_STATUS_LABELS[localFulfillment] ?? localFulfillment}
+              </p>
+              {pass.tracking_number && (
+                <p className="text-xs text-slate-700 mt-0.5 tabular-nums">
+                  {pass.courier ? `${pass.courier} · ` : ""}Tracking #:{" "}
+                  <strong>{pass.tracking_number}</strong>
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Digital Finisher Rewards */}
+      {finisherVerified && (
+        <VirtualFinisherCard
+          pass={pass}
+          verifiedKm={verifiedKm}
+          targetKm={targetKm}
+        />
+      )}
+
+      {error && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+          {error}
+        </div>
+      )}
+      {success && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+          {success}
+        </div>
+      )}
+
+      {/* Submit Run Log Form */}
+      <div className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="font-display font-bold text-xl text-slate-900">
+              Submit Run Log
+            </h4>
+            <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+              <Lock className="w-3.5 h-3.5" />
+              Proof screenshots are stored privately — visible only to you and the event organizer.
+            </p>
+          </div>
+        </div>
+
+        {pastGrace ? (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-sm font-semibold text-amber-900">
+            The run submission window (including grace days) has closed for this challenge.
+          </div>
+        ) : (
+          <form onSubmit={handleSubmitRunLog} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Run Date *
+              </label>
+              <input
+                type="date"
+                required
+                value={runDate}
+                onChange={(e) => setRunDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Distance (km) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.1"
+                required
+                placeholder="e.g. 5.25"
+                value={distanceKm}
+                onChange={(e) => setDistanceKm(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Elapsed Time (HH:MM:SS) *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="00:32:15"
+                value={elapsedHms}
+                onChange={(e) => setElapsedHms(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tracking App *
+              </label>
+              <select
+                value={sourceApp}
+                onChange={(e) => setSourceApp(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              >
+                {ALLOWED_VIRTUAL_APPS.map((app) => (
+                  <option key={app} value={app}>
+                    {app}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Activity URL (optional — Strava / Garmin link)
+              </label>
+              <input
+                type="url"
+                placeholder="https://www.strava.com/activities/..."
+                value={activityUrl}
+                onChange={(e) => setActivityUrl(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+
+            <label className="sm:col-span-2 flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isTreadmill}
+                onChange={(e) => setIsTreadmill(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-track-600"
+              />
+              This was a treadmill run
+            </label>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Proof Screenshot * (private upload)
+              </label>
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-track-500 bg-paper-50 cursor-pointer text-xs font-bold text-slate-700">
+                <Upload className="w-4 h-4 text-track-700" />
+                {proofFile ? proofFile.name : "Tap to attach run screenshot (JPG/PNG)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            </div>
+
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                disabled={submittingLog}
+                className="w-full py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white font-bold text-sm transition-colors disabled:opacity-50"
+              >
+                {submittingLog ? "Uploading proof..." : "Submit Run Log for Review"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Submitted logs list */}
+        <div className="pt-3 border-t border-paper-200 space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Your Submitted Runs ({logs.length})
+          </p>
+          {loadingLogs ? (
+            <p className="text-xs text-slate-500">Loading submitted logs...</p>
+          ) : logs.length === 0 ? (
+            <p className="text-xs text-slate-500">No runs submitted yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {logs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-xl bg-paper-50 border border-paper-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-slate-900 tabular-nums">
+                      {log.run_date} · {Number(log.distance_km).toFixed(2)} km ·{" "}
+                      {formatSecondsToHms(log.elapsed_seconds)} ({formatPace(Number(log.pace_seconds_per_km))})
+                    </p>
+                    <p className="text-slate-500">
+                      {log.source_app}
+                      {log.is_treadmill ? " · Treadmill" : ""}
+                    </p>
+                    {log.status === "rejected" && log.rejection_reason && (
+                      <p className="text-rose-700 font-semibold mt-0.5">
+                        Reason: {log.rejection_reason}
+                      </p>
+                    )}
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold capitalize ${
+                      log.status === "approved"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : log.status === "rejected"
+                          ? "bg-rose-100 text-rose-800"
+                          : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {log.status === "approved" ? (
+                      <CheckCircle2 className="w-3 h-3" />
+                    ) : log.status === "rejected" ? (
+                      <XCircle className="w-3 h-3" />
+                    ) : (
+                      <Clock className="w-3 h-3" />
+                    )}
+                    {log.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Self-Serve Upgrade to Finisher Kit Card */}
+      {canUpgrade && (
+        <form
+          onSubmit={handleSubmitUpgrade}
+          className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <ShoppingBag className="w-5 h-5 text-indigo-700 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="font-display font-bold text-xl text-indigo-950">
+                Upgrade to Physical Finisher Kit
+              </h4>
+              <p className="text-xs text-indigo-900">
+                Lock in your physical finisher medal (or medal + shirt bundle) before pre-order closes.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label
+              className={`rounded-xl border p-3 cursor-pointer text-xs ${
+                upgradeTier === "medal_only"
+                  ? "bg-white border-indigo-600 ring-1 ring-indigo-600"
+                  : "bg-white/70 border-indigo-200"
+              }`}
+            >
+              <input
+                type="radio"
+                name="upgrade_tier"
+                checked={upgradeTier === "medal_only"}
+                onChange={() => setUpgradeTier("medal_only")}
+                className="sr-only"
+              />
+              <span className="block font-bold text-slate-900">Medal Only</span>
+              <span className="block text-indigo-800 font-extrabold text-sm mt-0.5 tabular-nums">
+                {formatPhp(medalPrice)} + shipping
+              </span>
+            </label>
+            <label
+              className={`rounded-xl border p-3 cursor-pointer text-xs ${
+                upgradeTier === "medal_shirt"
+                  ? "bg-white border-indigo-600 ring-1 ring-indigo-600"
+                  : "bg-white/70 border-indigo-200"
+              }`}
+            >
+              <input
+                type="radio"
+                name="upgrade_tier"
+                checked={upgradeTier === "medal_shirt"}
+                onChange={() => setUpgradeTier("medal_shirt")}
+                className="sr-only"
+              />
+              <span className="block font-bold text-slate-900">
+                Medal + Finisher Shirt
+              </span>
+              <span className="block text-indigo-800 font-extrabold text-sm mt-0.5 tabular-nums">
+                {formatPhp(medalShirtPrice)} + shipping
+              </span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {upgradeTier === "medal_shirt" && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Finisher Shirt Size
+                </label>
+                <select
+                  value={shirtSize}
+                  onChange={(e) => setShirtSize(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  {["XS", "S", "M", "L", "XL", "2XL"].map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {canEngrave && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Medal Engraving Name (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={32}
+                  placeholder="e.g. JUAN D. CRUZ"
+                  value={engravingName}
+                  onChange={(e) => setEngravingName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                />
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Shipping Region *
+              </label>
+              <select
+                value={upgradeRegion}
+                onChange={(e) => setUpgradeRegion(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              >
+                {SHIPPING_REGIONS.map((region) => (
+                  <option key={region} value={region}>
+                    {region} (+
+                    {formatPhp(
+                      getShippingRateForRegion(pass.shipping_rates_json, region)
+                    )}
+                    )
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Full Shipping Address (Province, City, Brgy, Street, Postal) *
+              </label>
+              <textarea
+                required
+                rows={2}
+                value={upgradeAddress}
+                onChange={(e) => setUpgradeAddress(e.target.value)}
+                placeholder="House #, Street, Barangay, City/Municipality, Province, Postal Code"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                GCash Reference # *
+              </label>
+              <input
+                type="text"
+                required
+                value={upgradeGcashRef}
+                onChange={(e) => setUpgradeGcashRef(e.target.value)}
+                placeholder="13-digit GCash Ref #"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                GCash Receipt Screenshot *
+              </label>
+              <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-indigo-400 bg-white cursor-pointer text-xs font-bold text-indigo-900">
+                <Upload className="w-3.5 h-3.5" />
+                {upgradeReceipt ? upgradeReceipt.name : "Upload receipt"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) =>
+                    setUpgradeReceipt(e.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200">
+            <p className="text-sm font-bold text-indigo-950 tabular-nums">
+              Total: {formatPhp(upgradeTotalFee)}{" "}
+              <span className="text-xs font-normal text-indigo-800">
+                ({formatPhp(upgradeItemFee)} + {formatPhp(upgradeShippingFee)}{" "}
+                {upgradeRegion} shipping)
+              </span>
+            </p>
+            <button
+              type="submit"
+              disabled={submittingUpgrade}
+              className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-sm transition-colors disabled:opacity-50"
+            >
+              {submittingUpgrade ? "Submitting..." : "Submit Upgrade Request"}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,352 @@
+"use client";
+
+import { CheckCircle2, Trophy } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { formatEventDate } from "@/lib/format";
+import type { EventWithConfig, RacePassRecord } from "@/lib/types";
+import { ALLOWED_VIRTUAL_APPS } from "@/lib/virtual";
+import { buildDefaultWaiver } from "@/lib/waiver";
+
+interface VirtualFreeSignupCardProps {
+  event: EventWithConfig;
+  onRegistered: (pass: RacePassRecord) => void;
+}
+
+export function VirtualFreeSignupCard({
+  event,
+  onRegistered
+}: VirtualFreeSignupCardProps) {
+  const [open, setOpen] = useState(false);
+  const [categoryId, setCategoryId] = useState(event.categories[0]?.id ?? "");
+  const [shirtSizeId, setShirtSizeId] = useState(event.shirt_sizes[0]?.id ?? "");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [gender, setGender] = useState("");
+  const [birthdate, setBirthdate] = useState("");
+  const [clubName, setClubName] = useState("");
+  const [waitlist, setWaitlist] = useState(true);
+  const [waiverOk, setWaiverOk] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const graceDays = event.submission_grace_days ?? 3;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!waiverOk) {
+      setError("Please accept the event waiver and privacy notice.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/virtual/register-free", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event_id: event.id,
+          category_id: categoryId,
+          shirt_size_id: shirtSizeId,
+          full_name: fullName,
+          email,
+          phone,
+          gender: gender || "Prefer not to say",
+          birthdate,
+          club_name: clubName,
+          medal_interest_waitlist: waitlist,
+          waiver_accepted: true,
+          waiver_accepted_at: new Date().toISOString()
+        })
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        pass?: RacePassRecord;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.pass) {
+        throw new Error(json.error || "Could not complete free registration.");
+      }
+      onRegistered(json.pass);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Virtual Run Info Banner */}
+      <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 sm:p-5 text-sm text-indigo-950 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wide shrink-0">
+              Virtual Run
+            </span>
+            <span className="font-bold text-indigo-950">
+              {event.virtual_mode === "single"
+                ? "Single-Run Mode"
+                : event.virtual_mode === "both"
+                  ? "Single or Cumulative Mode"
+                  : "Cumulative KM Mode"}
+            </span>
+          </div>
+          <Link
+            href={`/r/${event.slug}/leaderboard`}
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-indigo-200 text-indigo-800 hover:bg-indigo-100 text-xs font-bold"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            View Leaderboard
+          </Link>
+        </div>
+
+        <p className="text-xs sm:text-sm text-indigo-900">
+          {event.challenge_start_date && event.challenge_end_date ? (
+            <>
+              Challenge Window:{" "}
+              <strong>{formatEventDate(event.challenge_start_date)}</strong> to{" "}
+              <strong>{formatEventDate(event.challenge_end_date)}</strong> (+
+              {graceDays} grace {graceDays === 1 ? "day" : "days"} for final run
+              proof uploads).
+            </>
+          ) : (
+            <>
+              Run anywhere at your own pace during the event window (+
+              {graceDays} grace {graceDays === 1 ? "day" : "days"} for final run
+              proof uploads).
+            </>
+          )}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mr-1">
+            Allowed Apps:
+          </span>
+          {ALLOWED_VIRTUAL_APPS.map((app) => (
+            <span
+              key={app}
+              className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[11px] font-semibold text-indigo-900"
+            >
+              {app}
+            </span>
+          ))}
+        </div>
+
+        {event.no_completion_no_reward !== false && (
+          <p className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5">
+            No Completion, No Reward — physical finisher kits and digital certificates are awarded only once verified KM meets your target distance.
+          </p>
+        )}
+      </div>
+
+      {/* Free Digital Entry (₱0) Auto-Approved Option */}
+      {event.allow_free_digital_tier !== false && event.status === "published" && (
+        <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                Free Digital Entry · ₱0
+              </p>
+              <h3 className="font-display font-bold text-xl text-slate-900">
+                Join Free — No GCash Needed Today
+              </h3>
+              <p className="text-xs text-slate-700 mt-0.5">
+                Auto-approved instantly! Get your registration code, log runs in <strong>/pass</strong>, unlock your E-Certificate, and optionally upgrade to a physical Finisher Medal later.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shrink-0 transition-colors"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              {open ? "Hide Free Form" : "Register Free (₱0)"}
+            </button>
+          </div>
+
+          {open && (
+            <form
+              onSubmit={handleSubmit}
+              className="pt-3 border-t border-emerald-200 grid grid-cols-1 sm:grid-cols-2 gap-3"
+            >
+              {error && (
+                <div className="sm:col-span-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-800">
+                  {error}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Target Distance *
+                </label>
+                <select
+                  required
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  {event.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.distance_label})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Preferred Shirt Size *
+                </label>
+                <select
+                  required
+                  value={shirtSizeId}
+                  onChange={(e) => setShirtSizeId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  {event.shirt_sizes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.size_code}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Juan Dela Cruz"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="juan@example.com"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Mobile Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0917 000 0000"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Gender *
+                </label>
+                <select
+                  required
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  <option value="">Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Birthdate *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={birthdate}
+                  onChange={(e) => setBirthdate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Club / Team (optional)
+                </label>
+                <input
+                  type="text"
+                  value={clubName}
+                  onChange={(e) => setClubName(e.target.value)}
+                  placeholder="Club or barkada name"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                />
+              </div>
+
+              <label className="sm:col-span-2 flex items-start gap-2.5 rounded-xl bg-white border border-emerald-200 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={waitlist}
+                  onChange={(e) => setWaitlist(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                />
+                <span className="text-xs text-slate-800">
+                  <strong>Notify me when the Finisher Medal pre-order opens</strong>{" "}
+                  (Interested in the physical Finisher Medal — no commitment today).
+                </span>
+              </label>
+
+              <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={waiverOk}
+                  onChange={(e) => setWaiverOk(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                />
+                <span>
+                  I accept the{" "}
+                  <strong>{event.title}</strong> waiver &amp; RA 10173 Data
+                  Privacy notice.{" "}
+                  <span className="text-slate-500">
+                    ({(event.waiver_text || buildDefaultWaiver(event.title, "virtual")).slice(0, 90)}...)
+                  </span>
+                </span>
+              </label>
+
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition-colors disabled:opacity-50"
+                >
+                  {submitting
+                    ? "Completing Free Registration..."
+                    : "Complete Free Digital Registration (₱0)"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <p className="text-[11px] text-emerald-900">
+            Want to pre-order your physical Medal or Medal + Shirt kit right now? Use the paid registration form below.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
