@@ -33,6 +33,7 @@ import {
   buildEventEarningsCsv,
   buildOrganizerInvoiceText,
   formatEventDate,
+  formatEventDateRange,
   formatPhp,
   formatTimestamp
 } from "@/lib/format";
@@ -569,7 +570,7 @@ export function SuperAdminWorkspace({
                           </span>
                         </div>
                         <p className="text-sm text-slate-600">
-                          {ev.organizer_name} · {formatEventDate(ev.event_date)} ·{" "}
+                          {ev.organizer_name} · {formatEventDateRange(ev)} ·{" "}
                           {ev.city}
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
@@ -601,8 +602,16 @@ export function SuperAdminWorkspace({
                       <div className="flex flex-wrap items-center gap-4 tabular-nums">
                         <div className="rounded-xl bg-paper-50 border border-paper-200 px-3.5 py-2.5 text-sm">
                           <p className="text-xs text-slate-500">
-                            {bill.approved_count} approved ×{" "}
-                            {formatPhp(bill.admin_fee_php)}
+                            {ev.event_type === "virtual" &&
+                            ev.categories.length > 0 &&
+                            ev.categories.every(
+                              (c) =>
+                                c.early_bird_fee_php === 0 &&
+                                c.regular_fee_php === 0
+                            ) &&
+                            bill.admin_fee_php === 0
+                              ? "Free Digital (exempt from ₱30 fee)"
+                              : `${bill.approved_count} approved × ${formatPhp(bill.admin_fee_php)}`}
                           </p>
                           <p className="font-bold text-slate-900">
                             Fee Due: {formatPhp(bill.total_fee_due_php)}

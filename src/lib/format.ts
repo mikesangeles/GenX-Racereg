@@ -28,6 +28,46 @@ export function formatEventDate(iso: string): string {
   }).format(date);
 }
 
+export function formatEventDateRange(event: {
+  event_type?: string;
+  event_date: string;
+  challenge_start_date?: string | null;
+  challenge_end_date?: string | null;
+}): string {
+  if (
+    event.event_type === "virtual" &&
+    event.challenge_start_date &&
+    event.challenge_end_date
+  ) {
+    const start = new Date(event.challenge_start_date);
+    const end = new Date(event.challenge_end_date);
+    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+      const startYear = new Intl.DateTimeFormat("en-PH", {
+        timeZone: "Asia/Manila",
+        year: "numeric"
+      }).format(start);
+      const endYear = new Intl.DateTimeFormat("en-PH", {
+        timeZone: "Asia/Manila",
+        year: "numeric"
+      }).format(end);
+      const startLabel = new Intl.DateTimeFormat("en-PH", {
+        timeZone: "Asia/Manila",
+        month: "short",
+        day: "numeric",
+        ...(startYear !== endYear ? { year: "numeric" } : {})
+      }).format(start);
+      const endLabel = new Intl.DateTimeFormat("en-PH", {
+        timeZone: "Asia/Manila",
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+      }).format(end);
+      return `${startLabel} – ${endLabel}`;
+    }
+  }
+  return formatEventDate(event.event_date);
+}
+
 export function formatTimestamp(iso: string | null | undefined): string {
   if (!iso) {
     return "N/A";

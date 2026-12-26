@@ -2,7 +2,7 @@
 
 import { Check, Copy, MessageCircle } from "lucide-react";
 import { useMemo, useState } from "react";
-import { formatEventDate } from "@/lib/format";
+import { formatEventDateRange } from "@/lib/format";
 import type { EventWithConfig, RegistrationRecord } from "@/lib/types";
 
 interface ReminderTemplatesCardProps {
@@ -29,10 +29,31 @@ export function ReminderTemplatesCard({
   );
 
   const templates = useMemo(() => {
-    const dateText = formatEventDate(event.event_date);
+    const dateText = formatEventDateRange(event);
     const eventUrl = `${origin}/r/${event.slug}`;
     const passUrl = `${origin}/pass`;
     const resultsUrl = `${origin}/r/${event.slug}/results`;
+    const leaderboardUrl = `${origin}/r/${event.slug}/leaderboard`;
+
+    if (event.event_type === "virtual") {
+      return [
+        {
+          id: "kickoff",
+          title: "Challenge Window Kickoff",
+          body: `It's go time for ${event.title}! (${dateText})\n\nRun or walk anywhere at your own pace using Strava, Garmin, NRC, Apple Health, or treadmill.\n\nLog your runs & track progress in /pass:\n${passUrl}\n\nLive leaderboard:\n${leaderboardUrl}\n\nGood luck & run safe! — ${event.organizer_name}`
+        },
+        {
+          id: "proof-reminder",
+          title: "Run Proof Submission Reminder",
+          body: `Quick reminder for ${event.title} (${dateText})!\n\nDon't forget to upload your run screenshots inside your Race Pass portal so we can verify your kilometers and unlock your Digital Finisher Badge & E-Certificate.\n\nSubmit proof here:\n${passUrl}\n\nEvent page:\n${eventUrl}\n\nKeep moving! — ${event.organizer_name}`
+        },
+        {
+          id: "wrapup",
+          title: "Challenge Wrap-Up & E-Certificate",
+          body: `Congratulations to all finishers of ${event.title}!\n\nCheck the final leaderboard and download your Digital Finisher Badge / E-Certificate inside your Race Pass:\n${passUrl}\n\nLeaderboard:\n${leaderboardUrl}\n\nThank you for joining us! — ${event.organizer_name}`
+        }
+      ];
+    }
 
     return [
       {

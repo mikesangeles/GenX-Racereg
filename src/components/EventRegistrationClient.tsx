@@ -38,6 +38,7 @@ import {
 } from "@/lib/data-service";
 import {
   formatEventDate,
+  formatEventDateRange,
   formatPhp,
   formatTimestamp,
   getActiveCategoryPrice,
@@ -171,6 +172,7 @@ export function EventRegistrationClient({
   const [createdPasses, setCreatedPasses] = useState<RacePassRecord[] | null>(
     null
   );
+  const [freeFormOpen, setFreeFormOpen] = useState(false);
 
   const [lookupQuery, setLookupQuery] = useState("");
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -360,6 +362,18 @@ export function EventRegistrationClient({
   const totalFeePhp = totalRaceFeesPhp + totalAdminFeePhp + shippingFeePhp;
   const isFreeVirtualTotal =
     event.event_type === "virtual" && totalFeePhp === 0;
+  const hasApparel =
+    event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
+  const isAllFreeVirtual =
+    event.event_type === "virtual" &&
+    event.allow_free_digital_tier !== false &&
+    event.categories.length > 0 &&
+    event.categories.every(
+      (c) => getActiveCategoryPrice(c, event.early_bird_until).feePhp === 0
+    ) &&
+    (organizerAbsorbsFee || event.admin_fee_php <= 0);
+  const waiverStepNum = event.shipping_enabled ? 3 : 2;
+  const paymentStepNum = waiverStepNum + 1;
   const anyUploadingDiscount = runners.some((r) => r.uploading_discount);
 
   const runnersNeededForNextFree = event.bulk_promo_enabled
@@ -480,7 +494,7 @@ export function EventRegistrationClient({
         setSubmitError(`${label}Please choose an available race category.`);
         return;
       }
-      if (!r.shirt_size_id) {
+      if (hasApparel && !r.shirt_size_id) {
         setSubmitError(`${label}Please select an available singlet size.`);
         return;
       }
@@ -488,10 +502,12 @@ export function EventRegistrationClient({
         r.category_id,
         (catRequested.get(r.category_id) ?? 0) + 1
       );
-      shirtRequested.set(
-        r.shirt_size_id,
-        (shirtRequested.get(r.shirt_size_id) ?? 0) + 1
-      );
+      if (hasApparel && r.shirt_size_id) {
+        shirtRequested.set(
+          r.shirt_size_id,
+          (shirtRequested.get(r.shirt_size_id) ?? 0) + 1
+        );
+      }
 
       if (event.discount_enabled && r.discount_type !== "none") {
         if (!r.discount_id_number.trim()) {
@@ -520,14 +536,16 @@ export function EventRegistrationClient({
       }
     }
 
-    for (const [shirtId, count] of shirtRequested.entries()) {
-      const shirt = event.shirt_sizes.find((s) => s.id === shirtId);
-      const rem = shirtAvailMap.get(shirtId) ?? shirt?.stock_cap ?? 0;
-      if (count > rem) {
-        setSubmitError(
-          `Not enough stock remaining for singlet ${shirt?.size_code || "size"} (${rem} left).`
-        );
-        return;
+    if (hasApparel) {
+      for (const [shirtId, count] of shirtRequested.entries()) {
+        const shirt = event.shirt_sizes.find((s) => s.id === shirtId);
+        const rem = shirtAvailMap.get(shirtId) ?? shirt?.stock_cap ?? 0;
+        if (count > rem) {
+          setSubmitError(
+            `Not enough stock remaining for singlet ${shirt?.size_code || "size"} (${rem} left).`
+          );
+          return;
+        }
       }
     }
 
@@ -712,7 +730,7 @@ export function EventRegistrationClient({
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-slate-200">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-track-300 shrink-0" />
-                {formatEventDate(event.event_date)}
+                {formatEventDateRange(event)}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-track-300 shrink-0" />
@@ -755,14 +773,14 @@ export function EventRegistrationClient({
             <div
               role="tablist"
               aria-label="Event view"
-              className="inline-flex p-1 rounded-xl bg-abyss border border-petroleum-700 self-start sm:self-auto"
+              className="inline-flex p-1 rounded-xl bg-abyss border border-petroleum-700 self-start sm:self-auto shrink-0"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "register"}
                 onClick={() => setActiveTab("register")}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                className={`px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
                   activeTab === "register"
                     ? "bg-track-400 text-abyss"
                     : "text-slate-300 hover:text-white"
@@ -775,7 +793,7 @@ export function EventRegistrationClient({
                 role="tab"
                 aria-selected={activeTab === "lookup"}
                 onClick={() => setActiveTab("lookup")}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                className={`px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
                   activeTab === "lookup"
                     ? "bg-track-400 text-abyss"
                     : "text-slate-300 hover:text-white"
@@ -891,7 +909,7 @@ export function EventRegistrationClient({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-6">
             {event.description && (
               <p className="text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line">
                 {event.description}
@@ -999,6 +1017,8 @@ export function EventRegistrationClient({
             {event.event_type === "virtual" && (
               <VirtualFreeSignupCard
                 event={event}
+                defaultOpen={isAllFreeVirtual && event.status === "published"}
+                onOpenChange={setFreeFormOpen}
                 onRegistered={(pass) => {
                   setCreatedPasses([pass]);
                   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1020,6 +1040,8 @@ export function EventRegistrationClient({
               </div>
             ) : null}
 
+            {!(isAllFreeVirtual || freeFormOpen) && (
+            <form onSubmit={handleSubmit} className="space-y-6">
             {event.bulk_promo_enabled && (
               <div className="rounded-2xl bg-track-300/20 border border-track-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -1069,7 +1091,9 @@ export function EventRegistrationClient({
                         <h2 className="font-display font-bold text-2xl text-slate-900">
                           {runners.length > 1
                             ? `1.${idx + 1} ${runnerLabel}`
-                            : "1. Distance, Singlet & Runner Details"}
+                            : hasApparel
+                              ? "1. Distance, Singlet & Runner Details"
+                              : "1. Distance & Runner Details"}
                         </h2>
                         {pricing.isPromoFree && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold">
@@ -1726,7 +1750,7 @@ export function EventRegistrationClient({
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-track-700" />
                 <h2 className="font-display font-bold text-2xl text-slate-900">
-                  3. Digital Waiver &amp; Release
+                  {waiverStepNum}. Digital Waiver &amp; Release
                 </h2>
               </div>
 
@@ -1795,7 +1819,7 @@ export function EventRegistrationClient({
             {isFreeVirtualTotal ? (
               <section className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 sm:p-6 space-y-2">
                 <h2 className="font-display font-bold text-2xl text-emerald-900">
-                  4. No Payment Required — FREE (₱0)
+                  {paymentStepNum}. No Payment Required — FREE (₱0)
                 </h2>
                 <p className="text-sm text-emerald-900">
                   No GCash transfer or receipt screenshot is needed for this Free Digital virtual run entry. Scroll up to the green{" "}
@@ -1806,7 +1830,7 @@ export function EventRegistrationClient({
             <section className="rounded-2xl bg-white border border-paper-200 p-5 sm:p-6 space-y-5">
               <div>
                 <h2 className="font-display font-bold text-2xl text-slate-900">
-                  4. Direct GCash Payment (0% Gateway Fee)
+                  {paymentStepNum}. Direct GCash Payment (0% Gateway Fee)
                 </h2>
                 <p className="text-sm text-slate-600 mt-0.5">
                   Send the exact total directly to the race organizer&apos;s GCash account, then upload your receipt screenshot below.
@@ -2068,13 +2092,17 @@ export function EventRegistrationClient({
                 <p className="hidden sm:block text-xs text-slate-300 truncate">
                   {runners.length === 1
                     ? runnerPricing[0]?.cat
-                      ? `${runnerPricing[0].cat.name} · ${
-                          event.singlet_enabled === false &&
-                          event.finisher_shirt_enabled !== false
-                            ? "Finisher Shirt"
-                            : "Singlet"
-                        } ${runnerPricing[0]?.shirt?.size_code || "TBD"}`
-                      : "Select category & shirt size"
+                      ? hasApparel
+                        ? `${runnerPricing[0].cat.name} · ${
+                            event.singlet_enabled === false &&
+                            event.finisher_shirt_enabled !== false
+                              ? "Finisher Shirt"
+                              : "Singlet"
+                          } ${runnerPricing[0]?.shirt?.size_code || "TBD"}`
+                        : runnerPricing[0].cat.name
+                      : hasApparel
+                        ? "Select category & shirt size"
+                        : "Select category"
                     : `${runners.length} runners in group${
                         freeSlotsCount > 0
                           ? ` · ${freeSlotsCount} free +1 slot`
@@ -2134,6 +2162,8 @@ export function EventRegistrationClient({
               </button>
             </div>
           </form>
+            )}
+          </div>
         )}
       </div>
 

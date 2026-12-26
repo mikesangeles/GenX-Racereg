@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { listPublishedEvents } from "@/lib/data-service";
 import {
-  formatEventDate,
+  formatEventDateRange,
   formatPhp,
   getActiveCategoryPrice,
   isEarlyBirdActive
@@ -220,15 +220,29 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                 href={`/r/${ev.slug}`}
                 className="group rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm hover:border-track-600 transition-colors duration-150 flex flex-col"
               >
-                <div className="relative aspect-video w-full bg-petroleum-900 overflow-hidden">
+                <div
+                  className={`relative w-full bg-petroleum-900 overflow-hidden ${
+                    ev.event_type === "virtual" ? "aspect-[4/3]" : "aspect-video"
+                  }`}
+                >
+                  {ev.event_type === "virtual" && (
+                    <img
+                      src={ev.poster_url || "/images/event-tagaytay-sunrise.jpg"}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+                    />
+                  )}
                   <img
                     src={ev.poster_url || "/images/event-tagaytay-sunrise.jpg"}
                     alt={ev.title}
-                    className={`w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 ${
-                      isClosed ? "opacity-80" : ""
-                    }`}
+                    className={`relative w-full h-full group-hover:scale-[1.02] transition-transform duration-300 ${
+                      ev.event_type === "virtual"
+                        ? "object-contain"
+                        : "object-cover"
+                    } ${isClosed ? "opacity-80" : ""}`}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-abyss/90 via-abyss/20 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-abyss/85 via-abyss/15 to-transparent" />
                   {(ev.event_type === "virtual" ||
                     ev.has_results ||
                     (ev.photo_links?.length ?? 0) > 0) && (
@@ -273,7 +287,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                     </p>
                     <p className="text-sm font-medium text-slate-800 flex items-center gap-1.5">
                       <Calendar className="w-4 h-4 text-track-700 shrink-0" />
-                      {formatEventDate(ev.event_date)}
+                      {formatEventDateRange(ev)}
                     </p>
                     {isClosed && (
                       <p className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-amber-900">
@@ -284,20 +298,30 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
 
                   <div className="pt-3 border-t border-paper-200 flex items-center justify-between gap-3">
                     <div className="text-sm tabular-nums">
-                      <span className="font-bold text-slate-900">
-                        {minFee === maxFee
-                          ? formatPhp(minFee)
-                          : `${formatPhp(minFee)} - ${formatPhp(maxFee)}`}
+                      <span
+                        className={`font-bold ${
+                          minFee === 0 && maxFee === 0
+                            ? "text-emerald-700"
+                            : "text-slate-900"
+                        }`}
+                      >
+                        {minFee === 0 && maxFee === 0
+                          ? "FREE (₱0)"
+                          : minFee === maxFee
+                            ? formatPhp(minFee)
+                            : `${formatPhp(minFee)} - ${formatPhp(maxFee)}`}
                       </span>
-                      {ebActive && (
+                      {ebActive && !(minFee === 0 && maxFee === 0) && (
                         <span className="block text-xs font-semibold text-track-700">
                           Early bird rates active
                         </span>
                       )}
                       <span className="block text-xs text-slate-500">
-                        {ev.organizer_absorbs_admin_fee || ev.admin_fee_php <= 0
-                          ? "All-in price · no extra web fee"
-                          : `${formatPhp(ev.admin_fee_php)} flat web fee`}
+                        {minFee === 0 && maxFee === 0
+                          ? "Free digital entry · optional paid upgrades"
+                          : ev.organizer_absorbs_admin_fee || ev.admin_fee_php <= 0
+                            ? "All-in price · no extra web fee"
+                            : `${formatPhp(ev.admin_fee_php)} flat web fee`}
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-bold text-abyss group-hover:text-track-700 transition-colors duration-150 shrink-0">
