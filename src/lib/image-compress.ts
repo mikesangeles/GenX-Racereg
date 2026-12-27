@@ -1,8 +1,60 @@
 export interface CompressedImageResult {
   blob: Blob;
+  file: File;
   dataUrl: string;
   contentType: string;
+  extension: string;
   sizeBytes: number;
+  didCompress: boolean;
+}
+
+export interface CompressImageOptions {
+  maxDimension?: number;
+  quality?: number;
+  mimeType?: "image/jpeg" | "image/webp" | "image/png";
+  fallbackMimeType?: "image/jpeg" | "image/png";
+  preserveTransparency?: boolean;
+  /** If set, skip re-encoding when the image width is <= this value */
+  onlyIfWiderThan?: number;
+  includeDataUrl?: boolean;
+}
+
+export const RECEIPT_PROOF_PRESET: CompressImageOptions = {
+  maxDimension: 1280,
+  quality: 0.78,
+  mimeType: "image/jpeg",
+  fallbackMimeType: "image/jpeg",
+  preserveTransparency: false
+};
+
+export const PUBLIC_ASSET_PRESET: CompressImageOptions = {
+  maxDimension: 1600,
+  quality: 0.85,
+  mimeType: "image/webp",
+  fallbackMimeType: "image/jpeg",
+  preserveTransparency: false
+};
+
+export const TEMPLATE_PRESET: CompressImageOptions = {
+  maxDimension: 2000,
+  quality: 0.9,
+  mimeType: "image/png",
+  fallbackMimeType: "image/png",
+  preserveTransparency: true,
+  onlyIfWiderThan: 2000
+};
+
+function extForMime(mime: string, fallbackName?: string): string {
+  if (mime === "image/webp") return "webp";
+  if (mime === "image/png") return "png";
+  if (mime === "image/jpeg") return "jpg";
+  const match = fallbackName?.match(/\.([a-z0-9]+)$/i);
+  return match?.[1]?.toLowerCase() || "jpg";
+}
+
+function replaceExt(filename: string, ext: string): string {
+  const base = filename.replace(/\.[^.]+$/, "") || "upload";
+  return `${base}.${ext}`;
 }
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
@@ -20,71 +72,188 @@ function readBlobAsDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-function loadImageElement(file: File): Promise<HTMLImageElement> {
+async function decodeImage(
+  file: File
+): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {
+  // Prefer createImageBitmap when available (handles EXIF orientation cleanly in modern browsers)
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        cleanup: () => {
+          try {
+            bitmap.close();
+          } catch {
+            // Ignore
+          }
+        }
+      };
+    } catch {
+      // Fallback to HTMLImageElement below
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
+      resolve({
+        source: img,
+        width: img.naturalWidth || img.width,
+        height: img.naturalHeight || img.height,
+        cleanup: () => URL.revokeObjectURL(url)
+      });
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Could not decode image file. Please upload a JPG, PNG, or WebP screenshot."));
+      reject(
+        new Error(
+          "Could not decode image file. Please upload a JPG, PNG, or WebP screenshot."
+        )
+      );
     };
     img.src = url;
   });
 }
 
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((output) => resolve(output), mimeType, quality);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function originalResult(
+  file: File,
+  includeDataUrl: boolean
+): Promise<CompressedImageResult> {
+  const mime = file.type || "image/jpeg";
+  return {
+    blob: file,
+    file,
+    dataUrl: includeDataUrl ? await readBlobAsDataUrl(file).catch(() => "") : "",
+    contentType: mime,
+    extension: extForMime(mime, file.name),
+    sizeBytes: file.size,
+    didCompress: false
+  };
+}
+
+/**
+ * Reusable client-side HTML5 <canvas> image compressor.
+ * - Preserves aspect ratio (never crops or distorts)
+ * - Gracefully falls back to the original file if decoding/encoding fails
+ *   or if the compressed output is larger than the original file.
+ */
+export async function compressImage(
+  file: File,
+  options: CompressImageOptions = {}
+): Promise<CompressedImageResult> {
+  const {
+    maxDimension = 1280,
+    quality = 0.78,
+    mimeType = "image/jpeg",
+    fallbackMimeType = "image/jpeg",
+    preserveTransparency = false,
+    onlyIfWiderThan,
+    includeDataUrl = false
+  } = options;
+
+  if (!file.type || !file.type.startsWith("image/")) {
+    return originalResult(file, includeDataUrl);
+  }
+
+  let decoded: Awaited<ReturnType<typeof decodeImage>> | null = null;
+  try {
+    decoded = await decodeImage(file);
+    const { source, width: srcWidth, height: srcHeight } = decoded;
+
+    // For templates: leave untouched if already <= onlyIfWiderThan px wide
+    if (onlyIfWiderThan && srcWidth <= onlyIfWiderThan) {
+      return originalResult(file, includeDataUrl);
+    }
+
+    const scale = Math.min(1, maxDimension / Math.max(srcWidth, srcHeight, 1));
+    const targetWidth = Math.max(1, Math.round(srcWidth * scale));
+    const targetHeight = Math.max(1, Math.round(srcHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return originalResult(file, includeDataUrl);
+    }
+
+    if (!preserveTransparency) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+    }
+    ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
+
+    let blob = await canvasToBlob(canvas, mimeType, quality);
+    let actualMime = blob?.type || mimeType;
+
+    // Fallback when browser does not support requested encoder (e.g. WebP)
+    if (!blob || (mimeType === "image/webp" && actualMime !== "image/webp")) {
+      blob = await canvasToBlob(canvas, fallbackMimeType, quality);
+      actualMime = blob?.type || fallbackMimeType;
+    }
+
+    if (!blob || blob.size === 0 || blob.size >= file.size) {
+      return originalResult(file, includeDataUrl);
+    }
+
+    const ext = extForMime(actualMime, file.name);
+    const compressedFile = new File([blob], replaceExt(file.name, ext), {
+      type: actualMime,
+      lastModified: Date.now()
+    });
+
+    return {
+      blob,
+      file: compressedFile,
+      dataUrl: includeDataUrl ? await readBlobAsDataUrl(blob).catch(() => "") : "",
+      contentType: actualMime,
+      extension: ext,
+      sizeBytes: blob.size,
+      didCompress: true
+    };
+  } catch {
+    return originalResult(file, includeDataUrl);
+  } finally {
+    decoded?.cleanup();
+  }
+}
+
+/**
+ * Backward-compatible wrapper used by existing data-service upload helpers.
+ */
 export async function compressImageFile(
   file: File,
-  maxDimension = 1400,
-  quality = 0.82
+  maxDimension = 1280,
+  quality = 0.78
 ): Promise<CompressedImageResult> {
   if (!file.type.startsWith("image/")) {
     throw new Error("Please select an image file (JPG, PNG, or WebP).");
   }
-
-  const img = await loadImageElement(file);
-  const srcWidth = img.naturalWidth || img.width;
-  const srcHeight = img.naturalHeight || img.height;
-
-  const scale = Math.min(1, maxDimension / Math.max(srcWidth, srcHeight, 1));
-  const targetWidth = Math.max(1, Math.round(srcWidth * scale));
-  const targetHeight = Math.max(1, Math.round(srcHeight * scale));
-
-  const canvas = document.createElement("canvas");
-  canvas.width = targetWidth;
-  canvas.height = targetHeight;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Canvas image processor is unavailable in this browser.");
-  }
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, targetWidth, targetHeight);
-  ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (output) => {
-        if (output) {
-          resolve(output);
-        } else {
-          reject(new Error("Failed to compress image."));
-        }
-      },
-      "image/jpeg",
-      quality
-    );
+  return compressImage(file, {
+    maxDimension,
+    quality,
+    mimeType: "image/jpeg",
+    fallbackMimeType: "image/jpeg",
+    preserveTransparency: false,
+    includeDataUrl: true
   });
-
-  const dataUrl = await readBlobAsDataUrl(blob);
-  return {
-    blob,
-    dataUrl,
-    contentType: "image/jpeg",
-    sizeBytes: blob.size
-  };
 }

@@ -164,9 +164,13 @@ export function EbibTemplateEditor({ event }: EbibTemplateEditorProps) {
     }
     setUploading(true);
     try {
+      const { compressImage, TEMPLATE_PRESET } = await import(
+        "@/lib/image-compress"
+      );
+      const optimized = await compressImage(file, TEMPLATE_PRESET);
       const fd = new FormData();
       fd.set("eventId", event.id);
-      fd.set("file", file);
+      fd.set("file", optimized.file);
       const res = await fetch("/api/virtual/ebib", {
         method: "POST",
         body: fd

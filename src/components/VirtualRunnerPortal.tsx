@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getEventBySlug } from "@/lib/data-service";
 import { formatPhp, formatTimestamp } from "@/lib/format";
+import { RECEIPT_PROOF_PRESET, compressImage } from "@/lib/image-compress";
 import type {
   EntitlementImage,
   RacePassRecord,
@@ -286,6 +287,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
 
     setSubmittingLog(true);
     try {
+      const optimizedProof = await compressImage(proofFile, RECEIPT_PROOF_PRESET);
       const fd = new FormData();
       fd.set("registration_code", pass.registration_code);
       fd.set("run_date", runDate);
@@ -294,7 +296,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       fd.set("source_app", sourceApp);
       fd.set("activity_image_url", activityUrl);
       fd.set("is_treadmill", String(isTreadmill));
-      fd.set("proof", proofFile);
+      fd.set("proof", optimizedProof.file);
 
       const res = await fetch("/api/virtual/logs", {
         method: "POST",
@@ -330,6 +332,10 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
 
     setSubmittingUpgrade(true);
     try {
+      const optimizedReceipt = await compressImage(
+        upgradeReceipt,
+        RECEIPT_PROOF_PRESET
+      );
       const fd = new FormData();
       fd.set("registration_code", pass.registration_code);
       fd.set("reward_tier", upgradeTier);
@@ -338,7 +344,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       fd.set("engraving_name", canEngrave ? engravingName : "");
       fd.set("finisher_shirt_size", shirtSize);
       fd.set("gcash_ref_no", upgradeGcashRef);
-      fd.set("receipt", upgradeReceipt);
+      fd.set("receipt", optimizedReceipt.file);
 
       const res = await fetch("/api/virtual/upgrade", {
         method: "POST",

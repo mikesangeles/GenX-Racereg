@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
     .from("event-assets")
     .upload(filePath, Buffer.from(bytes), {
       contentType: file.type,
-      cacheControl: "3600",
+      cacheControl: "31536000",
       upsert: false
     });
 
