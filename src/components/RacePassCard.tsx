@@ -77,9 +77,10 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
     try {
       const canvas = document.createElement("canvas");
       const bibNumber = pass.bib_number || pass.registration_code;
+      const bibRunnerName = pass.display_nickname?.trim() || pass.full_name;
       const ebibData = {
         bib_number: bibNumber,
-        runner_name: pass.full_name,
+        runner_name: bibRunnerName,
         category_label: pass.category_name || pass.distance_label,
         event_title: pass.event_title,
         reg_code: pass.registration_code
@@ -144,7 +145,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           canvas: fallbackCanvas,
           data: {
             bib_number: bibNumber,
-            runner_name: pass.full_name,
+            runner_name: pass.display_nickname?.trim() || pass.full_name,
             category_label: pass.category_name || pass.distance_label,
             event_title: pass.event_title,
             reg_code: pass.registration_code
