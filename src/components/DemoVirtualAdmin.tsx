@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Package,
   ShieldCheck,
+  Trash2,
   Trophy,
   X,
   XCircle
