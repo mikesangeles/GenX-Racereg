@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
     gender?: string;
     birthdate?: string;
     club_name?: string;
+    display_nickname?: string;
+    leaderboard_visibility?: string;
     emergency_contact_name?: string;
     emergency_contact_phone?: string;
     medal_interest_waitlist?: boolean;
@@ -203,6 +205,15 @@ export async function POST(req: NextRequest) {
       gender: (body.gender || "Prefer not to say").trim(),
       birthdate: body.birthdate.trim(),
       club_name: (body.club_name || "").trim(),
+      display_nickname:
+        String(body.display_nickname ?? "").trim().slice(0, 24) || null,
+      leaderboard_visibility: (
+        ["first_last_initial", "nickname", "full_name", "anonymous"].includes(
+          String(body.leaderboard_visibility ?? "")
+        )
+          ? String(body.leaderboard_visibility)
+          : "first_last_initial"
+      ) as "first_last_initial" | "nickname" | "full_name" | "anonymous",
       emergency_contact_name: (body.emergency_contact_name || body.full_name).trim(),
       emergency_contact_phone: (body.emergency_contact_phone || body.phone).trim(),
       pricing_tier: "regular",
@@ -285,6 +296,9 @@ export async function POST(req: NextRequest) {
       shirt_size_label: shirt.size_label,
       bib_number: inserted.bib_number,
       full_name: inserted.full_name,
+      display_nickname: inserted.display_nickname ?? null,
+      leaderboard_visibility:
+        inserted.leaderboard_visibility ?? "first_last_initial",
       email: inserted.email,
       phone: inserted.phone,
       pricing_tier: inserted.pricing_tier,

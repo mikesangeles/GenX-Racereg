@@ -36,6 +36,10 @@ export function VirtualFreeSignupCard({
   const [gender, setGender] = useState("");
   const [birthdate, setBirthdate] = useState("");
   const [clubName, setClubName] = useState("");
+  const [displayNickname, setDisplayNickname] = useState("");
+  const [leaderboardVisibility, setLeaderboardVisibility] = useState<
+    "first_last_initial" | "nickname" | "full_name" | "anonymous"
+  >("first_last_initial");
   const [waitlist, setWaitlist] = useState(false);
   const [waiverOk, setWaiverOk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -80,6 +84,8 @@ export function VirtualFreeSignupCard({
           gender: gender || "Prefer not to say",
           birthdate,
           club_name: clubName,
+          display_nickname: displayNickname.trim().slice(0, 24) || undefined,
+          leaderboard_visibility: leaderboardVisibility,
           medal_interest_waitlist: waitlist,
           waiver_accepted: true,
           waiver_accepted_at: new Date().toISOString()
@@ -364,6 +370,55 @@ export function VirtualFreeSignupCard({
                 />
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nickname / Display Name (optional — for E-Bib, E-Certificate &amp; Leaderboard)
+                </label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={displayNickname}
+                  onChange={(e) => setDisplayNickname(e.target.value.slice(0, 24))}
+                  placeholder="e.g. Tito Mike, Jay, or leave blank"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Used on your E-Bib &amp; E-Certificate if filled. Your real name stays private with the organizer for records &amp; shipping.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Leaderboard Name Preference
+                </label>
+                <select
+                  value={leaderboardVisibility}
+                  onChange={(e) =>
+                    setLeaderboardVisibility(
+                      e.target.value as
+                        | "first_last_initial"
+                        | "nickname"
+                        | "full_name"
+                        | "anonymous"
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  <option value="first_last_initial">
+                    First Name + Last Initial (e.g., Juan D.)
+                  </option>
+                  <option value="nickname">
+                    My Nickname / Alias
+                  </option>
+                  <option value="full_name">
+                    Full Name (e.g., Juan Dela Cruz)
+                  </option>
+                  <option value="anonymous">
+                    Anonymous (e.g., J***)
+                  </option>
+                </select>
+              </div>
+
               <label className="sm:col-span-2 flex items-start gap-2.5 rounded-xl bg-white border border-emerald-200 p-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -387,7 +442,7 @@ export function VirtualFreeSignupCard({
                 <span>
                   I accept the{" "}
                   <strong>{event.title}</strong> waiver &amp; RA 10173 Data
-                  Privacy notice.{" "}
+                  Privacy notice. I agree that my chosen display name and verified KM may appear on the public leaderboard (editable anytime in <strong>/pass</strong>).{" "}
                   <span className="text-slate-500">
                     ({(event.waiver_text || buildDefaultWaiver(event.title, "virtual")).slice(0, 90)}...)
                   </span>

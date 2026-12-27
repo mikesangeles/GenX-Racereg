@@ -38,9 +38,16 @@ export interface VirtualRunLogRecord {
   target_km?: number;
 }
 
+export type LeaderboardVisibility =
+  | "first_last_initial"
+  | "nickname"
+  | "full_name"
+  | "anonymous";
+
 export interface VirtualLeaderboardRow {
   rank: number;
   display_name: string;
+  club_name?: string | null;
   category_name: string;
   distance_label: string;
   target_km: number;
@@ -321,6 +328,8 @@ export interface RegistrationRecord {
   group_id?: string | null;
   bib_number: string | null;
   full_name: string;
+  display_nickname?: string | null;
+  leaderboard_visibility?: LeaderboardVisibility;
   email: string;
   phone: string;
   gender: RunnerGender;
@@ -392,6 +401,8 @@ export interface RacePassRecord {
   shirt_size_label: string;
   bib_number: string | null;
   full_name: string;
+  display_nickname?: string | null;
+  leaderboard_visibility?: LeaderboardVisibility;
   email: string;
   phone: string;
   pricing_tier: PricingTier;

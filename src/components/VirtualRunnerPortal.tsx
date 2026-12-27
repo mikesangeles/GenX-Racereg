@@ -89,6 +89,55 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     []
   );
 
+  // Display name / leaderboard visibility preferences
+  const [displayNickname, setDisplayNickname] = useState(
+    pass.display_nickname || ""
+  );
+  const [leaderboardVisibility, setLeaderboardVisibility] = useState<
+    "first_last_initial" | "nickname" | "full_name" | "anonymous"
+  >(pass.leaderboard_visibility || "first_last_initial");
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  const handleSaveDisplayPrefs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPrefs(true);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch("/api/virtual/display-prefs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          registration_code: pass.registration_code,
+          display_nickname: displayNickname.trim().slice(0, 24) || null,
+          leaderboard_visibility: leaderboardVisibility
+        })
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        display_nickname?: string | null;
+        leaderboard_visibility?: "first_last_initial" | "nickname" | "full_name" | "anonymous";
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not save display preferences.");
+      }
+      setDisplayNickname(json.display_nickname ?? "");
+      if (json.leaderboard_visibility) {
+        setLeaderboardVisibility(json.leaderboard_visibility);
+      }
+      setSuccess(
+        "Display name & leaderboard preference saved! Refresh your E-Bib download to see any new nickname."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not save preferences."
+      );
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     getEventBySlug(pass.event_slug)
@@ -383,6 +432,72 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
         )}
       </div>
 
+      {/* Nickname & Leaderboard Privacy Preference */}
+      {!pass.is_masked && (
+        <form
+          onSubmit={handleSaveDisplayPrefs}
+          className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 space-y-3"
+        >
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              Display Name &amp; Privacy
+            </p>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Customize what appears on your E-Bib, E-Certificate &amp; public Leaderboard. Your legal Full Name stays private with the organizer.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nickname / Display Name (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={24}
+                value={displayNickname}
+                onChange={(e) => setDisplayNickname(e.target.value.slice(0, 24))}
+                placeholder="e.g. Tito Mike, Jay, or leave blank"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Leaderboard Name Preference
+              </label>
+              <select
+                value={leaderboardVisibility}
+                onChange={(e) =>
+                  setLeaderboardVisibility(
+                    e.target.value as
+                      | "first_last_initial"
+                      | "nickname"
+                      | "full_name"
+                      | "anonymous"
+                  )
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              >
+                <option value="first_last_initial">
+                  First Name + Last Initial (e.g., Juan D.)
+                </option>
+                <option value="nickname">My Nickname / Alias</option>
+                <option value="full_name">Full Name (e.g., Juan Dela Cruz)</option>
+                <option value="anonymous">Anonymous (e.g., J***)</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingPrefs}
+              className="px-4 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold disabled:opacity-50 transition-colors"
+            >
+              {savingPrefs ? "Saving..." : "Save Display Preference"}
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* Fulfillment / Tracking Banner */}
       {(localFulfillment !== "none" || pass.tracking_number) && (
         <div className="rounded-xl bg-sky-50 border border-sky-200 p-4 flex flex-wrap items-start justify-between gap-3">
@@ -433,7 +548,11 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
         }).format(new Date(compIso));
         return (
           <VirtualFinisherCard
-            pass={pass}
+            pass={{
+              ...pass,
+              display_nickname: displayNickname.trim() || null,
+              leaderboard_visibility: leaderboardVisibility
+            }}
             verifiedKm={verifiedKm}
             targetKm={targetKm}
             elapsedTime={

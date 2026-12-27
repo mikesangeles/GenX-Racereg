@@ -110,7 +110,7 @@ export function VirtualFinisherCard({
           templateImage: loaded.img,
           layout: parsedLayout,
           data: {
-            runner_name: pass.full_name,
+            runner_name: pass.display_nickname?.trim() || pass.full_name,
             category_distance: `${pass.category_name} · ${verifiedKm.toFixed(2)} km`,
             elapsed_time: elapsedTime,
             avg_pace: avgPace,
@@ -203,7 +203,12 @@ export function VirtualFinisherCard({
 
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "bold 62px system-ui, sans-serif";
-    ctx.fillText(pass.full_name.toUpperCase(), 600, 395, 980);
+    ctx.fillText(
+      (pass.display_nickname?.trim() || pass.full_name).toUpperCase(),
+      600,
+      395,
+      980
+    );
 
     ctx.fillStyle = "#CBD5E1";
     ctx.font = "26px system-ui, sans-serif";
@@ -395,7 +400,14 @@ export function VirtualFinisherCard({
       drawFittedText("VERIFIED KM", 540, 655, 220, 28, 18);
 
       ctx.fillStyle = "#F8FAFC";
-      drawFittedText(pass.full_name, 540, 825, safeMaxW, 40, 22);
+      drawFittedText(
+        pass.display_nickname?.trim() || pass.full_name,
+        540,
+        825,
+        safeMaxW,
+        40,
+        22
+      );
 
       ctx.fillStyle = "#94A3B8";
       drawFittedText(

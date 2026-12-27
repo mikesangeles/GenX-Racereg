@@ -11,11 +11,9 @@ interface VirtualLeaderboardClientProps {
   rows: VirtualLeaderboardRow[];
 }
 
-function maskDisplayName(raw: string): string {
+function safeDisplayName(raw: string): string {
   const trimmed = String(raw ?? "").trim();
-  if (!trimmed) return "R***";
-  const firstChar = trimmed[0].toUpperCase();
-  return `${firstChar}***`;
+  return trimmed || "Runner";
 }
 
 function parseDistanceKm(label: string): number {
@@ -78,7 +76,7 @@ export function VirtualLeaderboardClient({
             {event?.title ?? "Virtual Challenge Leaderboard"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Verified cumulative kilometers only. Zero personal info shown (RA 10173 compliant).
+            No contact details, emails, or addresses are ever shown publicly.
           </p>
         </div>
         <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-center shrink-0 tabular-nums self-start sm:self-auto">
@@ -140,7 +138,7 @@ export function VirtualLeaderboardClient({
                 const pct = Math.min(100, Math.round(Number(row.progress_pct)));
                 return (
                   <li
-                    key={`m-${maskDisplayName(row.display_name)}-${row.rank}-${idx}`}
+                    key={`m-${safeDisplayName(row.display_name)}-${row.rank}-${idx}`}
                     className="p-4 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -149,9 +147,16 @@ export function VirtualLeaderboardClient({
                           #{idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <p className="font-bold text-slate-900 text-sm truncate">
-                            {maskDisplayName(row.display_name)}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-bold text-slate-900 text-sm truncate">
+                              {safeDisplayName(row.display_name)}
+                            </p>
+                            {row.club_name && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-paper-100 border border-paper-200 text-[10px] font-semibold text-slate-600 truncate max-w-[140px]">
+                                {row.club_name}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-500 truncate">
                             {row.distance_label || row.category_name}
                           </p>
@@ -210,14 +215,23 @@ export function VirtualLeaderboardClient({
                 <tbody className="divide-y divide-paper-100">
                   {filtered.map((row, idx) => (
                     <tr
-                      key={`${maskDisplayName(row.display_name)}-${row.rank}-${idx}`}
+                      key={`${safeDisplayName(row.display_name)}-${row.rank}-${idx}`}
                       className="hover:bg-paper-50/60"
                     >
                       <td className="py-3 px-4 font-display font-extrabold text-lg text-abyss tabular-nums">
                         #{idx + 1}
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-900">
-                        {maskDisplayName(row.display_name)}
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900">
+                            {safeDisplayName(row.display_name)}
+                          </span>
+                          {row.club_name && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-paper-100 border border-paper-200 text-[11px] font-semibold text-slate-600">
+                              {row.club_name}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-slate-600">
                         {row.distance_label || row.category_name}
