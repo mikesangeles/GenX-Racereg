@@ -4,9 +4,11 @@ import { Camera, Download, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   canvasToPngBlob,
+  isMobileOrTabletBrowser,
   shareImageBlob,
   triggerBlobDownload
 } from "@/lib/download-canvas";
+import { CanvasExportModal, type CanvasExportItem } from "./CanvasExportModal";
 import type { RacePassRecord, VirtualRunLogRecord } from "@/lib/types";
 import {
   formatPace,
@@ -79,6 +81,7 @@ export function VirtualCheckInCardModal({
   const [photoEl, setPhotoEl] = useState<HTMLImageElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
+  const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -302,8 +305,19 @@ export function VirtualCheckInCardModal({
     setStatusMsg("");
     try {
       const blob = await canvasToPngBlob(canvas);
+      const title =
+        mode === "finisher"
+          ? `${pass.event_title} — Finisher Card`
+          : `${pass.event_title} — Run Check-In`;
+      if (isMobileOrTabletBrowser()) {
+        setExportItem({ blob, filename, title });
+      }
       triggerBlobDownload(blob, filename);
-      setStatusMsg("Card downloaded!");
+      setStatusMsg(
+        isMobileOrTabletBrowser()
+          ? "Preview opened — tap Share / Save Image or long-press to save."
+          : "Card downloaded!"
+      );
     } catch {
       setStatusMsg("Could not export PNG. Try again.");
     } finally {
@@ -318,14 +332,11 @@ export function VirtualCheckInCardModal({
     setStatusMsg("");
     try {
       const blob = await canvasToPngBlob(canvas);
-      const result = await shareImageBlob(
-        blob,
-        filename,
-        `${pass.event_title} — ${mode === "finisher" ? "Finisher Card" : "Run Check-In"}`
-      );
+      const title = `${pass.event_title} — ${mode === "finisher" ? "Finisher Card" : "Run Check-In"}`;
+      const result = await shareImageBlob(blob, filename, title);
       if (result === "unsupported") {
-        triggerBlobDownload(blob, filename);
-        setStatusMsg("Sharing not supported here — PNG downloaded instead.");
+        setExportItem({ blob, filename, title });
+        setStatusMsg("Tap & hold the preview image to save it to your phone.");
       } else if (result === "shared") {
         setStatusMsg("Shared!");
       }
@@ -337,6 +348,7 @@ export function VirtualCheckInCardModal({
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-5"
       onClick={onClose}
@@ -443,5 +455,10 @@ export function VirtualCheckInCardModal({
         </div>
       </div>
     </div>
+    <CanvasExportModal
+      item={exportItem}
+      onClose={() => setExportItem(null)}
+    />
+    </>
   );
 }
