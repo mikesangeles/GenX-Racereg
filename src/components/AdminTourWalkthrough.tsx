@@ -150,13 +150,25 @@ export function AdminTourWalkthrough({
       return;
     }
     const r = el.getBoundingClientRect();
+    if (
+      r.width < 4 ||
+      r.height < 4 ||
+      r.bottom <= 0 ||
+      r.top >= window.innerHeight
+    ) {
+      setRect(null);
+      return;
+    }
     const pad = 8;
-    setRect({
-      top: Math.max(4, r.top - pad),
-      left: Math.max(4, r.left - pad),
-      width: Math.min(window.innerWidth - 8, r.width + pad * 2),
-      height: Math.min(window.innerHeight - 8, r.height + pad * 2)
-    });
+    const top = Math.max(4, r.top - pad);
+    const left = Math.max(4, r.left - pad);
+    const width = Math.min(window.innerWidth - left - 4, r.width + pad * 2);
+    const height = Math.min(window.innerHeight - top - 4, r.height + pad * 2);
+    if (width < 8 || height < 8) {
+      setRect(null);
+      return;
+    }
+    setRect({ top, left, width, height });
   }, [currentStep]);
 
   useEffect(() => {
@@ -167,15 +179,15 @@ export function AdminTourWalkthrough({
     }
     const el = document.querySelector(currentStep.selector);
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.scrollIntoView({ behavior: "auto", block: "center" });
     }
-    const t1 = window.setTimeout(measureTarget, 120);
-    const t2 = window.setTimeout(measureTarget, 380);
+    const raf = window.requestAnimationFrame(measureTarget);
+    const t1 = window.setTimeout(measureTarget, 150);
     window.addEventListener("resize", measureTarget);
     window.addEventListener("scroll", measureTarget, { passive: true });
     return () => {
+      window.cancelAnimationFrame(raf);
       window.clearTimeout(t1);
-      window.clearTimeout(t2);
       window.removeEventListener("resize", measureTarget);
       window.removeEventListener("scroll", measureTarget);
     };

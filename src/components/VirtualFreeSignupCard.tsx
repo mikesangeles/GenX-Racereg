@@ -381,7 +381,7 @@ export function VirtualFreeSignupCard({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nickname / Display Name (optional — for E-Bib, E-Certificate &amp; Leaderboard)
+                  Nickname / Display Name (optional)
                 </label>
                 <input
                   type="text"
