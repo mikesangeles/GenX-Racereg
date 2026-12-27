@@ -261,14 +261,17 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                     (ev.photo_links?.length ?? 0) > 0) && (
                     <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
                       {ev.is_featured && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
-                          <Star className="w-3 h-3 fill-abyss" />
-                          Featured
+                        <span
+                          title="Featured"
+                          aria-label="Featured race"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400/95 backdrop-blur-sm text-abyss shadow-md ring-1 ring-white/40"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-abyss" />
                         </span>
                       )}
                       {ev.event_type === "virtual" && (
-                        <span className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-xs font-extrabold uppercase tracking-wide shadow">
-                          Virtual Run
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/45 backdrop-blur-md border border-white/30 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                          Virtual
                         </span>
                       )}
                       {ev.has_results && (
