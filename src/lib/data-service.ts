@@ -25,7 +25,11 @@ import {
   demoUpsertEventWithConfig
 } from "./demo-store";
 import { cleanCustomApparelItems, cleanPhotoLinks, cleanStockMap, type ExtraApparelAvailability } from "./types";
-import { compressImageFile } from "./image-compress";
+import {
+  PUBLIC_ASSET_PRESET,
+  RECEIPT_PROOF_PRESET,
+  compressImage
+} from "./image-compress";
 import {
   createBrowserSupabaseClient,
   isSupabaseConfigured
@@ -347,14 +351,17 @@ export async function uploadReceiptImage(
   file: File,
   eventSlug: string
 ): Promise<string> {
-  const compressed = await compressImageFile(file, 1400, 0.82);
+  const compressed = await compressImage(file, {
+    ...RECEIPT_PROOF_PRESET,
+    includeDataUrl: !getClientOrNull()
+  });
   const client = getClientOrNull();
   if (!client) {
     return compressed.dataUrl;
   }
 
   const safeSlug = eventSlug.replace(/[^a-z0-9-]/gi, "-");
-  const filePath = `receipts/${safeSlug}/${crypto.randomUUID()}.jpg`;
+  const filePath = `receipts/${safeSlug}/${crypto.randomUUID()}.${compressed.extension}`;
   const { error } = await client.storage
     .from("race-receipts")
     .upload(filePath, compressed.blob, {
@@ -373,17 +380,21 @@ export async function uploadEventAsset(
   file: File,
   folder: "posters" | "gcash-qr" | "entitlements"
 ): Promise<string> {
-  const compressed = await compressImageFile(file, 1600, 0.86);
+  const compressed = await compressImage(file, {
+    ...PUBLIC_ASSET_PRESET,
+    includeDataUrl: !getClientOrNull()
+  });
   const client = getClientOrNull();
   if (!client) {
     return compressed.dataUrl;
   }
 
-  const filePath = `${folder}/${crypto.randomUUID()}.jpg`;
+  const filePath = `${folder}/${crypto.randomUUID()}.${compressed.extension}`;
   const { error } = await client.storage
     .from("event-assets")
     .upload(filePath, compressed.blob, {
       contentType: compressed.contentType,
+      cacheControl: "31536000",
       upsert: false
     });
 
@@ -432,14 +443,17 @@ export async function uploadDiscountIdImage(
   file: File,
   eventSlug: string
 ): Promise<string> {
-  const compressed = await compressImageFile(file, 1200, 0.8);
+  const compressed = await compressImage(file, {
+    ...RECEIPT_PROOF_PRESET,
+    includeDataUrl: !getClientOrNull()
+  });
   const client = getClientOrNull();
   if (!client) {
     return compressed.dataUrl;
   }
 
   const safeSlug = eventSlug.replace(/[^a-z0-9-]/gi, "-");
-  const filePath = `receipts/discount-ids/${safeSlug}/${crypto.randomUUID()}.jpg`;
+  const filePath = `receipts/discount-ids/${safeSlug}/${crypto.randomUUID()}.${compressed.extension}`;
   const { error } = await client.storage
     .from("race-receipts")
     .upload(filePath, compressed.blob, {
@@ -1210,14 +1224,18 @@ export async function uploadOnboardingAsset(
   file: File,
   folder: "posters" | "gcash-qr" | "entitlements" | "ids"
 ): Promise<string> {
-  const compressed = await compressImageFile(file, 1600, 0.85);
+  const isPrivateId = folder === "ids";
+  const compressed = await compressImage(file, {
+    ...(isPrivateId ? RECEIPT_PROOF_PRESET : PUBLIC_ASSET_PRESET),
+    includeDataUrl: !getClientOrNull()
+  });
   const client = getClientOrNull();
   if (!client) {
     return compressed.dataUrl;
   }
 
-  if (folder === "ids") {
-    const filePath = `receipts/onboarding/ids/${crypto.randomUUID()}.jpg`;
+  if (isPrivateId) {
+    const filePath = `receipts/onboarding/ids/${crypto.randomUUID()}.${compressed.extension}`;
     const { error } = await client.storage
       .from("race-receipts")
       .upload(filePath, compressed.blob, {
@@ -1232,11 +1250,12 @@ export async function uploadOnboardingAsset(
     return filePath;
   }
 
-  const filePath = `onboarding/${folder}/${crypto.randomUUID()}.jpg`;
+  const filePath = `onboarding/${folder}/${crypto.randomUUID()}.${compressed.extension}`;
   const { error } = await client.storage
     .from("event-assets")
     .upload(filePath, compressed.blob, {
       contentType: compressed.contentType,
+      cacheControl: "31536000",
       upsert: false
     });
 
