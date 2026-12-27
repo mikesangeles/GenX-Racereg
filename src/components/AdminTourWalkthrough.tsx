@@ -199,18 +199,21 @@ export function AdminTourWalkthrough({
 
   if (!open || !currentStep) return null;
 
-  // Desktop tooltip placement (clamped cleanly inside viewport)
-  const cardWidth = 340;
+  // Desktop tooltip placement (clamped cleanly inside viewport so footer buttons never clip)
+  const cardWidth = 360;
+  const estimatedHeight = 340;
   let desktopStyle: React.CSSProperties | undefined;
   if (!isMobile && rect && typeof window !== "undefined") {
+    const pad = 16;
     const spaceBelow = window.innerHeight - (rect.top + rect.height);
-    const placeBelow = spaceBelow >= 210 || rect.top < 220;
+    const placeBelow = spaceBelow >= estimatedHeight + pad || rect.top < estimatedHeight + pad;
+    const maxTop = Math.max(pad, window.innerHeight - estimatedHeight - pad);
     const top = placeBelow
-      ? Math.min(window.innerHeight - 210, rect.top + rect.height + 14)
-      : Math.max(16, rect.top - 200);
+      ? Math.max(pad, Math.min(maxTop, rect.top + rect.height + 14))
+      : Math.max(pad, Math.min(maxTop, rect.top - estimatedHeight - 14));
     const left = Math.max(
-      16,
-      Math.min(window.innerWidth - cardWidth - 16, rect.left)
+      pad,
+      Math.min(window.innerWidth - cardWidth - pad, rect.left)
     );
     desktopStyle = { top, left, width: cardWidth };
   }
@@ -253,8 +256,8 @@ export function AdminTourWalkthrough({
       <div
         className={
           isMobile || !desktopStyle
-            ? "fixed inset-x-3 bottom-3 z-[46] rounded-2xl bg-white border border-paper-200 shadow-2xl p-4 space-y-3"
-            : "fixed z-[46] rounded-2xl bg-white border border-paper-200 shadow-2xl p-5 space-y-3.5 transition-all duration-200"
+            ? "fixed inset-x-3 bottom-3 z-[46] max-h-[85vh] overflow-y-auto rounded-2xl bg-white border border-paper-200 shadow-2xl p-4 space-y-3"
+            : "fixed z-[46] max-h-[85vh] overflow-y-auto rounded-2xl bg-white border border-paper-200 shadow-2xl p-5 space-y-3.5 transition-all duration-200"
         }
         style={!isMobile && desktopStyle ? desktopStyle : undefined}
         onClick={(e) => e.stopPropagation()}
