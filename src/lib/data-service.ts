@@ -75,6 +75,11 @@ function hydrateSupabaseEvent(
     refund_policy: (base.refund_policy ?? "").trim(),
     photo_links: cleanPhotoLinks(base.photo_links),
     event_type: base.event_type === "virtual" ? "virtual" : "regular",
+    is_featured: Boolean(base.is_featured),
+    featured_order:
+      typeof base.featured_order === "number" && base.featured_order >= 1 && base.featured_order <= 3
+        ? base.featured_order
+        : null,
     finisher_shirt_enabled: base.finisher_shirt_enabled !== false,
     finisher_shirt_stock: cleanStockMap(base.finisher_shirt_stock),
     custom_apparel_items: cleanCustomApparelItems(base.custom_apparel_items),
@@ -1154,6 +1159,34 @@ export async function updateEventStatus(
 
   if (error) {
     throw new Error(error.message || "Could not update race status.");
+  }
+}
+
+export async function updateEventFeatured(
+  eventId: string,
+  isFeatured: boolean,
+  featuredOrder: number | null
+): Promise<void> {
+  const client = getClientOrNull();
+  if (!client) {
+    throw new Error("Featured races can only be updated while connected to Supabase.");
+  }
+
+  const normalizedOrder =
+    isFeatured && featuredOrder && featuredOrder >= 1 && featuredOrder <= 3
+      ? Math.round(featuredOrder)
+      : null;
+
+  const { error } = await client
+    .from("events")
+    .update({
+      is_featured: isFeatured,
+      featured_order: normalizedOrder
+    })
+    .eq("id", eventId);
+
+  if (error) {
+    throw new Error(error.message || "Could not update featured status.");
   }
 }
 

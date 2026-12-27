@@ -76,6 +76,21 @@ function extractShippingRegion(reg: RegistrationRecord): string {
   const addr = reg.shipping_address || "";
   const match = addr.match(/\[Region:\s*([^\]]+)\]/i);
   if (match?.[1]?.trim()) return match[1].trim();
+  if (/\b(ncr|metro\s*manila|quezon\s*city|makati|taguig|pasig|mandaluyong|pasay|manila|caloocan|las\s*pi[nñ]as|parañaque|paranaque|muntinlupa|marikina|valenzuela|malabon|navotas|san\s*juan|pateros)\b/i.test(addr)) {
+    return "NCR";
+  }
+  if (/\b(mindanao|davao|cagayan\s*de\s*oro|cdo|zamboanga|general\s*santos|gensan|butuan|iligan|cotabato|bukidnon)\b/i.test(addr)) {
+    return "Mindanao";
+  }
+  if (/\b(visayas|cebu|iloilo|bacolod|tacloban|bohol|dumaguete|ormoc|mandaue|lapu-lapu|negros|panay|leyte|samar)\b/i.test(addr)) {
+    return "Visayas";
+  }
+  if (/\b(island|palawan|siargao|boracay|batanes|marinduque|romblon|catanduanes|camiguin|siquijor|mindoro)\b/i.test(addr)) {
+    return "Island";
+  }
+  if (/\b(luzon|cavite|laguna|batangas|rizal|bulacan|pampanga|tarlac|pangasinan|bataan|zambales|baguio|benguet|albay|legazpi|naga|camarines|sorsogon|ilocos|la\s*union|cagayan|isabela|nueva\s*ecija|quezon)\b/i.test(addr)) {
+    return "Luzon";
+  }
   return "—";
 }
 

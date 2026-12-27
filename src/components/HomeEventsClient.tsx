@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  Award,
   Calendar,
   MapPin,
   QrCode,
@@ -9,7 +10,9 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
   Timer,
+  Truck,
   Wallet,
   X
 } from "lucide-react";
@@ -61,20 +64,30 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               : ev.event_type !== "virtual"
           );
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return byType;
-    return byType.filter((ev) =>
-      [
-        ev.title,
-        ev.city,
-        ev.venue,
-        ev.organizer_name,
-        ev.slug,
-        ev.subtitle,
-        ev.description
-      ]
-        .filter(Boolean)
-        .some((val) => val.toLowerCase().includes(q))
-    );
+    const matched = !q
+      ? byType
+      : byType.filter((ev) =>
+          [
+            ev.title,
+            ev.city,
+            ev.venue,
+            ev.organizer_name,
+            ev.slug,
+            ev.subtitle,
+            ev.description
+          ]
+            .filter(Boolean)
+            .some((val) => val.toLowerCase().includes(q))
+        );
+    return [...matched].sort((a, b) => {
+      const aFeat = a.is_featured ? 1 : 0;
+      const bFeat = b.is_featured ? 1 : 0;
+      if (aFeat !== bFeat) return bFeat - aFeat;
+      if (aFeat && bFeat) {
+        return (a.featured_order ?? 99) - (b.featured_order ?? 99);
+      }
+      return 0;
+    });
   }, [events, searchQuery, typeFilter]);
 
   return (
@@ -93,7 +106,7 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
             Sign up in minutes. Claim kits in seconds.
           </h1>
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            Branded race pages, direct GCash payments with zero gateway cuts, live singlet stock limits, and QR race-kit claiming for community runs.
+            Built for both in-person community runs and nationwide virtual runs — direct GCash &middot; 0% gateway fee &middot; QR kit claiming &middot; Virtual Run proof review &amp; auto-filled E-Bib/E-Certificates.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-3">
             <Link
@@ -126,9 +139,15 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
       </section>
 
       <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-8">
-        <div className="rounded-xl bg-white border border-paper-200 px-4 py-3 text-xs sm:text-sm text-slate-700 font-medium text-center">
-          <span className="font-bold text-abyss">How it works:</span>{" "}
-          1) Pay organizer GCash directly &middot; 2) Get verified QR Race Pass &middot; 3) Bring QR on kit-claiming day.
+        <div className="rounded-xl bg-white border border-paper-200 px-4 py-3 text-xs sm:text-sm text-slate-700 font-medium text-center space-y-1 sm:space-y-0">
+          <span className="font-bold text-abyss mr-1.5">How it works:</span>
+          <span>
+            <strong>In-person:</strong> GCash &rarr; QR Pass &rarr; Claim kit on race day
+          </span>
+          <span className="hidden sm:inline mx-2 text-slate-300">|</span>
+          <span className="block sm:inline">
+            <strong>Virtual:</strong> Signup (Paid or Free ₱0) &rarr; Upload run proof &rarr; Unlock E-Certificate &amp; physical kit
+          </span>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -236,10 +255,17 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
                       isClosed ? "opacity-80" : ""
                     }`}
                   />
-                  {(ev.event_type === "virtual" ||
+                  {(ev.is_featured ||
+                    ev.event_type === "virtual" ||
                     ev.has_results ||
                     (ev.photo_links?.length ?? 0) > 0) && (
                     <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                      {ev.is_featured && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 text-abyss text-xs font-extrabold uppercase tracking-wide shadow">
+                          <Star className="w-3 h-3 fill-abyss" />
+                          Featured
+                        </span>
+                      )}
                       {ev.event_type === "virtual" && (
                         <span className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-xs font-extrabold uppercase tracking-wide shadow">
                           Virtual Run
@@ -424,6 +450,42 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
                 Downloadable high-res QR codes for posters, photographer album credits, and 1-click reminder templates.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <Award className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Virtual Runs (₱0 on Free Digital)
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Run-proof screenshot review, live leaderboards, and cumulative or single-run KM tracking — Free Digital entries pay ₱0 web fee.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Custom E-Bib &amp; E-Certificate Templates
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Upload your Canva PNG backgrounds, place runner fields with X/Y sliders, and auto-fill sharp PNG downloads on /pass.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <Truck className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                5-Region Shipping + J&amp;T Waybill CSV
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Built-in NCR, Luzon, Visayas, Mindanao &amp; Island rates, supplier order summary exports, and courier-ready waybill CSVs.
               </p>
             </div>
           </div>

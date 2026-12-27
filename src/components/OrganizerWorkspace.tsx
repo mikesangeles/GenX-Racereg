@@ -2188,6 +2188,7 @@ export function OrganizerWorkspace({
       <AdminTourWalkthrough
         open={tourOpen}
         onClose={() => setTourOpen(false)}
+        initialMode={activeEvent?.event_type === "virtual" ? "virtual" : "regular"}
       />
     </div>
   );

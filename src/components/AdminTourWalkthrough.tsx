@@ -44,6 +44,39 @@ export const ADMIN_TOUR_STEPS: AdminTourStep[] = [
   }
 ];
 
+export const VIRTUAL_TOUR_STEPS: AdminTourStep[] = [
+  {
+    selector: '[data-tour="event-kpis"]',
+    title: "Switch Events & Track KPIs",
+    description:
+      "Track Total Registered, Medal Waitlist, Verified Finishers, Total Collected, and your Web Admin Fee — with ₱0 fee on Free Digital entries."
+  },
+  {
+    selector: '[data-tour="verify-receipts"]',
+    title: "Verify Paid Upgrades & Receipts",
+    description:
+      "Inspect GCash Ref # and private receipt screenshots, then Approve to unlock the runner's Digital E-Bib and QR Race Pass."
+  },
+  {
+    selector: '[data-tour="promote-tools"]',
+    title: "Upload Custom E-Bib & E-Certificate Templates",
+    description:
+      "Upload your Canva PNG backgrounds, position fields with X/Y sliders, and check the Live Preview before runners download them."
+  },
+  {
+    selector: '[data-tour="event-kpis"]',
+    title: "Review Run-Proof Queue",
+    description:
+      "Check private activity screenshots and fast-pace flags. Approving logs automatically updates verified KM and unlocks the E-Certificate at target KM."
+  },
+  {
+    selector: '[data-tour="promote-tools"]',
+    title: "Fulfill Kits & Export CSVs",
+    description:
+      "Track 5-region shipping (NCR–Island), download Supplier Order CSV and J&T Waybill CSV, and send updates with 1-click SMS templates."
+  }
+];
+
 export function hasCompletedAdminTour(): boolean {
   try {
     return (
@@ -76,20 +109,32 @@ interface AdminTourWalkthroughProps {
   open: boolean;
   onClose: () => void;
   steps?: AdminTourStep[];
+  initialMode?: "regular" | "virtual";
 }
 
 export function AdminTourWalkthrough({
   open,
   onClose,
-  steps = ADMIN_TOUR_STEPS
+  steps,
+  initialMode = "regular"
 }: AdminTourWalkthroughProps) {
+  const [tourMode, setTourMode] = useState<"regular" | "virtual">(initialMode);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
   const [isMobile, setIsMobile] = useState(false);
 
-  const currentStep = steps[stepIndex] ?? steps[0];
+  const activeSteps =
+    steps ?? (tourMode === "virtual" ? VIRTUAL_TOUR_STEPS : ADMIN_TOUR_STEPS);
+  const currentStep = activeSteps[stepIndex] ?? activeSteps[0];
   const isFirst = stepIndex === 0;
-  const isLast = stepIndex >= steps.length - 1;
+  const isLast = stepIndex >= activeSteps.length - 1;
+
+  useEffect(() => {
+    if (open) {
+      setTourMode(initialMode);
+      setStepIndex(0);
+    }
+  }, [open, initialMode]);
 
   const finishTour = useCallback(() => {
     markAdminTourCompleted();
@@ -143,14 +188,14 @@ export function AdminTourWalkthrough({
         e.preventDefault();
         finishTour();
       } else if (e.key === "ArrowRight" && !isLast) {
-        setStepIndex((i) => Math.min(steps.length - 1, i + 1));
+        setStepIndex((i) => Math.min(activeSteps.length - 1, i + 1));
       } else if (e.key === "ArrowLeft" && !isFirst) {
         setStepIndex((i) => Math.max(0, i - 1));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, finishTour, isFirst, isLast, steps.length]);
+  }, [open, finishTour, isFirst, isLast, activeSteps.length]);
 
   if (!open || !currentStep) return null;
 
@@ -174,7 +219,7 @@ export function AdminTourWalkthrough({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Quick Guide — Step ${stepIndex + 1} of ${steps.length}`}
+      aria-label={`Quick Guide — Step ${stepIndex + 1} of ${activeSteps.length}`}
       className="no-print"
     >
       {/* Clickable backdrop layer (z-[45]: above sticky header/banner z-40, below Inspect modal z-50) */}
@@ -214,11 +259,44 @@ export function AdminTourWalkthrough({
         style={!isMobile && desktopStyle ? desktopStyle : undefined}
         onClick={(e) => e.stopPropagation()}
       >
+        {!steps && (
+          <div className="inline-flex p-0.5 rounded-lg bg-paper-100 border border-paper-200 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setTourMode("regular");
+                setStepIndex(0);
+              }}
+              className={`px-2.5 py-1 rounded-md transition-colors ${
+                tourMode === "regular"
+                  ? "bg-abyss text-track-300"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Regular In-Person
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTourMode("virtual");
+                setStepIndex(0);
+              }}
+              className={`px-2.5 py-1 rounded-md transition-colors ${
+                tourMode === "virtual"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Virtual Run
+            </button>
+          </div>
+        )}
+
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-0.5">
             <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-track-700">
               <Sparkles className="w-3.5 h-3.5" />
-              Step {stepIndex + 1} of {steps.length}
+              Step {stepIndex + 1} of {activeSteps.length}
             </span>
             <h3 className="font-display font-bold text-xl text-slate-900 leading-tight">
               {currentStep.title}
@@ -240,7 +318,7 @@ export function AdminTourWalkthrough({
 
         {/* Progress dots */}
         <div className="flex items-center gap-1.5" aria-hidden="true">
-          {steps.map((_, idx) => (
+          {activeSteps.map((_, idx) => (
             <span
               key={idx}
               className={`h-1.5 rounded-full transition-all duration-200 ${
@@ -286,7 +364,7 @@ export function AdminTourWalkthrough({
               <button
                 type="button"
                 onClick={() =>
-                  setStepIndex((i) => Math.min(steps.length - 1, i + 1))
+                  setStepIndex((i) => Math.min(activeSteps.length - 1, i + 1))
                 }
                 className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold"
               >
