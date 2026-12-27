@@ -1123,11 +1123,7 @@ export function OrganizerWorkspace({
               ))}
             </select>
 
-            {!(
-              activeEvent.event_type === "virtual" &&
-              activeEvent.singlet_enabled === false &&
-              activeEvent.finisher_shirt_enabled === false
-            ) && (
+            {activeEvent.event_type !== "virtual" && (
               <select
                 value={shirtFilter}
                 onChange={(e) => setShirtFilter(e.target.value)}
