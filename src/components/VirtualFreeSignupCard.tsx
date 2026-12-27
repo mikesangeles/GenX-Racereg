@@ -11,6 +11,8 @@ import {
 import type { EventWithConfig, RacePassRecord } from "@/lib/types";
 import { ALLOWED_VIRTUAL_APPS } from "@/lib/virtual";
 import { buildDefaultWaiver } from "@/lib/waiver";
+import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
+import { VirtualCountdownChip } from "./VirtualCountdownChip";
 
 interface VirtualFreeSignupCardProps {
   event: EventWithConfig;
@@ -123,6 +125,11 @@ export function VirtualFreeSignupCard({
                   ? "Single or Cumulative Mode"
                   : "Cumulative KM Mode"}
             </span>
+            <VirtualCountdownChip
+              challengeStartDate={event.challenge_start_date}
+              challengeEndDate={event.challenge_end_date ?? event.event_date}
+              graceDays={graceDays}
+            />
           </div>
           <Link
             href={`/r/${event.slug}/leaderboard`}
@@ -171,6 +178,8 @@ export function VirtualFreeSignupCard({
           </p>
         )}
       </div>
+
+      <VirtualCommunityPulse slug={event.slug} />
 
       {/* Free Digital Entry (₱0) Auto-Approved Option */}
       {hasFreeTier && (

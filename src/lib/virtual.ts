@@ -140,6 +140,189 @@ export function formatLeaderboardDisplayName(fullName: string): string {
   return `${trimmed.charAt(0)}***`;
 }
 
+export function formatPublicRunnerName(
+  fullName: string,
+  nickname?: string | null,
+  visibility?: string | null
+): string {
+  const cleanFull = String(fullName ?? "").trim();
+  const cleanNick = String(nickname ?? "").trim();
+  const vis = String(visibility ?? "first_last_initial");
+
+  if (vis === "anonymous") {
+    const first = (cleanFull || cleanNick || "R").charAt(0).toUpperCase();
+    return `${first}***`;
+  }
+  if (vis === "full_name" && cleanFull) {
+    return cleanFull;
+  }
+  if (vis === "nickname" && cleanNick) {
+    return cleanNick;
+  }
+  return formatLeaderboardDisplayName(cleanFull || cleanNick);
+}
+
+export interface AidStationMilestone {
+  pct: 25 | 50 | 75 | 100;
+  label: string;
+  thresholdKm: number;
+  unlocked: boolean;
+  remainingKm: number;
+}
+
+export function computeAidStationMilestones(
+  verifiedKm: number,
+  targetKm: number
+): AidStationMilestone[] {
+  const safeTarget = Math.max(1, Number(targetKm) || 1);
+  const safeVerified = Math.max(0, Number(verifiedKm) || 0);
+  const specs: Array<{ pct: 25 | 50 | 75 | 100; label: string }> = [
+    { pct: 25, label: "First Stride" },
+    { pct: 50, label: "Halfway There" },
+    { pct: 75, label: "Final Stretch" },
+    { pct: 100, label: "Verified Finisher" }
+  ];
+  return specs.map(({ pct, label }) => {
+    const thresholdKm = Math.round((safeTarget * pct) / 100 * 100) / 100;
+    const unlocked = safeVerified + 0.0001 >= thresholdKm;
+    const remainingKm = unlocked
+      ? 0
+      : Math.max(0, Math.round((thresholdKm - safeVerified) * 100) / 100);
+    return { pct, label, thresholdKm, unlocked, remainingKm };
+  });
+}
+
+export interface EffortBadge {
+  id: "day_one" | "hat_trick" | "treadmill_grit";
+  label: string;
+  description: string;
+}
+
+export function computeEffortBadges(
+  logs: Array<{
+    status: string;
+    run_date: string;
+    is_treadmill?: boolean;
+    source_app?: string;
+  }>,
+  challengeStartDate?: string | null
+): EffortBadge[] {
+  const approved = logs.filter((l) => l.status === "approved");
+  if (approved.length === 0) return [];
+
+  const earned: EffortBadge[] = [];
+
+  // 1. Day-1 Starter: at least 1 approved run within first 48h of challenge_start_date
+  if (challengeStartDate) {
+    const startMs = Date.parse(challengeStartDate);
+    if (Number.isFinite(startMs)) {
+      const startDayStart = new Date(challengeStartDate);
+      startDayStart.setUTCHours(0, 0, 0, 0);
+      const windowEndMs = startDayStart.getTime() + 48 * 3600 * 1000;
+      const hasDayOne = approved.some((l) => {
+        const dMs = Date.parse(`${l.run_date}T00:00:00Z`);
+        return (
+          Number.isFinite(dMs) &&
+          dMs >= startDayStart.getTime() - 24 * 3600 * 1000 &&
+          dMs <= windowEndMs
+        );
+      });
+      if (hasDayOne) {
+        earned.push({
+          id: "day_one",
+          label: "Day-1 Starter",
+          description: "Logged an approved run within the first 48 hours of challenge start."
+        });
+      }
+    }
+  }
+
+  // 2. Hat-Trick: 3+ approved runs within any 7-day rolling window
+  const timestamps = approved
+    .map((l) => Date.parse(`${l.run_date}T00:00:00Z`))
+    .filter((ms) => Number.isFinite(ms))
+    .sort((a, b) => a - b);
+  let hasHatTrick = false;
+  const sevenDaysMs = 7 * 86400 * 1000;
+  for (let i = 0; i + 2 < timestamps.length; i += 1) {
+    if (timestamps[i + 2] - timestamps[i] <= sevenDaysMs) {
+      hasHatTrick = true;
+      break;
+    }
+  }
+  if (hasHatTrick) {
+    earned.push({
+      id: "hat_trick",
+      label: "Hat-Trick",
+      description: "Logged 3+ approved runs within a 7-day rolling window."
+    });
+  }
+
+  // 3. Treadmill Grit: at least 1 approved treadmill run
+  const hasTreadmill = approved.some(
+    (l) => Boolean(l.is_treadmill) || /treadmill/i.test(String(l.source_app ?? ""))
+  );
+  if (hasTreadmill) {
+    earned.push({
+      id: "treadmill_grit",
+      label: "Treadmill Grit",
+      description: "Completed at least 1 approved treadmill run."
+    });
+  }
+
+  return earned;
+}
+
+export interface CountdownState {
+  phase: "before" | "active" | "grace" | "ended";
+  label: string;
+}
+
+export function computeCountdownState(
+  challengeStartDate?: string | null,
+  challengeEndDate?: string | null,
+  graceDays?: number | null,
+  nowMs: number = Date.now()
+): CountdownState | null {
+  const startMs = challengeStartDate ? Date.parse(challengeStartDate) : NaN;
+  const endMs = challengeEndDate ? Date.parse(challengeEndDate) : NaN;
+  if (!Number.isFinite(startMs) && !Number.isFinite(endMs)) return null;
+
+  const days = Math.max(0, Number(graceDays ?? 3) || 0);
+  const graceEndMs = Number.isFinite(endMs) ? endMs + days * 86400000 : NaN;
+
+  const formatDhm = (diffMs: number, includeMinutes: boolean) => {
+    const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    return includeMinutes ? `${d}d ${h}h ${m}m` : `${d}d ${h}h`;
+  };
+
+  if (Number.isFinite(startMs) && nowMs < startMs) {
+    return {
+      phase: "before",
+      label: `Gun Start in ${formatDhm(startMs - nowMs, true)}`
+    };
+  }
+  if (Number.isFinite(endMs) && nowMs <= endMs) {
+    return {
+      phase: "active",
+      label: `Challenge Ends in ${formatDhm(endMs - nowMs, false)}`
+    };
+  }
+  if (Number.isFinite(graceEndMs) && nowMs <= graceEndMs) {
+    return {
+      phase: "grace",
+      label: `Final Proof Cutoff in ${formatDhm(graceEndMs - nowMs, false)}`
+    };
+  }
+  return {
+    phase: "ended",
+    label: "Challenge Completed"
+  };
+}
+
 function csvCell(value: unknown): string {
   const str = String(value ?? "");
   if (/[",\n\r]/.test(str)) {

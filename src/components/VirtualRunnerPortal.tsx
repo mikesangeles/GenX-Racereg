@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Camera,
   Check,
   CheckCircle2,
   Clock,
@@ -8,6 +9,7 @@ import {
   Lock,
   Package,
   ShoppingBag,
+  Sparkles,
   Trophy,
   Upload,
   XCircle
@@ -25,6 +27,8 @@ import {
   ALLOWED_VIRTUAL_APPS,
   FULFILLMENT_STATUS_LABELS,
   SHIPPING_REGIONS,
+  computeAidStationMilestones,
+  computeEffortBadges,
   computeGraceDeadlineIso,
   formatPace,
   formatSecondsToHms,
@@ -33,6 +37,7 @@ import {
   parseHmsToSeconds,
   parseTargetKm
 } from "@/lib/virtual";
+import { VirtualCheckInCardModal } from "./VirtualCheckInCardModal";
 import { VirtualFinisherCard } from "./VirtualFinisherCard";
 
 interface VirtualRunnerPortalProps {
@@ -49,6 +54,10 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [cardModal, setCardModal] = useState<{
+    mode: "checkin" | "finisher";
+    runLog?: VirtualRunLogRecord | null;
+  } | null>(null);
 
   // Run log submission form
   const [runDate, setRunDate] = useState(() =>
@@ -416,6 +425,76 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
           )}
         </p>
 
+        {/* Aid-Station Milestones (25% · 50% · 75% · 100%) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          {computeAidStationMilestones(verifiedKm, targetKm).map((ms) => (
+            <div
+              key={ms.pct}
+              className={`rounded-xl border px-3 py-2 text-center transition-colors ${
+                ms.unlocked
+                  ? "bg-track-50 border-track-400 shadow-sm ring-1 ring-track-300/60"
+                  : "bg-paper-50 border-paper-200 opacity-75"
+              }`}
+            >
+              <p
+                className={`text-[10px] font-extrabold uppercase tracking-wider tabular-nums ${
+                  ms.unlocked ? "text-track-700" : "text-slate-400"
+                }`}
+              >
+                {ms.pct}%
+              </p>
+              <p
+                className={`text-xs font-bold leading-tight mt-0.5 ${
+                  ms.unlocked ? "text-abyss" : "text-slate-500"
+                }`}
+              >
+                {ms.label}
+              </p>
+              <p className="text-[10px] text-slate-500 tabular-nums mt-0.5">
+                {ms.unlocked
+                  ? "Unlocked!"
+                  : `${ms.remainingKm.toFixed(1)} km left`}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Dynamic Effort Badges */}
+        {(() => {
+          const badges = computeEffortBadges(logs, pass.challenge_start_date);
+          if (badges.length === 0) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mr-1">
+                Effort Badges:
+              </span>
+              {badges.map((b) => (
+                <span
+                  key={b.id}
+                  title={b.description}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-900 text-[11px] font-bold"
+                >
+                  <Sparkles className="w-3 h-3 text-indigo-600" />
+                  {b.label}
+                </span>
+              ))}
+            </div>
+          );
+        })()}
+
+        {(finisherVerified || verifiedKm >= targetKm) && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setCardModal({ mode: "finisher" })}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors"
+            >
+              <Camera className="w-4 h-4" />
+              Create Finisher Card
+            </button>
+          </div>
+        )}
+
         {!finisherVerified && (
           <div className="rounded-xl bg-paper-50 border border-dashed border-paper-300 px-3.5 py-3 flex items-start gap-2.5">
             <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
@@ -780,24 +859,38 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                       </p>
                     )}
                   </div>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold capitalize ${
-                      log.status === "approved"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : log.status === "rejected"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {log.status === "approved" ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : log.status === "rejected" ? (
-                      <XCircle className="w-3 h-3" />
-                    ) : (
-                      <Clock className="w-3 h-3" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {log.status !== "rejected" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCardModal({ mode: "checkin", runLog: log })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-track-300 text-track-800 hover:bg-track-50 font-bold transition-colors"
+                      >
+                        <Camera className="w-3 h-3 text-track-700" />
+                        Check-In Card
+                      </button>
                     )}
-                    {log.status}
-                  </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold capitalize ${
+                        log.status === "approved"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : log.status === "rejected"
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {log.status === "approved" ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : log.status === "rejected" ? (
+                        <XCircle className="w-3 h-3" />
+                      ) : (
+                        <Clock className="w-3 h-3" />
+                      )}
+                      {log.status}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1164,6 +1257,25 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
           </div>
         </form>
       ) : null}
+
+      {cardModal && (
+        <VirtualCheckInCardModal
+          open={true}
+          onClose={() => setCardModal(null)}
+          mode={cardModal.mode}
+          pass={{
+            ...pass,
+            display_nickname: displayNickname.trim() || null,
+            leaderboard_visibility: leaderboardVisibility
+          }}
+          verifiedKm={verifiedKm}
+          targetKm={targetKm}
+          runLog={cardModal.runLog}
+          totalElapsedSeconds={logs
+            .filter((l) => l.status === "approved")
+            .reduce((sum, l) => sum + Number(l.elapsed_seconds ?? 0), 0)}
+        />
+      )}
     </section>
   );
 }
