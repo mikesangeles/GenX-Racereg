@@ -15,7 +15,7 @@ import {
   XCircle
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getEventBySlug } from "@/lib/data-service";
 import { formatPhp, formatTimestamp } from "@/lib/format";
 import { RECEIPT_PROOF_PRESET, compressImage } from "@/lib/image-compress";
@@ -35,7 +35,6 @@ import {
   formatSecondsToHms,
   getShippingRateForRegion,
   isPastGraceWindow,
-  parseHmsToSeconds,
   parseTargetKm
 } from "@/lib/virtual";
 import { VirtualCheckInCardModal } from "./VirtualCheckInCardModal";
@@ -65,7 +64,11 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     new Date().toISOString().slice(0, 10)
   );
   const [distanceKm, setDistanceKm] = useState("");
-  const [elapsedHms, setElapsedHms] = useState("");
+  const [elapsedHrs, setElapsedHrs] = useState("");
+  const [elapsedMin, setElapsedMin] = useState("");
+  const [elapsedSec, setElapsedSec] = useState("");
+  const minInputRef = useRef<HTMLInputElement | null>(null);
+  const secInputRef = useRef<HTMLInputElement | null>(null);
   const [sourceApp, setSourceApp] = useState<string>("Strava");
   const [activityUrl, setActivityUrl] = useState("");
   const [isTreadmill, setIsTreadmill] = useState(false);
@@ -285,6 +288,24 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       return;
     }
 
+    const hrs = Math.max(0, Math.min(99, Number.parseInt(elapsedHrs || "0", 10) || 0));
+    const mins = Number.parseInt(elapsedMin || "0", 10) || 0;
+    const secs = Number.parseInt(elapsedSec || "0", 10) || 0;
+    if (mins < 0 || mins > 59) {
+      setError("Minutes must be between 0 and 59.");
+      return;
+    }
+    if (secs < 0 || secs > 59) {
+      setError("Seconds must be between 0 and 59.");
+      return;
+    }
+    const totalSeconds = hrs * 3600 + mins * 60 + secs;
+    if (totalSeconds <= 0) {
+      setError("Please enter your elapsed run time (greater than 00:00:00).");
+      return;
+    }
+    const formattedElapsedHms = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
     setSubmittingLog(true);
     try {
       const optimizedProof = await compressImage(proofFile, RECEIPT_PROOF_PRESET);
@@ -292,7 +313,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       fd.set("registration_code", pass.registration_code);
       fd.set("run_date", runDate);
       fd.set("distance_km", distanceKm);
-      fd.set("elapsed_hms", elapsedHms);
+      fd.set("elapsed_hms", formattedElapsedHms);
       fd.set("source_app", sourceApp);
       fd.set("activity_image_url", activityUrl);
       fd.set("is_treadmill", String(isTreadmill));
@@ -308,7 +329,9 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       }
 
       setDistanceKm("");
-      setElapsedHms("");
+      setElapsedHrs("");
+      setElapsedMin("");
+      setElapsedSec("");
       setActivityUrl("");
       setProofFile(null);
       setIsTreadmill(false);
@@ -723,44 +746,113 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Elapsed Time (HH:MM:SS) *
+                Elapsed Time *
               </label>
-              <input
-                type="text"
-                required
-                placeholder="00:32:15"
-                value={elapsedHms}
-                onChange={(e) => setElapsedHms(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums"
-              />
-              <p className="text-[11px] text-slate-500 mt-1">
-                Format: Hours:Minutes:Seconds — e.g.{" "}
-                <span className="font-mono font-semibold text-slate-700">
-                  00:32:00
-                </span>{" "}
-                for 32 minutes.
-              </p>
+              <div className="flex items-end gap-1.5">
+                <div className="flex-1 min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center mb-0.5">
+                    HRS
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder="00"
+                    aria-label="Hours"
+                    value={elapsedHrs}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                      setElapsedHrs(digits);
+                      if (digits.length === 2) {
+                        minInputRef.current?.focus();
+                      }
+                    }}
+                    className="w-full px-2 py-2 rounded-xl border border-slate-300 text-sm text-center font-semibold tabular-nums"
+                  />
+                </div>
+                <span className="pb-2 text-slate-400 font-bold text-base select-none">:</span>
+                <div className="flex-1 min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center mb-0.5">
+                    MIN
+                  </span>
+                  <input
+                    ref={minInputRef}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder="32"
+                    aria-label="Minutes"
+                    value={elapsedMin}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                      setElapsedMin(digits);
+                      if (digits.length === 2) {
+                        secInputRef.current?.focus();
+                      }
+                    }}
+                    className="w-full px-2 py-2 rounded-xl border border-slate-300 text-sm text-center font-semibold tabular-nums"
+                  />
+                </div>
+                <span className="pb-2 text-slate-400 font-bold text-base select-none">:</span>
+                <div className="flex-1 min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center mb-0.5">
+                    SEC
+                  </span>
+                  <input
+                    ref={secInputRef}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder="15"
+                    aria-label="Seconds"
+                    value={elapsedSec}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                      setElapsedSec(digits);
+                    }}
+                    className="w-full px-2 py-2 rounded-xl border border-slate-300 text-sm text-center font-semibold tabular-nums"
+                  />
+                </div>
+              </div>
               {(() => {
                 const dist = Number.parseFloat(distanceKm);
-                const secs = parseHmsToSeconds(elapsedHms);
-                if (
-                  Number.isFinite(dist) &&
-                  dist > 0 &&
-                  dist < 15 &&
-                  secs > 10800
-                ) {
+                const hrs = Number.parseInt(elapsedHrs || "0", 10) || 0;
+                const mins = Number.parseInt(elapsedMin || "0", 10) || 0;
+                const secs = Number.parseInt(elapsedSec || "0", 10) || 0;
+                const invalidPart = mins > 59 || secs > 59;
+                if (invalidPart) {
                   return (
-                    <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1">
-                      Heads up: that&apos;s over 3 hours for a {dist} km run. Did
-                      you mean{" "}
-                      <span className="font-mono">
-                        00:{elapsedHms.trim().split(":").slice(0, 2).join(":")}
-                      </span>
-                      ?
+                    <p className="text-[11px] font-semibold text-rose-700 mt-1">
+                      Minutes and seconds must be 00–59.
                     </p>
                   );
                 }
-                return null;
+                const totalSeconds = hrs * 3600 + mins * 60 + secs;
+                if (Number.isFinite(dist) && dist > 0 && totalSeconds > 0) {
+                  const paceSec = totalSeconds / dist;
+                  const pMin = Math.floor(Math.round(paceSec) / 60);
+                  const pSec = Math.round(paceSec) % 60;
+                  const paceLabel = `${pMin}:${String(pSec).padStart(2, "0")} /km`;
+                  const suspicious = paceSec < 150 || paceSec > 1800;
+                  return (
+                    <div className="mt-1.5 space-y-1">
+                      <p className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                        Estimated Pace:{" "}
+                        <span className="text-track-700 font-bold">{paceLabel}</span>
+                      </p>
+                      {suspicious && (
+                        <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                          Double-check your hours, minutes &amp; seconds.
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
+                return (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Leave <span className="font-semibold">HRS</span> blank for runs under 1 hour (e.g. MIN <span className="font-mono font-semibold text-slate-700">32</span>, SEC <span className="font-mono font-semibold text-slate-700">00</span>).
+                  </p>
+                );
               })()}
             </div>
 
