@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, Award, CheckCircle2, Clock, Trophy } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Clock, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { EventWithConfig, VirtualLeaderboardRow } from "@/lib/types";
+import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
 
 interface VirtualLeaderboardClientProps {
   slug: string;
@@ -27,6 +28,7 @@ export function VirtualLeaderboardClient({
   rows
 }: VirtualLeaderboardClientProps) {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [viewMode, setViewMode] = useState<"individual" | "clubs">("individual");
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -47,6 +49,34 @@ export function VirtualLeaderboardClient({
       (r) => (r.distance_label || r.category_name) === selectedCategory
     );
   }, [rows, selectedCategory]);
+
+  const clubRows = useMemo(() => {
+    const map = new Map<
+      string,
+      { label: string; totalKm: number; runnerCount: number; finishersCount: number }
+    >();
+    for (const r of filtered) {
+      const raw = String(r.club_name ?? "").trim();
+      if (!raw) continue;
+      const key = raw.toLowerCase();
+      const existing = map.get(key) ?? {
+        label: raw,
+        totalKm: 0,
+        runnerCount: 0,
+        finishersCount: 0
+      };
+      existing.totalKm += Number(r.verified_km ?? 0);
+      existing.runnerCount += 1;
+      if (r.finisher_verified) existing.finishersCount += 1;
+      map.set(key, existing);
+    }
+    return Array.from(map.values())
+      .map((entry) => ({
+        ...entry,
+        totalKm: Math.round(entry.totalKm * 100) / 100
+      }))
+      .sort((a, b) => b.totalKm - a.totalKm || b.finishersCount - a.finishersCount);
+  }, [filtered]);
 
   return (
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5 sm:space-y-6">
@@ -89,36 +119,118 @@ export function VirtualLeaderboardClient({
         </div>
       </section>
 
-      {categories.length > 1 && (
-        <div className="flex flex-wrap gap-2">
+      <VirtualCommunityPulse slug={slug} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex p-1 rounded-xl bg-white border border-paper-200 shadow-sm">
           <button
             type="button"
-            onClick={() => setSelectedCategory("ALL")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-              selectedCategory === "ALL"
-                ? "bg-abyss text-white"
-                : "bg-white border border-paper-200 text-slate-700 hover:bg-paper-100"
+            onClick={() => setViewMode("individual")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              viewMode === "individual"
+                ? "bg-abyss text-track-300"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            All Categories ({rows.length})
+            Individual
           </button>
-          {categories.map((cat) => (
+          <button
+            type="button"
+            onClick={() => setViewMode("clubs")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              viewMode === "clubs"
+                ? "bg-abyss text-track-300"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            Clubs / Teams
+          </button>
+        </div>
+
+        {categories.length > 1 && (
+          <div className="flex flex-wrap gap-2">
             <button
-              key={cat}
               type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                selectedCategory === cat
+              onClick={() => setSelectedCategory("ALL")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                selectedCategory === "ALL"
                   ? "bg-abyss text-white"
                   : "bg-white border border-paper-200 text-slate-700 hover:bg-paper-100"
               }`}
             >
-              {cat}
+              All ({rows.length})
             </button>
-          ))}
-        </div>
-      )}
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                  selectedCategory === cat
+                    ? "bg-abyss text-white"
+                    : "bg-white border border-paper-200 text-slate-700 hover:bg-paper-100"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
+      {viewMode === "clubs" ? (
+        <section className="rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm">
+          {clubRows.length === 0 ? (
+            <div className="p-8 sm:p-10 text-center space-y-2">
+              <Users className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="text-sm font-semibold text-slate-700">
+                No clubs or teams on the board yet.
+              </p>
+              <p className="text-xs text-slate-500">
+                Want your crew on the board? Add your Club / Team name on signup or /pass.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-paper-100">
+              {clubRows.map((club, idx) => (
+                <div
+                  key={club.label}
+                  className="p-4 sm:px-5 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="inline-flex items-center justify-center min-w-[2.25rem] px-2 py-1 rounded-lg bg-paper-100 font-display font-extrabold text-sm text-abyss tabular-nums shrink-0">
+                      #{idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 text-sm sm:text-base truncate">
+                        {club.label}
+                      </p>
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        {club.runnerCount}{" "}
+                        {club.runnerCount === 1 ? "runner" : "runners"} ·{" "}
+                        {club.finishersCount}{" "}
+                        {club.finishersCount === 1 ? "finisher" : "finishers"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <p className="font-display font-extrabold text-lg sm:text-xl text-track-700">
+                      {club.totalKm.toFixed(2)} km
+                    </p>
+                    <p className="text-[10px] uppercase tracking-wide text-slate-400 font-bold">
+                      Total Verified
+                    </p>
+                  </div>
+                </div>
+              ))}
+              <p className="px-4 py-3 bg-paper-50 text-xs text-slate-500 text-center">
+                Want your crew on the board? Add your Club / Team name on signup or /pass.
+              </p>
+            </div>
+          )}
+        </section>
+      ) : (
       <section className="rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm">
         {filtered.length === 0 ? (
           <div className="p-8 sm:p-10 text-center space-y-2">
@@ -278,6 +390,7 @@ export function VirtualLeaderboardClient({
           </>
         )}
       </section>
+      )}
     </main>
   );
 }
