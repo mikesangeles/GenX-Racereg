@@ -12,6 +12,7 @@ import {
   Receipt,
   RefreshCw,
   RotateCcw,
+  Star,
   Trash2,
   Users
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
   listEventRegistrations,
   listOnboardingSubmissions,
   listOrganizers,
+  updateEventFeatured,
   updateEventPlatformFeePaid,
   updateEventStatus,
   updateOnboardingStatus
@@ -81,6 +83,7 @@ export function SuperAdminWorkspace({
     {}
   );
   const [savingFeeId, setSavingFeeId] = useState("");
+  const [savingFeaturedId, setSavingFeaturedId] = useState("");
   const [archivingEventId, setArchivingEventId] = useState("");
   const [confirmDeleteEventId, setConfirmDeleteEventId] = useState("");
   const [deletingEventId, setDeletingEventId] = useState("");
@@ -314,6 +317,57 @@ export function SuperAdminWorkspace({
       );
     } finally {
       setDeletingEventId("");
+    }
+  };
+
+  const featuredCount = useMemo(
+    () => events.filter((e) => Boolean(e.is_featured)).length,
+    [events]
+  );
+
+  const handleToggleFeatured = async (ev: EventWithConfig) => {
+    setError("");
+    const nextFeatured = !ev.is_featured;
+    if (nextFeatured && featuredCount >= 3) {
+      setError("Unpin one featured event first — maximum 3 featured races.");
+      return;
+    }
+    setSavingFeaturedId(ev.id);
+    try {
+      const usedOrders = new Set(
+        events
+          .filter((e) => e.id !== ev.id && e.is_featured && e.featured_order)
+          .map((e) => e.featured_order as number)
+      );
+      const defaultOrder = nextFeatured
+        ? ([1, 2, 3].find((n) => !usedOrders.has(n)) ?? 3)
+        : null;
+      await updateEventFeatured(ev.id, nextFeatured, defaultOrder);
+      await refreshAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update featured status."
+      );
+    } finally {
+      setSavingFeaturedId("");
+    }
+  };
+
+  const handleChangeFeaturedOrder = async (
+    ev: EventWithConfig,
+    order: number
+  ) => {
+    setError("");
+    setSavingFeaturedId(ev.id);
+    try {
+      await updateEventFeatured(ev.id, true, order);
+      await refreshAll();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update featured order."
+      );
+    } finally {
+      setSavingFeaturedId("");
     }
   };
 
@@ -597,6 +651,12 @@ export function SuperAdminWorkspace({
                           <h3 className="text-lg font-bold text-slate-900">
                             {ev.title}
                           </h3>
+                          {ev.is_featured && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase tracking-wide">
+                              <Star className="w-3 h-3 fill-amber-500 text-amber-600" />
+                              Featured{ev.featured_order ? ` #${ev.featured_order}` : ""}
+                            </span>
+                          )}
                           <span className="text-xs font-semibold text-slate-500 capitalize">
                             ({ev.status})
                           </span>
@@ -611,6 +671,45 @@ export function SuperAdminWorkspace({
                               ? "All-in (Organizer Absorbs)"
                               : "Pass-through (Runner Pays)"}
                           </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            disabled={savingFeaturedId === ev.id}
+                            onClick={() => handleToggleFeatured(ev)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                              ev.is_featured
+                                ? "bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100"
+                                : "bg-white border-slate-200 text-slate-600 hover:border-amber-300 hover:text-amber-800"
+                            }`}
+                          >
+                            <Star
+                              className={`w-3 h-3 ${
+                                ev.is_featured ? "fill-amber-500 text-amber-600" : ""
+                              }`}
+                            />
+                            {ev.is_featured
+                              ? "Unpin Featured"
+                              : `Feature on Homepage (${featuredCount}/3)`}
+                          </button>
+                          {ev.is_featured && (
+                            <select
+                              aria-label="Featured position"
+                              disabled={savingFeaturedId === ev.id}
+                              value={ev.featured_order ?? 1}
+                              onChange={(e) =>
+                                handleChangeFeaturedOrder(
+                                  ev,
+                                  Number(e.target.value)
+                                )
+                              }
+                              className="px-2 py-0.5 rounded-lg border border-amber-300 bg-amber-50/70 text-[11px] font-bold text-amber-950"
+                            >
+                              <option value={1}>Position #1</option>
+                              <option value={2}>Position #2</option>
+                              <option value={3}>Position #3</option>
+                            </select>
+                          )}
                         </div>
                         <p className="text-sm text-slate-600">
                           {ev.organizer_name} · {formatEventDateRange(ev)} ·{" "}

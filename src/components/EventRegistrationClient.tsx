@@ -1194,7 +1194,18 @@ export function EventRegistrationClient({
                                   {cat.name}
                                 </p>
                                 <p className="text-xs text-slate-600 mt-0.5">
-                                  {cat.inclusions}
+                                  {event.event_type === "virtual" &&
+                                  event.singlet_enabled !== true
+                                    ? (cat.inclusions || "")
+                                        .split(",")
+                                        .map((item) => item.trim())
+                                        .filter(
+                                          (item) =>
+                                            item &&
+                                            !/^(event\s+)?singlet$/i.test(item)
+                                        )
+                                        .join(", ")
+                                    : cat.inclusions}
                                 </p>
                               </div>
                               <div className="text-right shrink-0 tabular-nums">

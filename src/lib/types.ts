@@ -258,6 +258,8 @@ export interface EventRecord {
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
+  is_featured?: boolean;
+  featured_order?: number | null;
   platform_fee_paid_php: number;
   created_by: string | null;
   created_at: string;
@@ -656,6 +658,8 @@ export interface UpsertEventPayload {
   early_bird_until: string | null;
   waiver_text: string;
   status: EventStatus;
+  is_featured?: boolean;
+  featured_order?: number | null;
   categories: UpsertCategoryInput[];
   shirt_sizes: UpsertShirtSizeInput[];
 }
