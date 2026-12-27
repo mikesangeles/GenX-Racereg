@@ -73,6 +73,17 @@ export function OnboardingIntakeClient() {
   const [challengeStartDate, setChallengeStartDate] = useState("");
   const [virtualMode, setVirtualMode] = useState<VirtualMode>("cumulative");
   const [freeDigitalOnlyNoGcash, setFreeDigitalOnlyNoGcash] = useState(false);
+  const [medalOnlyPricePhp, setMedalOnlyPricePhp] = useState("");
+  const [medalShirtPricePhp, setMedalShirtPricePhp] = useState("");
+  const [regionalShipping, setRegionalShipping] = useState<Record<string, string>>({
+    NCR: "100",
+    Luzon: "100",
+    Visayas: "120",
+    Mindanao: "130",
+    Island: "150"
+  });
+  const [submissionGraceDays, setSubmissionGraceDays] = useState(3);
+  const [noCompletionNoReward, setNoCompletionNoReward] = useState(true);
   const [singletEnabled, setSingletEnabled] = useState(true);
   const [finisherShirtEnabled, setFinisherShirtEnabled] = useState(true);
   const [customFinisherStock, setCustomFinisherStock] = useState(false);
@@ -280,7 +291,23 @@ export function OnboardingIntakeClient() {
         waiver_text:
           waiverText.trim() || buildDefaultWaiver(eventTitle, eventType),
         request_promo_kit: requestPromoKit,
-        notes,
+        notes:
+          eventType === "virtual"
+            ? [
+                notes.trim(),
+                `[Virtual Setup] Grace Days: ${submissionGraceDays} · No Completion, No Reward: ${noCompletionNoReward ? "Yes" : "No"}${
+                  medalOnlyPricePhp.trim() ? ` · Medal Only Upgrade: ₱${medalOnlyPricePhp.trim()}` : ""
+                }${
+                  medalShirtPricePhp.trim() ? ` · Medal + Shirt Upgrade: ₱${medalShirtPricePhp.trim()}` : ""
+                }${
+                  shippingEnabled
+                    ? ` · Regional Shipping: NCR ₱${regionalShipping.NCR || "0"} / Luzon ₱${regionalShipping.Luzon || "0"} / Visayas ₱${regionalShipping.Visayas || "0"} / Mindanao ₱${regionalShipping.Mindanao || "0"} / Island ₱${regionalShipping.Island || "0"}`
+                    : ""
+                }`
+              ]
+                .filter(Boolean)
+                .join("\n\n")
+            : notes,
         agreement_accepted: true,
         agreement_accepted_at: agreementAcceptedAt,
         categories: categories.map((c, idx) => ({ ...c, sort_order: idx + 1 })),
@@ -612,6 +639,47 @@ export function OnboardingIntakeClient() {
                     <option value="both">Both (Single or Cumulative)</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Submission Grace Days
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={submissionGraceDays}
+                    onChange={(e) =>
+                      setSubmissionGraceDays(
+                        e.target.value === ""
+                          ? 0
+                          : Math.max(0, Math.min(30, Number(e.target.value) || 0))
+                      )
+                    }
+                    placeholder="3"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Extra days after the challenge ends to upload final run proof.
+                  </p>
+                </div>
+                <div className="flex items-center">
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-indigo-200 bg-indigo-50/50 cursor-pointer w-full">
+                    <input
+                      type="checkbox"
+                      checked={noCompletionNoReward}
+                      onChange={(e) => setNoCompletionNoReward(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 accent-indigo-600 shrink-0"
+                    />
+                    <span className="text-xs leading-snug text-slate-800">
+                      <span className="block font-semibold text-indigo-950">
+                        No Completion, No Reward
+                      </span>
+                      <span className="block text-slate-600 mt-0.5">
+                        Physical finisher kits ship only after target KM is verified.
+                      </span>
+                    </span>
+                  </label>
+                </div>
               </>
             )}
             <div>
@@ -919,6 +987,11 @@ export function OnboardingIntakeClient() {
                 <p className="text-xs text-slate-500">
                   Add photos for your race page gallery and free promo poster/video.
                 </p>
+                {eventType === "virtual" && (
+                  <p className="text-[11px] text-indigo-700 mt-1">
+                    Tip: You can upload your custom Canva <strong>E-Bib &amp; E-Certificate</strong> templates directly in your Organizer Dashboard once the event is created.
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -1562,32 +1635,124 @@ export function OnboardingIntakeClient() {
                   className="mt-0.5 w-4 h-4 accent-track-700 shrink-0"
                 />
               </label>
-              {shippingEnabled && (
-                <div className="space-y-1.5">
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
-                      ₱
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder="150"
-                      value={shippingFeePhp === 0 ? "" : shippingFeePhp}
-                      onChange={(e) =>
-                        setShippingFeePhp(
-                          e.target.value === ""
-                            ? 0
-                            : Math.max(0, Number(e.target.value) || 0)
+              {shippingEnabled &&
+                (eventType === "virtual" ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-medium text-slate-600">
+                      Optional 5-Region Shipping Rates (₱)
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(["NCR", "Luzon", "Visayas", "Mindanao", "Island"] as const).map(
+                        (region) => (
+                          <div key={region} className="space-y-0.5">
+                            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide">
+                              {region}
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                                ₱
+                              </span>
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder={
+                                  region === "Visayas"
+                                    ? "120"
+                                    : region === "Mindanao"
+                                    ? "130"
+                                    : region === "Island"
+                                    ? "150"
+                                    : "100"
+                                }
+                                value={regionalShipping[region] ?? ""}
+                                onChange={(e) =>
+                                  setRegionalShipping((prev) => ({
+                                    ...prev,
+                                    [region]: e.target.value
+                                  }))
+                                }
+                                className="w-full pl-5 pr-2 py-1 rounded-lg border border-slate-300 bg-white text-xs tabular-nums"
+                              />
+                            </div>
+                          </div>
                         )
-                      }
-                      className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
-                    />
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-500 leading-snug">
+                      Can be fine-tuned anytime in your Organizer Dashboard before launch.
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Estimated flat shipping fee (regional rates for
-                    NCR/Luzon/Visayas/Mindanao/Island can be fine-tuned before
-                    launch).
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
+                        ₱
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="150"
+                        value={shippingFeePhp === 0 ? "" : shippingFeePhp}
+                        onChange={(e) =>
+                          setShippingFeePhp(
+                            e.target.value === ""
+                              ? 0
+                              : Math.max(0, Number(e.target.value) || 0)
+                          )
+                        }
+                        className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm tabular-nums"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Estimated flat shipping fee (regional rates for
+                      NCR/Luzon/Visayas/Mindanao/Island can be fine-tuned before
+                      launch).
+                    </p>
+                  </div>
+                ))}
+              {eventType === "virtual" && (
+                <div className="pt-2 border-t border-paper-200 space-y-2">
+                  <p className="text-[11px] font-semibold text-indigo-900">
+                    Optional Upgrade Kit Pricing (₱)
                   </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-medium text-slate-600 mb-0.5">
+                        Medal Only Upgrade Price (₱)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                          ₱
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="595"
+                          value={medalOnlyPricePhp}
+                          onChange={(e) => setMedalOnlyPricePhp(e.target.value)}
+                          className="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs tabular-nums"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium text-slate-600 mb-0.5">
+                        Medal + Finisher Shirt Upgrade Price (₱)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                          ₱
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="1095"
+                          value={medalShirtPricePhp}
+                          onChange={(e) => setMedalShirtPricePhp(e.target.value)}
+                          className="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

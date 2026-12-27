@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Package,
   ShieldCheck,
+  Trash2,
   Trophy,
   X,
   XCircle
@@ -364,11 +365,17 @@ export function DemoVirtualAdmin({
     useState<DemoVirtualReg | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Template preview toggles
+  // Template preview toggles & simulated X/Y sliders
   const [showBibQr, setShowBibQr] = useState(true);
   const [showCertName, setShowCertName] = useState(true);
   const [showCertStats, setShowCertStats] = useState(true);
   const [showCertDate, setShowCertDate] = useState(true);
+  const [certNameX, setCertNameX] = useState(50);
+  const [certNameY, setCertNameY] = useState(49);
+  const [bibPosX, setBibPosX] = useState(50);
+  const [bibPosY, setBibPosY] = useState(48);
+  const [showDemoSizeChart, setShowDemoSizeChart] = useState(false);
+  const [demoPreorderOpen, setDemoPreorderOpen] = useState(false);
   const ebibCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const certCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -380,6 +387,12 @@ export function DemoVirtualAdmin({
     setInspectReceiptReg(null);
     setProofFilter("pending");
     setActiveTab("registrations");
+    setCertNameX(50);
+    setCertNameY(49);
+    setBibPosX(50);
+    setBibPosY(48);
+    setShowDemoSizeChart(false);
+    setDemoPreorderOpen(false);
   }, [resetNonce]);
 
   useEffect(() => {
@@ -720,7 +733,7 @@ export function DemoVirtualAdmin({
                           {reg.finisher_verified ? " · Finisher" : ""}
                         </p>
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                         <button
                           type="button"
                           onClick={() => setInspectReg(reg)}
@@ -728,6 +741,24 @@ export function DemoVirtualAdmin({
                         >
                           <Eye className="w-3.5 h-3.5" />
                           Inspect
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRegs((prev) => prev.filter((r) => r.id !== reg.id));
+                            setProofs((prev) =>
+                              prev.filter((p) => p.reg_id !== reg.id)
+                            );
+                            if (inspectReg?.id === reg.id) setInspectReg(null);
+                            onShowToast(
+                              `Removed ${reg.full_name} (demo only — Reset Demo restores).`
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold"
+                          title="Simulate delete (client-side only)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
                         </button>
                       </td>
                     </tr>
@@ -957,73 +988,226 @@ export function DemoVirtualAdmin({
 
       {/* Tab 4: Templates & Kit Preview */}
       {activeTab === "templates" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Hash className="w-4 h-4 text-track-700" />
-                <h4 className="font-display font-bold text-lg text-slate-900">
-                  Custom E-Bib Template (Demo)
-                </h4>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Hash className="w-4 h-4 text-track-700" />
+                  <h4 className="font-display font-bold text-lg text-slate-900">
+                    Custom E-Bib Template (Demo)
+                  </h4>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showBibQr}
+                    onChange={(e) => setShowBibQr(e.target.checked)}
+                  />
+                  Show QR
+                </label>
               </div>
-              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showBibQr}
-                  onChange={(e) => setShowBibQr(e.target.checked)}
-                />
-                Show QR
-              </label>
+              <div className="rounded-xl overflow-hidden border border-paper-200 bg-paper-100">
+                <canvas ref={ebibCanvasRef} className="w-full h-auto block" />
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-[11px] bg-paper-50 border border-paper-200 rounded-xl p-3">
+                <label className="space-y-1">
+                  <span className="font-semibold text-slate-700 flex justify-between">
+                    <span>Bib # X (%)</span>
+                    <span className="font-mono">{bibPosX}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={20}
+                    max={80}
+                    value={bibPosX}
+                    onChange={(e) => setBibPosX(Number(e.target.value))}
+                    className="w-full accent-indigo-600"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-slate-700 flex justify-between">
+                    <span>Bib # Y (%)</span>
+                    <span className="font-mono">{bibPosY}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={30}
+                    max={70}
+                    value={bibPosY}
+                    onChange={(e) => setBibPosY(Number(e.target.value))}
+                    className="w-full accent-indigo-600"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                In live `/admin`, upload any Canva/Figma PNG or JPG and drag sliders to place every field. Runners download after approval (or immediately on Free Digital).
+              </p>
             </div>
-            <div className="rounded-xl overflow-hidden border border-paper-200 bg-paper-100">
-              <canvas ref={ebibCanvasRef} className="w-full h-auto block" />
+
+            <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Award className="w-4 h-4 text-track-700" />
+                  <h4 className="font-display font-bold text-lg text-slate-900">
+                    Custom E-Certificate (Demo)
+                  </h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-700">
+                  <label className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showCertName}
+                      onChange={(e) => setShowCertName(e.target.checked)}
+                    />
+                    Name
+                  </label>
+                  <label className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showCertStats}
+                      onChange={(e) => setShowCertStats(e.target.checked)}
+                    />
+                    Stats
+                  </label>
+                  <label className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showCertDate}
+                      onChange={(e) => setShowCertDate(e.target.checked)}
+                    />
+                    Date
+                  </label>
+                </div>
+              </div>
+              <div className="rounded-xl overflow-hidden border border-paper-200 bg-paper-100">
+                <canvas ref={certCanvasRef} className="w-full h-auto block" />
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-[11px] bg-paper-50 border border-paper-200 rounded-xl p-3">
+                <label className="space-y-1">
+                  <span className="font-semibold text-slate-700 flex justify-between">
+                    <span>Name X (%)</span>
+                    <span className="font-mono">{certNameX}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={25}
+                    max={75}
+                    value={certNameX}
+                    onChange={(e) => setCertNameX(Number(e.target.value))}
+                    className="w-full accent-indigo-600"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-slate-700 flex justify-between">
+                    <span>Name Y (%)</span>
+                    <span className="font-mono">{certNameY}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={32}
+                    max={65}
+                    value={certNameY}
+                    onChange={(e) => setCertNameY(Number(e.target.value))}
+                    className="w-full accent-indigo-600"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Unlocks automatically on `/pass` once verified KM reaches the target distance. Also supports optional client-side Runner Photos.
+              </p>
             </div>
-            <p className="text-[11px] text-slate-500">
-              In live `/admin`, upload any Canva/Figma PNG or JPG and drag sliders to place every field. Runners download immediately after signup.
-            </p>
           </div>
 
-          <div className="rounded-2xl bg-white border border-paper-200 p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-track-700" />
-                <h4 className="font-display font-bold text-lg text-slate-900">
-                  Custom E-Certificate (Demo)
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Collapsible Standard PH Size Chart Preview */}
+            <div className="rounded-2xl bg-white border border-paper-200 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-bold text-sm text-slate-900">
+                  Standard PH Unisex Dri-Fit Size Chart
                 </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoSizeChart((v) => !v)}
+                  className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline underline-offset-2"
+                >
+                  {showDemoSizeChart ? "Hide Chart" : "Show Chart (in)"}
+                </button>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-700">
-                <label className="inline-flex items-center gap-1 cursor-pointer">
+              {showDemoSizeChart ? (
+                <div className="overflow-x-auto text-xs">
+                  <table className="w-full text-left tabular-nums">
+                    <thead className="text-slate-500 border-b border-paper-200">
+                      <tr>
+                        <th className="py-1 pr-2 font-semibold">Size</th>
+                        <th className="py-1 px-2 font-semibold">XS</th>
+                        <th className="py-1 px-2 font-semibold">S</th>
+                        <th className="py-1 px-2 font-semibold">M</th>
+                        <th className="py-1 px-2 font-semibold">L</th>
+                        <th className="py-1 px-2 font-semibold">XL</th>
+                        <th className="py-1 pl-2 font-semibold">2XL</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-slate-700 divide-y divide-paper-100">
+                      <tr>
+                        <td className="py-1 pr-2 font-semibold">Chest</td>
+                        <td className="py-1 px-2">18&quot;</td>
+                        <td className="py-1 px-2">19&quot;</td>
+                        <td className="py-1 px-2">20&quot;</td>
+                        <td className="py-1 px-2">21&quot;</td>
+                        <td className="py-1 px-2">22&quot;</td>
+                        <td className="py-1 pl-2">23&quot;</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1 pr-2 font-semibold">Length</td>
+                        <td className="py-1 px-2">25&quot;</td>
+                        <td className="py-1 px-2">26&quot;</td>
+                        <td className="py-1 px-2">27&quot;</td>
+                        <td className="py-1 px-2">28&quot;</td>
+                        <td className="py-1 px-2">29&quot;</td>
+                        <td className="py-1 pl-2">30&quot;</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Shown automatically to runners selecting Finisher Shirt tiers.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Compact collapsible reference (XS 18&quot;×25&quot; to 2XL 23&quot;×30&quot;) displayed on shirt tiers.
+                </p>
+              )}
+            </div>
+
+            {/* Simulated Pre-order Opens At Toggle */}
+            <div className="rounded-2xl bg-white border border-paper-200 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-bold text-sm text-slate-900">
+                  Pre-order Opens At Gate (Simulated)
+                </h4>
+                <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={showCertName}
-                    onChange={(e) => setShowCertName(e.target.checked)}
+                    checked={demoPreorderOpen}
+                    onChange={(e) => setDemoPreorderOpen(e.target.checked)}
+                    className="rounded border-slate-300"
                   />
-                  Name
+                  {demoPreorderOpen ? "Open" : "Hold Until Date"}
                 </label>
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showCertStats}
-                    onChange={(e) => setShowCertStats(e.target.checked)}
-                  />
-                  Stats
-                </label>
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showCertDate}
-                    onChange={(e) => setShowCertDate(e.target.checked)}
-                  />
-                  Date
-                </label>
+              </div>
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                  demoPreorderOpen
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-amber-50 border-amber-200 text-amber-900"
+                }`}
+              >
+                {demoPreorderOpen
+                  ? "On /pass: GCash QR, regional shipping, and Kit Upgrade form are LIVE."
+                  : "On /pass: GCash details stay safely saved while runners see “Pre-orders open Jan 15, 2027”."}
               </div>
             </div>
-            <div className="rounded-xl overflow-hidden border border-paper-200 bg-paper-100">
-              <canvas ref={certCanvasRef} className="w-full h-auto block" />
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Unlocks automatically on `/pass` once verified KM reaches the target distance. Also supports optional client-side Runner Photos.
-            </p>
           </div>
         </div>
       )}

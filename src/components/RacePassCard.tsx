@@ -485,17 +485,38 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                   Create &ldquo;I&rsquo;m Running!&rdquo; Photo
                 </button>
 
-                {isVirtual && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadEbib}
-                    disabled={downloadingEbib}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-bold transition-colors duration-150"
-                  >
-                    <Download className="w-4 h-4" />
-                    {downloadingEbib ? "Generating E-Bib…" : "Download E-Bib (PNG)"}
-                  </button>
-                )}
+                {isVirtual && (() => {
+                  const canDownloadEbib =
+                    pass.status === "approved" &&
+                    Boolean(pass.bib_number?.trim());
+                  return (
+                    <div className="inline-flex flex-col gap-1">
+                      <button
+                        type="button"
+                        onClick={handleDownloadEbib}
+                        disabled={!canDownloadEbib || downloadingEbib}
+                        title={
+                          canDownloadEbib
+                            ? "Download your Digital E-Bib (PNG)"
+                            : "E-Bib unlocks after GCash approval"
+                        }
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors duration-150"
+                      >
+                        <Download className="w-4 h-4" />
+                        {downloadingEbib
+                          ? "Generating E-Bib…"
+                          : canDownloadEbib
+                            ? "Download E-Bib (PNG)"
+                            : "E-Bib Locked"}
+                      </button>
+                      {!canDownloadEbib && (
+                        <span className="text-[11px] font-medium text-amber-800">
+                          E-Bib unlocks after GCash approval
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <button
                   type="button"
