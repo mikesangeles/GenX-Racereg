@@ -632,7 +632,9 @@ export function EventRegistrationClient({
         claiming_method: event.shipping_enabled ? claimingMethod : "pickup",
         shipping_address:
           event.shipping_enabled && claimingMethod === "shipping"
-            ? shippingAddress.trim()
+            ? isHybridVirtual && shippingRegion
+              ? `[Region: ${shippingRegion}] ${shippingAddress.trim()}`
+              : shippingAddress.trim()
             : "",
         runners: runners.map((r) => {
           const selectedCat = event.categories.find((c) => c.id === r.category_id);
@@ -1109,7 +1111,9 @@ export function EventRegistrationClient({
                           {runners.length > 1
                             ? `1.${idx + 1} ${runnerLabel}`
                             : hasApparel
-                              ? "1. Distance, Singlet & Runner Details"
+                              ? event.event_type === "virtual"
+                                ? "1. Distance, Finisher Shirt & Runner Details"
+                                : "1. Distance, Singlet & Runner Details"
                               : "1. Distance & Runner Details"}
                         </h2>
                         {pricing.isPromoFree && (

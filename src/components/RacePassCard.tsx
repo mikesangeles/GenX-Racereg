@@ -311,7 +311,9 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
             </div>
             {!hideSinglet && (
               <div>
-                <p className="text-xs text-slate-500">Singlet Size</p>
+                <p className="text-xs text-slate-500">
+                  {isVirtual ? "Finisher Shirt Size" : "Singlet Size"}
+                </p>
                 <p className="font-display font-extrabold text-2xl text-track-700 leading-none mt-1">
                   {pass.shirt_size_code}
                 </p>
