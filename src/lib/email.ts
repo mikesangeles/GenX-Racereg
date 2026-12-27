@@ -49,27 +49,37 @@ async function sendEmailMessage(params: {
   const safeFromName = cfg.fromName.replace(/"/g, "");
 
   if (cfg.resendApiKey) {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${cfg.resendApiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        from: `${safeFromName} <${cfg.resendFromEmail}>`,
-        to: [params.to],
-        reply_to: cfg.replyToEmail,
-        subject: params.subject,
-        html: params.html,
-        ...(params.text ? { text: params.text } : {})
-      })
-    });
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cfg.resendApiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: `${safeFromName} <${cfg.resendFromEmail}>`,
+          to: [params.to],
+          reply_to: cfg.replyToEmail,
+          subject: params.subject,
+          html: params.html,
+          ...(params.text ? { text: params.text } : {})
+        })
+      });
 
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(`Resend API error (${res.status}): ${detail || res.statusText}`);
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        throw new Error(`Resend API error (${res.status}): ${detail || res.statusText}`);
+      }
+      return;
+    } catch (resendErr) {
+      if (!cfg.user || !cfg.pass) {
+        throw resendErr;
+      }
+      console.warn(
+        "[GenX-Racereg] Resend send failed, falling back to Gmail SMTP:",
+        resendErr instanceof Error ? resendErr.message : "Unknown error"
+      );
     }
-    return;
   }
 
   const transporter = nodemailer.createTransport({
