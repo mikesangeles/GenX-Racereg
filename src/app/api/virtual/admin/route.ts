@@ -123,13 +123,25 @@ export async function GET(req: NextRequest) {
       (r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt") &&
       paidStatuses.has(String(r.fulfillment_status || ""))
   );
+  const paidRevenueRows = regRows.filter((r) => {
+    const total = Number(r.total_fee_php ?? 0);
+    if (total <= 0) return false;
+    const isPaidUpgrade =
+      (r.reward_tier === "medal_only" || r.reward_tier === "medal_shirt") &&
+      paidStatuses.has(String(r.fulfillment_status || ""));
+    const isUpfrontPaidApproved =
+      r.status === "approved" &&
+      r.reward_tier !== "digital_free" &&
+      String(r.gcash_ref_no || "").toUpperCase() !== "FREE-DIGITAL";
+    return isPaidUpgrade || isUpfrontPaidApproved;
+  });
   const kpis = {
     totalRegistered: regRows.filter((r) => r.status !== "rejected").length,
     waitlistCount: regRows.filter((r) => r.medal_interest_waitlist).length,
     verifiedFinishers: regRows.filter((r) => r.virtual_finisher_verified).length,
     paidUpgrades: paidUpgradeRows.length,
     totalCollected: Math.round(
-      paidUpgradeRows.reduce((sum, r) => sum + Number(r.total_fee_php ?? 0), 0)
+      paidRevenueRows.reduce((sum, r) => sum + Number(r.total_fee_php ?? 0), 0)
     ),
     totalVerifiedKm:
       Math.round(

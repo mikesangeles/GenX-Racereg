@@ -71,6 +71,14 @@ function formatRewardTierLabel(tier?: string | null): string {
   }
 }
 
+function extractShippingRegion(reg: RegistrationRecord): string {
+  if (reg.shipping_region?.trim()) return reg.shipping_region.trim();
+  const addr = reg.shipping_address || "";
+  const match = addr.match(/\[Region:\s*([^\]]+)\]/i);
+  if (match?.[1]?.trim()) return match[1].trim();
+  return "—";
+}
+
 const FULFILLMENT_OPTIONS: FulfillmentStatus[] = [
   "none",
   "awaiting_upgrade_payment",
@@ -507,7 +515,7 @@ export function OrganizerVirtualTab({
                       {reg.finisher_shirt_size
                         ? ` · Shirt Size: ${reg.finisher_shirt_size}`
                         : ""}{" "}
-                      · Region: <strong>{reg.shipping_region || "—"}</strong>
+                      · Region: <strong>{extractShippingRegion(reg)}</strong>
                       {reg.engraving_name ? ` · Engraving: "${reg.engraving_name}"` : ""}
                     </p>
                     {(reg.gcash_ref_no || (reg.total_fee_php ?? 0) > 0) && (
@@ -773,7 +781,7 @@ export function OrganizerVirtualTab({
                 </p>
                 <p>
                   <strong>Region:</strong>{" "}
-                  {inspectReceiptReg.shipping_region || "—"}
+                  {extractShippingRegion(inspectReceiptReg)}
                 </p>
                 <p>
                   <strong>Current Status:</strong>{" "}

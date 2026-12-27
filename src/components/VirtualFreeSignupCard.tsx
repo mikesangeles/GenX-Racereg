@@ -3,7 +3,11 @@
 import { CheckCircle2, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { formatEventDate, formatPhp } from "@/lib/format";
+import {
+  formatEventDate,
+  formatPhp,
+  getActiveCategoryPrice
+} from "@/lib/format";
 import type { EventWithConfig, RacePassRecord } from "@/lib/types";
 import { ALLOWED_VIRTUAL_APPS } from "@/lib/virtual";
 import { buildDefaultWaiver } from "@/lib/waiver";
@@ -39,6 +43,11 @@ export function VirtualFreeSignupCard({
 
   const hasApparel =
     event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
+  const hasFreeTier =
+    event.allow_free_digital_tier !== false &&
+    event.categories.some(
+      (c) => getActiveCategoryPrice(c, event.early_bird_until).feePhp === 0
+    );
   const graceDays = event.submission_grace_days ?? 3;
 
   const toggleOpen = () => {
@@ -158,7 +167,7 @@ export function VirtualFreeSignupCard({
       </div>
 
       {/* Free Digital Entry (₱0) Auto-Approved Option */}
-      {event.allow_free_digital_tier !== false && (
+      {hasFreeTier && (
         <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
