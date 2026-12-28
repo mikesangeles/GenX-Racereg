@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CertificateTemplateEditor } from "@/components/CertificateTemplateEditor";
 import { EbibTemplateEditor } from "@/components/EbibTemplateEditor";
+import { OrganizerSpotlightQueue } from "@/components/OrganizerSpotlightQueue";
 import { SignedPrivateImage } from "@/components/SignedPrivateImage";
 import { formatPhp, formatTimestamp } from "@/lib/format";
 import type {
@@ -393,6 +394,8 @@ export function OrganizerVirtualTab({
       <CertificateTemplateEditor event={event} />
 
       <EbibTemplateEditor event={event} />
+
+      <OrganizerSpotlightQueue eventId={event.id} />
 
       {/* Run-Proof Review Queue */}
       <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
