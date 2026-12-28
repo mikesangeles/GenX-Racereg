@@ -187,6 +187,7 @@ export interface OverachieverBadge {
   tier: "Double Down (200%+)" | "1.5x Finisher (150%+)" | "Beyond Target (110%+)" | null;
   shortLabel: "Double Down" | "1.5x Finisher" | "Beyond Target" | null;
   tone: "gold" | "aqua";
+  image: string | null;
 }
 
 export function computeOverachieverBadge(
@@ -197,7 +198,9 @@ export function computeOverachieverBadge(
   if (!finisherVerified) return null;
   const safeTarget = Math.max(0, Number(targetKm) || 0);
   const safeVerified = Math.max(0, Number(verifiedKm) || 0);
-  if (safeTarget <= 0 || safeVerified <= safeTarget) return null;
+  if (safeTarget <= 0 || !Number.isFinite(safeVerified) || safeVerified <= safeTarget) {
+    return null;
+  }
 
   const bonusKm = Math.round((safeVerified - safeTarget) * 100) / 100;
   if (bonusKm <= 0) return null;
@@ -209,7 +212,8 @@ export function computeOverachieverBadge(
       pct,
       tier: "Double Down (200%+)",
       shortLabel: "Double Down",
-      tone: "gold"
+      tone: "gold",
+      image: "/badges/badge-double-down-200.png"
     };
   }
   if (pct >= 1.5) {
@@ -218,7 +222,8 @@ export function computeOverachieverBadge(
       pct,
       tier: "1.5x Finisher (150%+)",
       shortLabel: "1.5x Finisher",
-      tone: "gold"
+      tone: "gold",
+      image: "/badges/badge-1-5x-finisher-150.png"
     };
   }
   if (pct >= 1.1) {
@@ -227,7 +232,8 @@ export function computeOverachieverBadge(
       pct,
       tier: "Beyond Target (110%+)",
       shortLabel: "Beyond Target",
-      tone: "aqua"
+      tone: "aqua",
+      image: "/badges/badge-beyond-target-110.png"
     };
   }
   return {
@@ -235,8 +241,228 @@ export function computeOverachieverBadge(
     pct,
     tier: null,
     shortLabel: null,
-    tone: "aqua"
+    tone: "aqua",
+    image: null
   };
+}
+
+export interface TrophyBadge {
+  id:
+    | "first_stride"
+    | "day_one_opener"
+    | "single_run_10k"
+    | "seven_day_streak"
+    | "weekend_warrior"
+    | "all_month_strong"
+    | "beyond_target_110"
+    | "finisher_150"
+    | "double_down_200";
+  title: string;
+  image: string;
+  rule: string;
+  earned: boolean;
+  hint: string;
+  tone: "aqua" | "gold";
+}
+
+function toUtcDayIndex(isoDate: string): number | null {
+  const m = String(isoDate ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const ms = Date.UTC(y, mo, d);
+  if (!Number.isFinite(ms)) return null;
+  return Math.floor(ms / 86400000);
+}
+
+/**
+ * Computes the 9 Collectible Trophy Case badges backed by existing data.
+ * Parked cleanly (no DB columns added): Dawn Patrol, Night Owl (no run time-of-day),
+ * Founding 100 (no global event reg rank on /pass), Club Carrier (no club_name on /pass).
+ */
+export function computeTrophyBadges(params: {
+  logs: Array<{
+    status: string;
+    run_date: string;
+    distance_km: number;
+  }>;
+  verifiedKm: number;
+  targetKm: number;
+  finisherVerified: boolean;
+}): TrophyBadge[] {
+  const approved = (params.logs ?? []).filter((l) => l.status === "approved");
+  const safeTarget = Number.isFinite(params.targetKm) && params.targetKm > 0 ? params.targetKm : 0;
+  const safeVerified = Number.isFinite(params.verifiedKm) && params.verifiedKm > 0 ? params.verifiedKm : 0;
+  const ratio = safeTarget > 0 ? safeVerified / safeTarget : 0;
+
+  // 1. First Stride
+  const firstStride = approved.length >= 1;
+
+  // 2. Day One Opener (approved run dated 2027-01-01)
+  const dayOneOpener = approved.some((l) => String(l.run_date ?? "").startsWith("2027-01-01"));
+
+  // 3. 10K+ Single Run
+  const maxSingle = approved.reduce(
+    (max, l) => Math.max(max, Number(l.distance_km) || 0),
+    0
+  );
+  const single10k = maxSingle >= 10;
+
+  // Unique approved calendar day indices
+  const dayIndices = Array.from(
+    new Set(
+      approved
+        .map((l) => toUtcDayIndex(l.run_date))
+        .filter((d): d is number => d !== null)
+    )
+  ).sort((a, b) => a - b);
+  const daySet = new Set(dayIndices);
+
+  // 4. 7-Day Streak
+  let bestStreak = 0;
+  let currentStreak = 0;
+  for (let i = 0; i < dayIndices.length; i += 1) {
+    if (i > 0 && dayIndices[i] === dayIndices[i - 1] + 1) {
+      currentStreak += 1;
+    } else {
+      currentStreak = 1;
+    }
+    if (currentStreak > bestStreak) bestStreak = currentStreak;
+  }
+  const sevenDayStreak = bestStreak >= 7;
+
+  // 5. Weekend Warrior (both Saturday & Sunday in the same weekend)
+  let weekendWarrior = false;
+  for (const dIdx of dayIndices) {
+    const dow = new Date(dIdx * 86400000).getUTCDay(); // 6 = Sat, 0 = Sun
+    if (dow === 6 && daySet.has(dIdx + 1)) {
+      weekendWarrior = true;
+      break;
+    }
+  }
+
+  // 6. All-Month Strong (Jan 1–7, 8–14, 15–21, 22–31, 2027)
+  const janWeeks = new Set<number>();
+  for (const l of approved) {
+    const m = String(l.run_date ?? "").trim().match(/^2027-01-(\d{2})/);
+    if (!m) continue;
+    const day = Number(m[1]);
+    if (day >= 1 && day <= 7) janWeeks.add(1);
+    else if (day >= 8 && day <= 14) janWeeks.add(2);
+    else if (day >= 15 && day <= 21) janWeeks.add(3);
+    else if (day >= 22 && day <= 31) janWeeks.add(4);
+  }
+  const allMonthStrong = janWeeks.size === 4;
+
+  // 7–9. Overachiever tiers
+  const beyond110 = Boolean(params.finisherVerified) && ratio >= 1.1;
+  const finisher150 = Boolean(params.finisherVerified) && ratio >= 1.5;
+  const doubleDown200 = Boolean(params.finisherVerified) && ratio >= 2.0;
+
+  return [
+    {
+      id: "first_stride",
+      title: "First Stride",
+      image: "/badges/badge-first-stride.png",
+      rule: "Log at least 1 approved run.",
+      earned: firstStride,
+      hint: firstStride ? "Unlocked!" : "Submit your first run to unlock.",
+      tone: "aqua"
+    },
+    {
+      id: "day_one_opener",
+      title: "Day One Opener",
+      image: "/badges/badge-day-one-opener.png",
+      rule: "Log an approved run dated Jan 1, 2027.",
+      earned: dayOneOpener,
+      hint: dayOneOpener ? "Unlocked!" : "Run on Jan 1, 2027 to unlock.",
+      tone: "aqua"
+    },
+    {
+      id: "single_run_10k",
+      title: "10K+ Single Run",
+      image: "/badges/badge-single-run-10k.png",
+      rule: "Complete a single approved run of 10 km or more.",
+      earned: single10k,
+      hint: single10k
+        ? `Unlocked! (Best: ${maxSingle.toFixed(1)} km)`
+        : maxSingle > 0
+          ? `Best so far: ${maxSingle.toFixed(1)} / 10 km`
+          : "Log a 10+ km single run.",
+      tone: "aqua"
+    },
+    {
+      id: "seven_day_streak",
+      title: "7-Day Streak",
+      image: "/badges/badge-7-day-streak.png",
+      rule: "Approved runs on 7 consecutive calendar days.",
+      earned: sevenDayStreak,
+      hint: sevenDayStreak
+        ? `Unlocked! (${bestStreak}-day streak)`
+        : `Best streak: ${bestStreak} / 7 days`,
+      tone: "aqua"
+    },
+    {
+      id: "weekend_warrior",
+      title: "Weekend Warrior",
+      image: "/badges/badge-weekend-warrior.png",
+      rule: "Approved runs on both Saturday and Sunday in the same weekend.",
+      earned: weekendWarrior,
+      hint: weekendWarrior ? "Unlocked!" : "Log both Sat & Sun in one weekend.",
+      tone: "aqua"
+    },
+    {
+      id: "all_month_strong",
+      title: "All-Month Strong",
+      image: "/badges/badge-all-month-strong.png",
+      rule: "At least 1 approved run in each of the 4 weeks of Jan 2027 (1–7, 8–14, 15–21, 22–31).",
+      earned: allMonthStrong,
+      hint: allMonthStrong
+        ? "Unlocked! (4/4 weeks)"
+        : `${janWeeks.size} / 4 January weeks logged`,
+      tone: "gold"
+    },
+    {
+      id: "beyond_target_110",
+      title: "Beyond Target (110%+)",
+      image: "/badges/badge-beyond-target-110.png",
+      rule: "Verified Finisher with 110%+ of your target distance.",
+      earned: beyond110,
+      hint: beyond110
+        ? "Unlocked!"
+        : safeTarget > 0
+          ? `Reach ${(safeTarget * 1.1).toFixed(1)} km verified.`
+          : "Exceed your target by 10%.",
+      tone: "aqua"
+    },
+    {
+      id: "finisher_150",
+      title: "1.5x Finisher (150%+)",
+      image: "/badges/badge-1-5x-finisher-150.png",
+      rule: "Verified Finisher with 150%+ of your target distance.",
+      earned: finisher150,
+      hint: finisher150
+        ? "Unlocked!"
+        : safeTarget > 0
+          ? `Reach ${(safeTarget * 1.5).toFixed(1)} km verified.`
+          : "Exceed your target by 50%.",
+      tone: "gold"
+    },
+    {
+      id: "double_down_200",
+      title: "Double Down (200%+)",
+      image: "/badges/badge-double-down-200.png",
+      rule: "Verified Finisher with 200%+ (double!) of your target distance.",
+      earned: doubleDown200,
+      hint: doubleDown200
+        ? "Unlocked!"
+        : safeTarget > 0
+          ? `Reach ${(safeTarget * 2.0).toFixed(1)} km verified.`
+          : "Double your target distance.",
+      tone: "gold"
+    }
+  ];
 }
 
 export interface AidStationMilestone {

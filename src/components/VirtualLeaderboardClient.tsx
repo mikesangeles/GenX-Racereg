@@ -283,7 +283,16 @@ export function VirtualLeaderboardClient({
                                     : "bg-track-50 border-track-300 text-track-900"
                                 }`}
                               >
-                                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                                {bonus.image ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={bonus.image}
+                                    alt={bonus.shortLabel}
+                                    className="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0"
+                                  />
+                                ) : (
+                                  <Sparkles className="w-3 h-3 shrink-0" />
+                                )}
                                 {bonus.shortLabel}
                               </span>
                             )}
@@ -382,7 +391,16 @@ export function VirtualLeaderboardClient({
                                   : "bg-track-50 border-track-300 text-track-900"
                               }`}
                             >
-                              <Sparkles className="w-3 h-3 shrink-0" />
+                              {bonus.image ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={bonus.image}
+                                  alt={bonus.shortLabel}
+                                  className="w-5 h-5 object-contain shrink-0"
+                                />
+                              ) : (
+                                <Sparkles className="w-3 h-3 shrink-0" />
+                              )}
                               {bonus.shortLabel}
                             </span>
                           )}

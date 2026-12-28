@@ -32,6 +32,7 @@ import {
   computeEffortBadges,
   computeGraceDeadlineIso,
   computeOverachieverBadge,
+  computeTrophyBadges,
   formatPace,
   formatSecondsToHms,
   getShippingRateForRegion,
@@ -59,6 +60,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     mode: "checkin" | "finisher";
     runLog?: VirtualRunLogRecord | null;
   } | null>(null);
+  const [selectedBadgeId, setSelectedBadgeId] = useState<string | null>(null);
 
   // Run log submission form
   const [runDate, setRunDate] = useState(() =>
@@ -477,11 +479,20 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                     : "bg-track-50 border-track-300 text-track-900"
                 }`}
               >
-                <Sparkles
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    isGold ? "text-amber-500" : "text-track-700"
-                  }`}
-                />
+                {bonus.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={bonus.image}
+                    alt={bonus.shortLabel ?? "Bonus KM badge"}
+                    className="w-5 h-5 object-contain shrink-0"
+                  />
+                ) : (
+                  <Sparkles
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isGold ? "text-amber-500" : "text-track-700"
+                    }`}
+                  />
+                )}
                 {bonus.shortLabel
                   ? `${bonus.shortLabel} · +${bonus.bonusKm.toFixed(2)} km bonus`
                   : `+${bonus.bonusKm.toFixed(2)} km bonus`}
@@ -523,6 +534,117 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
             </div>
           ))}
         </div>
+
+        {/* Collectible Badge Trophy Case */}
+        {(() => {
+          const trophyBadges = computeTrophyBadges({
+            logs,
+            verifiedKm,
+            targetKm,
+            finisherVerified
+          });
+          const earnedCount = trophyBadges.filter((b) => b.earned).length;
+          const activeBadge =
+            trophyBadges.find((b) => b.id === selectedBadgeId) ?? null;
+
+          return (
+            <div className="rounded-xl bg-paper-50 border border-paper-200 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  Badges / Trophy Case
+                </p>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-paper-200 text-[11px] font-bold text-track-700 tabular-nums">
+                  {earnedCount} / {trophyBadges.length} unlocked
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2">
+                {trophyBadges.map((b) => {
+                  const isSelected = b.id === selectedBadgeId;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      title={`${b.title} — ${b.rule}`}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setSelectedBadgeId((cur) => (cur === b.id ? null : b.id))
+                      }
+                      className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-all text-center ${
+                        b.earned
+                          ? b.tone === "gold"
+                            ? "bg-amber-50/70 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.28)]"
+                            : "bg-track-50/80 border-track-400 shadow-[0_0_12px_rgba(74,227,232,0.32)]"
+                          : "bg-white/70 border-paper-200 hover:border-slate-300"
+                      } ${isSelected ? "ring-2 ring-abyss" : ""}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={b.image}
+                        alt={b.title}
+                        className={`w-12 h-12 sm:w-11 sm:h-11 object-contain transition-transform group-hover:scale-105 ${
+                          b.earned ? "" : "opacity-35 grayscale"
+                        }`}
+                      />
+                      <span
+                        className={`text-[10px] font-bold leading-tight line-clamp-2 ${
+                          b.earned ? "text-slate-900" : "text-slate-400"
+                        }`}
+                      >
+                        {b.title.replace(/\s*\([^)]*\)/, "")}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeBadge && (
+                <div
+                  className={`rounded-xl border px-3 py-2.5 flex items-start gap-2.5 text-xs ${
+                    activeBadge.earned
+                      ? activeBadge.tone === "gold"
+                        ? "bg-amber-50 border-amber-300 text-amber-950"
+                        : "bg-track-50 border-track-300 text-abyss"
+                      : "bg-white border-paper-200 text-slate-700"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeBadge.image}
+                    alt={activeBadge.title}
+                    className={`w-10 h-10 object-contain shrink-0 ${
+                      activeBadge.earned ? "" : "opacity-40 grayscale"
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-extrabold text-sm leading-tight">
+                        {activeBadge.title}
+                      </p>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
+                          activeBadge.earned
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-paper-100 text-slate-500"
+                        }`}
+                      >
+                        {activeBadge.earned ? "Earned" : "Locked"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 opacity-90">{activeBadge.rule}</p>
+                    <p className="mt-0.5 font-semibold text-track-800 tabular-nums">
+                      {activeBadge.hint}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <p className="text-[10px] text-slate-400">
+                Tap any emblem to see unlock rules &amp; progress.
+              </p>
+            </div>
+          );
+        })()}
 
         {/* Dynamic Effort Badges */}
         {(() => {
