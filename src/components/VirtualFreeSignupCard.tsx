@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Trophy } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   formatEventDate,
   formatPhp,
@@ -30,7 +30,8 @@ export function VirtualFreeSignupCard({
   onRegistered
 }: VirtualFreeSignupCardProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const [categoryId, setCategoryId] = useState(event.categories[0]?.id ?? "");
+  const [categoryId, setCategoryId] = useState("");
+  const distanceGroupRef = useRef<HTMLDivElement | null>(null);
   const [shirtSizeId, setShirtSizeId] = useState(event.shirt_sizes[0]?.id ?? "");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -75,6 +76,7 @@ export function VirtualFreeSignupCard({
       (c) => getActiveCategoryPrice(c, event.early_bird_until).feePhp === 0
     );
   const graceDays = event.submission_grace_days ?? 3;
+  const selectedCategory = event.categories.find((c) => c.id === categoryId) ?? null;
 
   const toggleOpen = () => {
     setOpen((prev) => {
@@ -87,6 +89,14 @@ export function VirtualFreeSignupCard({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!categoryId) {
+      setError("Please choose your target distance first.");
+      distanceGroupRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+      return;
+    }
     if (!waiverOk) {
       setError("Please accept the event waiver and privacy notice.");
       return;
@@ -242,13 +252,19 @@ export function VirtualFreeSignupCard({
                 </div>
               )}
 
-              <div className="sm:col-span-2">
+              <div ref={distanceGroupRef} className="sm:col-span-2">
                 <p className="block text-xs font-semibold text-slate-700 mb-2">
                   Target Distance *
+                  {!selectedCategory && (
+                    <span className="ml-1.5 font-normal text-amber-700">
+                      (required — tap one below)
+                    </span>
+                  )}
                 </p>
                 <div
                   role="radiogroup"
                   aria-label="Target Distance"
+                  aria-required="true"
                   className={`grid gap-2.5 ${
                     event.categories.length >= 4
                       ? "grid-cols-2 sm:grid-cols-4"
@@ -265,7 +281,12 @@ export function VirtualFreeSignupCard({
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => setCategoryId(c.id)}
+                        onClick={() => {
+                          setCategoryId(c.id);
+                          if (error === "Please choose your target distance first.") {
+                            setError("");
+                          }
+                        }}
                         className={`relative rounded-xl border p-3 text-left transition-all duration-150 ${
                           selected
                             ? "bg-white border-emerald-600 ring-2 ring-emerald-600/25 shadow-sm"
@@ -486,7 +507,22 @@ export function VirtualFreeSignupCard({
                 </span>
               </label>
 
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 space-y-2">
+                {selectedCategory ? (
+                  <p className="rounded-xl bg-white border border-emerald-200 px-3 py-2 text-xs text-slate-800">
+                    Selected distance:{" "}
+                    <strong className="text-emerald-800">
+                      {selectedCategory.name}
+                    </strong>{" "}
+                    <span className="text-slate-500">
+                      ({selectedCategory.distance_label})
+                    </span>
+                  </p>
+                ) : (
+                  <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800">
+                    No distance selected yet — please choose your target distance above.
+                  </p>
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
