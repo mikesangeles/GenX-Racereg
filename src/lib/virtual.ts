@@ -162,6 +162,25 @@ export function formatPublicRunnerName(
   return formatLeaderboardDisplayName(cleanFull || cleanNick);
 }
 
+const PLACEHOLDER_CLUB_NAMES = new Set([
+  "na",
+  "n/a",
+  "n / a",
+  "none",
+  "nil",
+  "-",
+  "--",
+  "no club",
+  "no team",
+  "null"
+]);
+
+export function isPlaceholderClubName(raw?: string | null): boolean {
+  const cleaned = String(raw ?? "").trim().toLowerCase();
+  if (!cleaned) return true;
+  return PLACEHOLDER_CLUB_NAMES.has(cleaned);
+}
+
 export interface AidStationMilestone {
   pct: 25 | 50 | 75 | 100;
   label: string;
