@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Trophy } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   formatEventDate,
   formatPhp,
@@ -46,6 +46,26 @@ export function VirtualFreeSignupCard({
   const [waiverOk, setWaiverOk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [clubSuggestions, setClubSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/virtual/clubs?slug=${encodeURIComponent(event.slug)}`, {
+      cache: "no-store"
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { ok?: boolean; clubs?: string[] } | null) => {
+        if (!cancelled && json?.ok && Array.isArray(json.clubs)) {
+          setClubSuggestions(json.clubs);
+        }
+      })
+      .catch(() => {
+        // Non-critical autocomplete helper
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [event.slug]);
 
   const hasApparel =
     event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
@@ -372,11 +392,19 @@ export function VirtualFreeSignupCard({
                 </label>
                 <input
                   type="text"
+                  list="virtual-club-suggestions"
                   value={clubName}
                   onChange={(e) => setClubName(e.target.value)}
                   placeholder="Club or barkada name"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                 />
+                {clubSuggestions.length > 0 && (
+                  <datalist id="virtual-club-suggestions">
+                    {clubSuggestions.map((club) => (
+                      <option key={club} value={club} />
+                    ))}
+                  </datalist>
+                )}
               </div>
 
               <div>

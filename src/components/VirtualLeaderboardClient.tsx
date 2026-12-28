@@ -4,6 +4,7 @@ import { ArrowLeft, Award, CheckCircle2, Clock, Trophy, Users } from "lucide-rea
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { EventWithConfig, VirtualLeaderboardRow } from "@/lib/types";
+import { isPlaceholderClubName } from "@/lib/virtual";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
 
 interface VirtualLeaderboardClientProps {
@@ -57,7 +58,7 @@ export function VirtualLeaderboardClient({
     >();
     for (const r of filtered) {
       const raw = String(r.club_name ?? "").trim();
-      if (!raw) continue;
+      if (isPlaceholderClubName(raw)) continue;
       const key = raw.toLowerCase();
       const existing = map.get(key) ?? {
         label: raw,
@@ -263,7 +264,7 @@ export function VirtualLeaderboardClient({
                             <p className="font-bold text-slate-900 text-sm truncate">
                               {safeDisplayName(row.display_name)}
                             </p>
-                            {row.club_name && (
+                            {row.club_name && !isPlaceholderClubName(row.club_name) && (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-paper-100 border border-paper-200 text-[10px] font-semibold text-slate-600 truncate max-w-[140px]">
                                 {row.club_name}
                               </span>
@@ -338,7 +339,7 @@ export function VirtualLeaderboardClient({
                           <span className="font-bold text-slate-900">
                             {safeDisplayName(row.display_name)}
                           </span>
-                          {row.club_name && (
+                          {row.club_name && !isPlaceholderClubName(row.club_name) && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-paper-100 border border-paper-200 text-[11px] font-semibold text-slate-600">
                               {row.club_name}
                             </span>
