@@ -31,6 +31,7 @@ import {
   computeAidStationMilestones,
   computeEffortBadges,
   computeGraceDeadlineIso,
+  computeOverachieverBadge,
   formatPace,
   formatSecondsToHms,
   getShippingRateForRegion,
@@ -453,6 +454,41 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
             </>
           )}
         </p>
+
+        {(() => {
+          const bonus = computeOverachieverBadge(
+            verifiedKm,
+            targetKm,
+            finisherVerified
+          );
+          if (!bonus) return null;
+          const isGold = bonus.tone === "gold";
+          return (
+            <div className="pt-0.5">
+              <span
+                title={
+                  bonus.tier
+                    ? `${bonus.tier} — +${bonus.bonusKm.toFixed(2)} km beyond your ${targetKm} km target`
+                    : `+${bonus.bonusKm.toFixed(2)} km beyond your ${targetKm} km target`
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-extrabold tabular-nums ${
+                  isGold
+                    ? "bg-amber-50 border-amber-300 text-amber-900"
+                    : "bg-track-50 border-track-300 text-track-900"
+                }`}
+              >
+                <Sparkles
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isGold ? "text-amber-500" : "text-track-700"
+                  }`}
+                />
+                {bonus.shortLabel
+                  ? `${bonus.shortLabel} · +${bonus.bonusKm.toFixed(2)} km bonus`
+                  : `+${bonus.bonusKm.toFixed(2)} km bonus`}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Aid-Station Milestones (25% · 50% · 75% · 100%) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">

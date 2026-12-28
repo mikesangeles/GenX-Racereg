@@ -181,6 +181,64 @@ export function isPlaceholderClubName(raw?: string | null): boolean {
   return PLACEHOLDER_CLUB_NAMES.has(cleaned);
 }
 
+export interface OverachieverBadge {
+  bonusKm: number;
+  pct: number;
+  tier: "Double Down (200%+)" | "1.5x Finisher (150%+)" | "Beyond Target (110%+)" | null;
+  shortLabel: "Double Down" | "1.5x Finisher" | "Beyond Target" | null;
+  tone: "gold" | "aqua";
+}
+
+export function computeOverachieverBadge(
+  verifiedKm: number,
+  targetKm: number,
+  finisherVerified: boolean
+): OverachieverBadge | null {
+  if (!finisherVerified) return null;
+  const safeTarget = Math.max(0, Number(targetKm) || 0);
+  const safeVerified = Math.max(0, Number(verifiedKm) || 0);
+  if (safeTarget <= 0 || safeVerified <= safeTarget) return null;
+
+  const bonusKm = Math.round((safeVerified - safeTarget) * 100) / 100;
+  if (bonusKm <= 0) return null;
+
+  const pct = safeVerified / safeTarget;
+  if (pct >= 2.0) {
+    return {
+      bonusKm,
+      pct,
+      tier: "Double Down (200%+)",
+      shortLabel: "Double Down",
+      tone: "gold"
+    };
+  }
+  if (pct >= 1.5) {
+    return {
+      bonusKm,
+      pct,
+      tier: "1.5x Finisher (150%+)",
+      shortLabel: "1.5x Finisher",
+      tone: "gold"
+    };
+  }
+  if (pct >= 1.1) {
+    return {
+      bonusKm,
+      pct,
+      tier: "Beyond Target (110%+)",
+      shortLabel: "Beyond Target",
+      tone: "aqua"
+    };
+  }
+  return {
+    bonusKm,
+    pct,
+    tier: null,
+    shortLabel: null,
+    tone: "aqua"
+  };
+}
+
 export interface AidStationMilestone {
   pct: 25 | 50 | 75 | 100;
   label: string;
