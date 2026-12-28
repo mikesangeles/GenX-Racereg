@@ -544,7 +544,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
             {showEventLink && (
               <Link
                 href={`/r/${pass.event_slug}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-track-700 hover:text-petroleum-900 transition-colors duration-150"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-paper-100 border border-paper-200 text-track-700 hover:text-petroleum-900 text-sm font-semibold transition-colors duration-150"
               >
                 Event page
               </Link>
