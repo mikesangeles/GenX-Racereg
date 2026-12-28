@@ -1,16 +1,13 @@
 "use client";
 
 import { Award, Camera, Download, Printer, Share2, X } from "lucide-react";
+import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import {
   drawBadgeFooterRow,
   preloadEarnedBadgeImages
 } from "@/lib/canvas-badges";
-import {
-  drawCertificateToCanvas,
-  loadCertificateImage,
-  normalizeCertificateLayout
-} from "@/lib/certificate";
+import { loadCertificateImage } from "@/lib/certificate";
 import { getEventBySlug } from "@/lib/data-service";
 import {
   canvasToPngBlob,
@@ -31,11 +28,83 @@ interface VirtualFinisherCardProps {
   earnedBadges?: TrophyBadge[];
 }
 
+function getCanvasFontFamily(): string {
+  if (typeof window !== "undefined") {
+    const bodyFont = window.getComputedStyle(document.body).fontFamily;
+    if (bodyFont) return bodyFont;
+  }
+  return 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+}
+
+function fitTextFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  startSize: number,
+  minSize: number,
+  weight: "bold" | "600" | "normal",
+  fontFamily: string
+): number {
+  let size = startSize;
+  ctx.font = `${weight} ${size}px ${fontFamily}`;
+  while (ctx.measureText(text).width > maxWidth && size > minSize) {
+    size -= Math.max(1, size * 0.04);
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+  }
+  return Math.max(minSize, size);
+}
+
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function isPresentPace(raw: string | undefined): boolean {
+  const cleaned = (raw ?? "").trim();
+  if (!cleaned || cleaned === "—" || cleaned === "-") return false;
+  if (/^0+:0+(\s*\/km)?$/i.test(cleaned)) return false;
+  return true;
+}
+
+function formatCompletionDateLabel(
+  verifiedAt: string | null | undefined,
+  fallback: string
+): string {
+  if (verifiedAt) {
+    const parsed = new Date(verifiedAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "Asia/Manila"
+      }).format(parsed);
+    }
+  }
+  return fallback.trim();
+}
+
 export function VirtualFinisherCard({
   pass,
   verifiedKm,
   targetKm,
-  elapsedTime = "—",
   avgPace = "—",
   completionDate = "",
   earnedBadges = []
@@ -45,10 +114,7 @@ export function VirtualFinisherCard({
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
 
-  const parsedLayout = normalizeCertificateLayout(pass.certificate_layout);
-  const photoEnabled = Boolean(
-    pass.certificate_template_url && parsedLayout.runner_photo?.enabled
-  );
+  const photoEnabled = Boolean(pass.certificate_template_url);
 
   useEffect(() => {
     return () => {
@@ -90,11 +156,12 @@ export function VirtualFinisherCard({
     if (pass.certificate_template_url) {
       const loaded = await loadCertificateImage(pass.certificate_template_url);
       let runnerPhotoEl: HTMLImageElement | null = null;
-      if (photoUrl && photoEnabled) {
+      if (photoUrl) {
         try {
           runnerPhotoEl = await new Promise<HTMLImageElement>(
             (resolve, reject) => {
               const el = new Image();
+              el.crossOrigin = "anonymous";
               el.onload = () => resolve(el);
               el.onerror = reject;
               el.src = photoUrl;
@@ -105,43 +172,232 @@ export function VirtualFinisherCard({
         }
       }
       try {
+        const img = loaded.img;
+        const W = img.naturalWidth || img.width || 2720;
+        const H = img.naturalHeight || img.height || 1530;
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+
+        if (typeof document !== "undefined" && document.fonts?.ready) {
+          try {
+            await document.fonts.ready;
+          } catch {
+            // ignore font loading failures
+          }
+        }
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(img, 0, 0, W, H);
+
+        const fontFamily = getCanvasFontFamily();
+
+        // 1. Runner Name (inside center aqua bracket)
+        const displayName = (
+          pass.display_nickname?.trim() || pass.full_name
+        ).trim();
+        if (displayName) {
+          const nameMaxW = 0.35 * W;
+          const nameX = 0.5 * W;
+          const nameY = 0.541 * H;
+          ctx.save();
+          fitTextFontSize(
+            ctx,
+            displayName,
+            nameMaxW,
+            Math.round(0.044 * H),
+            Math.round(0.018 * H),
+            "bold",
+            fontFamily
+          );
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#FFFFFF";
+          ctx.shadowColor = "rgba(2, 12, 20, 0.78)";
+          ctx.shadowBlur = Math.max(4, Math.round(0.008 * H));
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.max(1, Math.round(0.002 * H));
+          ctx.fillText(displayName, nameX, nameY, nameMaxW);
+          ctx.restore();
+        }
+
+        // 2. Stat Bar Pill (inside lower-center aqua box)
+        // Privacy: NEVER render registration_code (GENX-XXXXXX), email, or phone.
+        const statMaxW = 0.28 * W;
+        const statCenterX = 0.5 * W;
+        const statCenterY = 0.808 * H;
+        const line1 =
+          targetKm > 0 && verifiedKm > targetKm
+            ? `${pass.category_name} · ${verifiedKm.toFixed(2)} / ${targetKm} km`
+            : `${pass.category_name} · ${verifiedKm.toFixed(2)} km`;
+        const cleanPace = isPresentPace(avgPace) ? avgPace.trim() : "";
+        const cleanBib = (pass.bib_number ?? "").trim();
+        const line2Parts: string[] = [];
+        if (cleanPace) line2Parts.push(cleanPace);
+        if (cleanBib) line2Parts.push(`Bib ${cleanBib}`);
+        const line2 = line2Parts.join(" · ");
+
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(2, 12, 20, 0.72)";
+        ctx.shadowBlur = Math.max(3, Math.round(0.005 * H));
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = Math.max(1, Math.round(0.0015 * H));
+
+        if (line2) {
+          fitTextFontSize(
+            ctx,
+            line1,
+            statMaxW,
+            Math.round(0.024 * H),
+            Math.round(0.013 * H),
+            "bold",
+            fontFamily
+          );
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(line1, statCenterX, statCenterY - 0.016 * H, statMaxW);
+
+          fitTextFontSize(
+            ctx,
+            line2,
+            statMaxW,
+            Math.round(0.018 * H),
+            Math.round(0.011 * H),
+            "600",
+            fontFamily
+          );
+          ctx.fillStyle = "#CCFBF1";
+          ctx.fillText(line2, statCenterX, statCenterY + 0.016 * H, statMaxW);
+        } else {
+          fitTextFontSize(
+            ctx,
+            line1,
+            statMaxW,
+            Math.round(0.026 * H),
+            Math.round(0.014 * H),
+            "bold",
+            fontFamily
+          );
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(line1, statCenterX, statCenterY, statMaxW);
+        }
+        ctx.restore();
+
+        // 3. Finisher Photo (inside right-side HUD circular crosshair ring)
+        // Leave the dark ring completely empty when no photo is uploaded.
+        if (runnerPhotoEl) {
+          const nw = runnerPhotoEl.naturalWidth || runnerPhotoEl.width;
+          const nh = runnerPhotoEl.naturalHeight || runnerPhotoEl.height;
+          if (nw > 0 && nh > 0) {
+            const pCx = 0.871 * W;
+            const pCy = 0.715 * H;
+            const radius = 0.088 * H;
+            const diameter = radius * 2;
+            const aspect = nw / nh;
+            let sx = 0;
+            let sy = 0;
+            let sw = nw;
+            let sh = nh;
+            if (aspect > 1) {
+              sw = nh;
+              sx = (nw - sw) / 2;
+            } else if (aspect < 1) {
+              sh = nw;
+              sy = (nh - sh) / 2;
+            }
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(pCx, pCy, radius, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(
+              runnerPhotoEl,
+              sx,
+              sy,
+              sw,
+              sh,
+              pCx - radius,
+              pCy - radius,
+              diameter,
+              diameter
+            );
+            ctx.restore();
+          }
+        }
+
+        // 4. Verification QR Code (bottom-left frosted box above "SCAN TO VERIFY")
         const origin =
           typeof window !== "undefined"
             ? window.location.origin
             : "https://reg.genxrunning.com";
-        const bibPart = pass.bib_number
-          ? `${pass.bib_number} · ${pass.registration_code}`
-          : pass.registration_code;
-        await drawCertificateToCanvas({
-          canvas,
-          templateImage: loaded.img,
-          layout: parsedLayout,
-          data: {
-            runner_name: pass.display_nickname?.trim() || pass.full_name,
-            category_distance: `${pass.category_name} · ${verifiedKm.toFixed(2)} km`,
-            elapsed_time: elapsedTime,
-            avg_pace: avgPace,
-            completion_date: completionDate,
-            bib_code: bibPart
-          },
-          qrUrl: `${origin}/r/${pass.event_slug}/leaderboard`,
-          runnerPhoto: runnerPhotoEl
-        });
-        if (earnedBadges.length > 0) {
-          const badgeImgs = await preloadEarnedBadgeImages(earnedBadges);
-          const ctxCustom = canvas.getContext("2d");
-          if (ctxCustom && badgeImgs.length > 0) {
-            const baseSz = Math.max(36, Math.round(canvas.width * 0.036));
-            drawBadgeFooterRow(ctxCustom, badgeImgs, {
-              centerX: canvas.width / 2,
-              centerY: canvas.height - Math.round(baseSz * 1.15),
-              baseSize: baseSz,
-              leadScale: 1.24,
-              gap: Math.round(baseSz * 0.25),
-              maxWidth: Math.round(canvas.width * 0.72)
-            });
-          }
+        const qrUrl = `${origin}/r/${pass.event_slug}/leaderboard`;
+        try {
+          const outerSize = Math.round(0.075 * W);
+          const pad = Math.max(6, Math.round(outerSize * 0.08));
+          const innerQrSize = outerSize - pad * 2;
+          const qrCx = 0.09 * W;
+          const qrCy = 0.835 * H;
+          const boxX = qrCx - outerSize / 2;
+          const boxY = qrCy - outerSize / 2;
+          const qrDataUrl = await QRCode.toDataURL(qrUrl, {
+            width: innerQrSize,
+            margin: 1,
+            errorCorrectionLevel: "M",
+            color: { dark: "#0F172A", light: "#FFFFFF" }
+          });
+          const qrImg = await new Promise<HTMLImageElement>(
+            (resolve, reject) => {
+              const el = new Image();
+              el.onload = () => resolve(el);
+              el.onerror = reject;
+              el.src = qrDataUrl;
+            }
+          );
+          ctx.save();
+          ctx.fillStyle = "#FFFFFF";
+          traceRoundedRect(ctx, boxX, boxY, outerSize, outerSize, 10);
+          ctx.fill();
+          ctx.drawImage(
+            qrImg,
+            boxX + pad,
+            boxY + pad,
+            innerQrSize,
+            innerQrSize
+          );
+          ctx.restore();
+        } catch {
+          // Skip QR cleanly if generation fails
         }
+
+        // 5. Completion Date (centered above the "DATE:" underline at 0.924 * H)
+        const dateText = formatCompletionDateLabel(
+          pass.virtual_finisher_verified_at,
+          completionDate
+        );
+        if (dateText) {
+          const dateMaxW = 0.12 * W;
+          ctx.save();
+          fitTextFontSize(
+            ctx,
+            dateText,
+            dateMaxW,
+            Math.round(0.02 * H),
+            Math.round(0.011 * H),
+            "600",
+            fontFamily
+          );
+          ctx.textAlign = "center";
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = "#E2F8FF";
+          ctx.shadowColor = "rgba(2, 12, 20, 0.72)";
+          ctx.shadowBlur = Math.max(2, Math.round(0.004 * H));
+          ctx.fillText(dateText, 0.518 * W, 0.916 * H, dateMaxW);
+          ctx.restore();
+        }
+
+        // 6. Keep the custom 16:9 E-Certificate clean & formal (no 9-badge row).
         return canvas;
       } finally {
         loaded.revoke?.();
