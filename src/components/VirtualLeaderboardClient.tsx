@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, Award, CheckCircle2, Clock, Trophy, Users } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Clock, Sparkles, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { EventWithConfig, VirtualLeaderboardRow } from "@/lib/types";
-import { isPlaceholderClubName } from "@/lib/virtual";
+import { computeOverachieverBadge, isPlaceholderClubName } from "@/lib/virtual";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
 
 interface VirtualLeaderboardClientProps {
@@ -249,6 +249,11 @@ export function VirtualLeaderboardClient({
             <ul className="sm:hidden divide-y divide-paper-100">
               {filtered.map((row, idx) => {
                 const pct = Math.min(100, Math.round(Number(row.progress_pct)));
+                const bonus = computeOverachieverBadge(
+                  Number(row.verified_km),
+                  Number(row.target_km),
+                  Boolean(row.finisher_verified)
+                );
                 return (
                   <li
                     key={`m-${safeDisplayName(row.display_name)}-${row.rank}-${idx}`}
@@ -267,6 +272,19 @@ export function VirtualLeaderboardClient({
                             {row.club_name && !isPlaceholderClubName(row.club_name) && (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-paper-100 border border-paper-200 text-[10px] font-semibold text-slate-600 truncate max-w-[140px]">
                                 {row.club_name}
+                              </span>
+                            )}
+                            {bonus?.shortLabel && (
+                              <span
+                                title={`${bonus.tier} · +${bonus.bonusKm.toFixed(2)} km bonus`}
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[10px] font-extrabold whitespace-nowrap ${
+                                  bonus.tone === "gold"
+                                    ? "bg-amber-50 border-amber-300 text-amber-900"
+                                    : "bg-track-50 border-track-300 text-track-900"
+                                }`}
+                              >
+                                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                                {bonus.shortLabel}
                               </span>
                             )}
                           </div>
@@ -295,6 +313,11 @@ export function VirtualLeaderboardClient({
                           <span className="font-normal text-slate-500">
                             / {row.target_km} km
                           </span>
+                          {bonus && (
+                            <span className="ml-1.5 text-[10px] font-bold text-track-700">
+                              (+{bonus.bonusKm.toFixed(2)} km)
+                            </span>
+                          )}
                         </span>
                         <span className="font-bold text-slate-700">{pct}%</span>
                       </div>
@@ -326,7 +349,13 @@ export function VirtualLeaderboardClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-paper-100">
-                  {filtered.map((row, idx) => (
+                  {filtered.map((row, idx) => {
+                    const bonus = computeOverachieverBadge(
+                      Number(row.verified_km),
+                      Number(row.target_km),
+                      Boolean(row.finisher_verified)
+                    );
+                    return (
                     <tr
                       key={`${safeDisplayName(row.display_name)}-${row.rank}-${idx}`}
                       className="hover:bg-paper-50/60"
@@ -344,6 +373,19 @@ export function VirtualLeaderboardClient({
                               {row.club_name}
                             </span>
                           )}
+                          {bonus?.shortLabel && (
+                            <span
+                              title={`${bonus.tier} · +${bonus.bonusKm.toFixed(2)} km bonus`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-extrabold whitespace-nowrap ${
+                                bonus.tone === "gold"
+                                  ? "bg-amber-50 border-amber-300 text-amber-900"
+                                  : "bg-track-50 border-track-300 text-track-900"
+                              }`}
+                            >
+                              <Sparkles className="w-3 h-3 shrink-0" />
+                              {bonus.shortLabel}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4 text-slate-600">
@@ -354,6 +396,11 @@ export function VirtualLeaderboardClient({
                         <span className="text-xs font-normal text-slate-500">
                           / {row.target_km} km
                         </span>
+                        {bonus && (
+                          <span className="block text-[10px] font-bold text-track-700">
+                            +{bonus.bonusKm.toFixed(2)} km bonus
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4 min-w-[140px]">
                         <div className="flex items-center gap-2">
@@ -384,7 +431,8 @@ export function VirtualLeaderboardClient({
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
