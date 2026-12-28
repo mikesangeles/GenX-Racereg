@@ -363,7 +363,7 @@ export function computeTrophyBadges(params: {
   return [
     {
       id: "first_stride",
-      title: "First Stride",
+      title: "1st Run",
       image: "/badges/badge-first-stride.png",
       rule: "Log at least 1 approved run.",
       earned: firstStride,
@@ -463,6 +463,32 @@ export function computeTrophyBadges(params: {
       tone: "gold"
     }
   ];
+}
+
+export const BADGE_PRESTIGE_ORDER: ReadonlyArray<TrophyBadge["id"]> = [
+  "double_down_200",
+  "finisher_150",
+  "beyond_target_110",
+  "seven_day_streak",
+  "all_month_strong",
+  "single_run_10k",
+  "weekend_warrior",
+  "day_one_opener",
+  "first_stride"
+];
+
+export const OVERACHIEVER_BADGE_IDS = new Set<TrophyBadge["id"]>([
+  "double_down_200",
+  "finisher_150",
+  "beyond_target_110"
+]);
+
+export function sortBadgesByPrestige(badges: TrophyBadge[]): TrophyBadge[] {
+  const rank = new Map(BADGE_PRESTIGE_ORDER.map((id, idx) => [id, idx]));
+  return badges
+    .filter((b) => b.earned)
+    .slice()
+    .sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99));
 }
 
 export interface AidStationMilestone {

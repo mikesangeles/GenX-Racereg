@@ -3,6 +3,11 @@
 import { Camera, Download, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  drawBadgeCornerStrip,
+  preloadEarnedBadgeImages,
+  type LoadedBadge
+} from "@/lib/canvas-badges";
+import {
   canvasToPngBlob,
   isMobileOrTabletBrowser,
   shareImageBlob,
@@ -13,7 +18,8 @@ import type { RacePassRecord, VirtualRunLogRecord } from "@/lib/types";
 import {
   formatPace,
   formatPublicRunnerName,
-  formatSecondsToHms
+  formatSecondsToHms,
+  type TrophyBadge
 } from "@/lib/virtual";
 
 interface VirtualCheckInCardModalProps {
@@ -25,6 +31,7 @@ interface VirtualCheckInCardModalProps {
   targetKm: number;
   runLog?: VirtualRunLogRecord | null;
   totalElapsedSeconds?: number;
+  earnedBadges?: TrophyBadge[];
 }
 
 function drawCoverPhoto(
@@ -74,7 +81,8 @@ export function VirtualCheckInCardModal({
   verifiedKm,
   targetKm,
   runLog,
-  totalElapsedSeconds = 0
+  totalElapsedSeconds = 0,
+  earnedBadges = []
 }: VirtualCheckInCardModalProps) {
   const [format, setFormat] = useState<"story" | "square">("story");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -82,7 +90,22 @@ export function VirtualCheckInCardModal({
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
+  const [loadedBadges, setLoadedBadges] = useState<LoadedBadge[]>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (!open || earnedBadges.length === 0) {
+      setLoadedBadges([]);
+      return;
+    }
+    let cancelled = false;
+    preloadEarnedBadgeImages(earnedBadges).then((items) => {
+      if (!cancelled) setLoadedBadges(items);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, earnedBadges]);
 
   useEffect(() => {
     return () => {
@@ -269,6 +292,17 @@ export function VirtualCheckInCardModal({
       }
     }
 
+    // Subtle earned badges pill in free bottom-right corner (only when >=1 earned)
+    if (loadedBadges.length > 0) {
+      drawBadgeCornerStrip(ctx, loadedBadges, {
+        rightX: W - 64,
+        bottomY: H - (isStory ? 128 : 104),
+        iconSize: isStory ? 66 : 54,
+        gap: 10,
+        maxVisible: 4
+      });
+    }
+
     // Subtle bottom watermark
     ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
     ctx.font = "600 24px system-ui, -apple-system, sans-serif";
@@ -288,7 +322,8 @@ export function VirtualCheckInCardModal({
     verifiedKm,
     targetKm,
     runLog,
-    totalElapsedSeconds
+    totalElapsedSeconds,
+    loadedBadges
   ]);
 
   if (!open) return null;

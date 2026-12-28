@@ -3,6 +3,10 @@
 import { Award, Camera, Download, Printer, Share2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  drawBadgeFooterRow,
+  preloadEarnedBadgeImages
+} from "@/lib/canvas-badges";
+import {
   drawCertificateToCanvas,
   loadCertificateImage,
   normalizeCertificateLayout
@@ -14,6 +18,7 @@ import {
   triggerBlobDownload
 } from "@/lib/download-canvas";
 import type { RacePassRecord } from "@/lib/types";
+import type { TrophyBadge } from "@/lib/virtual";
 import { CanvasExportModal, type CanvasExportItem } from "./CanvasExportModal";
 
 interface VirtualFinisherCardProps {
@@ -23,6 +28,7 @@ interface VirtualFinisherCardProps {
   elapsedTime?: string;
   avgPace?: string;
   completionDate?: string;
+  earnedBadges?: TrophyBadge[];
 }
 
 export function VirtualFinisherCard({
@@ -31,7 +37,8 @@ export function VirtualFinisherCard({
   targetKm,
   elapsedTime = "—",
   avgPace = "—",
-  completionDate = ""
+  completionDate = "",
+  earnedBadges = []
 }: VirtualFinisherCardProps) {
   const [busy, setBusy] = useState<"cert" | "share" | "print" | null>(null);
   const [certError, setCertError] = useState("");
@@ -120,6 +127,21 @@ export function VirtualFinisherCard({
           qrUrl: `${origin}/r/${pass.event_slug}/leaderboard`,
           runnerPhoto: runnerPhotoEl
         });
+        if (earnedBadges.length > 0) {
+          const badgeImgs = await preloadEarnedBadgeImages(earnedBadges);
+          const ctxCustom = canvas.getContext("2d");
+          if (ctxCustom && badgeImgs.length > 0) {
+            const baseSz = Math.max(36, Math.round(canvas.width * 0.036));
+            drawBadgeFooterRow(ctxCustom, badgeImgs, {
+              centerX: canvas.width / 2,
+              centerY: canvas.height - Math.round(baseSz * 1.15),
+              baseSize: baseSz,
+              leadScale: 1.24,
+              gap: Math.round(baseSz * 0.25),
+              maxWidth: Math.round(canvas.width * 0.72)
+            });
+          }
+        }
         return canvas;
       } finally {
         loaded.revoke?.();
@@ -228,13 +250,31 @@ export function VirtualFinisherCard({
     ctx.fillText(
       `Registration Code: ${pass.registration_code}  •  Organizer: ${pass.organizer_name}`,
       600,
-      625,
+      earnedBadges.length > 0 ? 592 : 625,
       980
     );
 
+    if (earnedBadges.length > 0) {
+      const badgeImgs = await preloadEarnedBadgeImages(earnedBadges);
+      if (badgeImgs.length > 0) {
+        drawBadgeFooterRow(ctx, badgeImgs, {
+          centerX: 600,
+          centerY: 642,
+          baseSize: 48,
+          leadScale: 1.24,
+          gap: 14,
+          maxWidth: 920
+        });
+      }
+    }
+
     ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
     ctx.font = "18px system-ui, sans-serif";
-    ctx.fillText("Powered by GenX-Racereg · reg.genxrunning.com", 600, 690);
+    ctx.fillText(
+      "Powered by GenX-Racereg · reg.genxrunning.com",
+      600,
+      earnedBadges.length > 0 ? 706 : 690
+    );
 
     return canvas;
   };
@@ -420,8 +460,30 @@ export function VirtualFinisherCard({
         "normal"
       );
 
+      if (earnedBadges.length > 0) {
+        const badgeImgs = await preloadEarnedBadgeImages(earnedBadges);
+        if (badgeImgs.length > 0) {
+          drawBadgeFooterRow(ctx, badgeImgs, {
+            centerX: 540,
+            centerY: 924,
+            baseSize: 48,
+            leadScale: 1.24,
+            gap: 12,
+            maxWidth: 880
+          });
+        }
+      }
+
       ctx.fillStyle = "rgba(148, 163, 184, 0.78)";
-      drawFittedText("Powered by GenX-Racereg", 540, 965, safeMaxW, 20, 14, "normal");
+      drawFittedText(
+        "Powered by GenX-Racereg",
+        540,
+        earnedBadges.length > 0 ? 986 : 965,
+        safeMaxW,
+        20,
+        14,
+        "normal"
+      );
 
       await downloadCanvas(
         canvas,

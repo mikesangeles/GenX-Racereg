@@ -819,6 +819,12 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               display_nickname: displayNickname.trim() || null,
               leaderboard_visibility: leaderboardVisibility
             }}
+            earnedBadges={computeTrophyBadges({
+              logs,
+              verifiedKm,
+              targetKm,
+              finisherVerified
+            })}
             verifiedKm={verifiedKm}
             targetKm={targetKm}
             elapsedTime={
@@ -1527,6 +1533,12 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
           verifiedKm={verifiedKm}
           targetKm={targetKm}
           runLog={cardModal.runLog}
+          earnedBadges={computeTrophyBadges({
+            logs,
+            verifiedKm,
+            targetKm,
+            finisherVerified
+          })}
           totalElapsedSeconds={logs
             .filter((l) => l.status === "approved")
             .reduce((sum, l) => sum + Number(l.elapsed_seconds ?? 0), 0)}
