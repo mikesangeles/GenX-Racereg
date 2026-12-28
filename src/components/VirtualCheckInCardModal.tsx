@@ -1,6 +1,15 @@
 "use client";
 
-import { Camera, Download, Share2, X } from "lucide-react";
+import {
+  Camera,
+  CheckCircle2,
+  Download,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  X
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   drawBadgeCornerStrip,
@@ -73,6 +82,57 @@ function fitFontSize(
   return minPx;
 }
 
+interface SpotlightSubmissionState {
+  id: string;
+  card_type?: "sendoff" | "checkin";
+  status: "pending" | "featured" | "revoked";
+  social_handle: string | null;
+  consent_version: string;
+  consent_given_at: string;
+  featured_at: string | null;
+  revoked_at: string | null;
+  has_image: boolean;
+}
+
+const MAX_SPOTLIGHT_WIDTH = 1080;
+const MAX_SPOTLIGHT_BYTES = 500 * 1024;
+
+async function encodeSpotlightBlob(
+  source: HTMLCanvasElement
+): Promise<{ blob: Blob; ext: "webp" | "jpg" } | null> {
+  const scale =
+    source.width > MAX_SPOTLIGHT_WIDTH ? MAX_SPOTLIGHT_WIDTH / source.width : 1;
+  const targetW = Math.round(source.width * scale);
+  const targetH = Math.round(source.height * scale);
+
+  const offscreen = document.createElement("canvas");
+  offscreen.width = targetW;
+  offscreen.height = targetH;
+  const octx = offscreen.getContext("2d");
+  if (!octx) return null;
+  octx.drawImage(source, 0, 0, targetW, targetH);
+
+  const tryEncode = (
+    mime: "image/webp" | "image/jpeg",
+    quality: number
+  ): Promise<Blob | null> =>
+    new Promise((resolve) => offscreen.toBlob((b) => resolve(b), mime, quality));
+
+  const webp = await tryEncode("image/webp", 0.82);
+  if (webp && webp.type === "image/webp" && webp.size <= MAX_SPOTLIGHT_BYTES) {
+    return { blob: webp, ext: "webp" };
+  }
+  const jpg = await tryEncode("image/jpeg", 0.82);
+  if (jpg && jpg.size <= MAX_SPOTLIGHT_BYTES) {
+    return { blob: jpg, ext: "jpg" };
+  }
+  const jpgCompact = await tryEncode("image/jpeg", 0.68);
+  if (jpgCompact && jpgCompact.size <= MAX_SPOTLIGHT_BYTES) {
+    return { blob: jpgCompact, ext: "jpg" };
+  }
+  return null;
+}
+
 export function VirtualCheckInCardModal({
   open,
   onClose,
@@ -92,6 +152,59 @@ export function VirtualCheckInCardModal({
   const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
   const [loadedBadges, setLoadedBadges] = useState<LoadedBadge[]>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Optional RA 10173 Spotlight opt-in state (never gates Download PNG)
+  const [spotlightLoading, setSpotlightLoading] = useState(false);
+  const [spotlightIsMinor, setSpotlightIsMinor] = useState(false);
+  const [spotlightSubmission, setSpotlightSubmission] =
+    useState<SpotlightSubmissionState | null>(null);
+  const [spotlightConsent, setSpotlightConsent] = useState(false);
+  const [socialHandle, setSocialHandle] = useState("");
+  const [spotlightBusy, setSpotlightBusy] = useState<
+    "submit" | "revoke" | null
+  >(null);
+  const [spotlightError, setSpotlightError] = useState("");
+  const [spotlightMessage, setSpotlightMessage] = useState("");
+
+  useEffect(() => {
+    if (!open || !pass.registration_code || pass.registration_code.includes("•")) {
+      return;
+    }
+    let cancelled = false;
+    setSpotlightLoading(true);
+    setSpotlightError("");
+    setSpotlightMessage("");
+    fetch(
+      `/api/virtual/spotlight?code=${encodeURIComponent(pass.registration_code)}&card_type=checkin`,
+      { cache: "no-store" }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            ok?: boolean;
+            is_minor?: boolean;
+            submission?: SpotlightSubmissionState | null;
+          } | null
+        ) => {
+          if (cancelled || !json?.ok) return;
+          setSpotlightIsMinor(Boolean(json.is_minor));
+          setSpotlightSubmission(json.submission ?? null);
+          if (json.submission?.social_handle) {
+            setSocialHandle(json.submission.social_handle);
+          }
+        }
+      )
+      .catch(() => {
+        // Non-blocking: Download PNG still works normally
+      })
+      .finally(() => {
+        if (!cancelled) setSpotlightLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, pass.registration_code]);
 
   useEffect(() => {
     if (!open || earnedBadges.length === 0) {
@@ -382,6 +495,105 @@ export function VirtualCheckInCardModal({
     }
   };
 
+  const handleSubmitSpotlight = async () => {
+    if (!canvasRef.current) return;
+    if (!spotlightConsent) {
+      setSpotlightError("Please check the consent box first.");
+      return;
+    }
+    setSpotlightBusy("submit");
+    setSpotlightError("");
+    setSpotlightMessage("");
+    try {
+      const encoded = await encodeSpotlightBlob(canvasRef.current);
+      if (!encoded) {
+        throw new Error(
+          "Could not compress card under 500 KB. Try a simpler photo or format."
+        );
+      }
+      const fd = new FormData();
+      fd.append("registration_code", pass.registration_code);
+      fd.append("card_type", "checkin");
+      fd.append("consent", "true");
+      if (socialHandle.trim()) {
+        fd.append("social_handle", socialHandle.trim().slice(0, 60));
+      }
+      fd.append(
+        "file",
+        new File([encoded.blob], `checkin-spotlight.${encoded.ext}`, {
+          type: encoded.ext === "webp" ? "image/webp" : "image/jpeg"
+        })
+      );
+      const res = await fetch("/api/virtual/spotlight", {
+        method: "POST",
+        body: fd
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        submission?: SpotlightSubmissionState;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.submission) {
+        throw new Error(json.error || "Could not submit progress photo.");
+      }
+      setSpotlightSubmission(json.submission);
+      setSpotlightConsent(false);
+      setSpotlightMessage(
+        "Submitted! Our team will review your progress photo for an official spotlight post."
+      );
+    } catch (err) {
+      setSpotlightError(
+        err instanceof Error ? err.message : "Could not submit progress photo."
+      );
+    } finally {
+      setSpotlightBusy(null);
+    }
+  };
+
+  const handleRevokeSpotlight = async () => {
+    setSpotlightBusy("revoke");
+    setSpotlightError("");
+    setSpotlightMessage("");
+    try {
+      const res = await fetch("/api/virtual/spotlight", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          registration_code: pass.registration_code,
+          card_type: "checkin"
+        })
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        revoked_at?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Could not withdraw consent.");
+      }
+      setSpotlightSubmission((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: "revoked",
+              revoked_at: json.revoked_at ?? new Date().toISOString(),
+              has_image: false
+            }
+          : null
+      );
+      setSpotlightConsent(false);
+      setSpotlightMessage(
+        "Consent withdrawn and your stored progress photo has been deleted."
+      );
+    } catch (err) {
+      setSpotlightError(
+        err instanceof Error ? err.message : "Could not withdraw consent."
+      );
+    } finally {
+      setSpotlightBusy(null);
+    }
+  };
+
   return (
     <>
     <div
@@ -488,6 +700,121 @@ export function VirtualCheckInCardModal({
             {busy ? "Preparing..." : "Download PNG"}
           </button>
         </div>
+
+        {/* Optional RA 10173 Spotlight Opt-In (never gates Download PNG) */}
+        {!pass.registration_code.includes("•") && (
+          <div className="rounded-xl border border-slate-200 bg-paper-50 p-3.5 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              Feature My Progress Photo (Optional)
+            </div>
+
+            {spotlightLoading ? (
+              <p className="text-[11px] text-slate-500">
+                Checking spotlight eligibility…
+              </p>
+            ) : spotlightIsMinor ? (
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Spotlight submissions are disabled for participants under 18 without written parent/guardian consent.
+              </p>
+            ) : spotlightSubmission && spotlightSubmission.status === "pending" ? (
+              <div className="space-y-2">
+                <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 text-[11px] text-emerald-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">
+                      Submitted for Spotlight Review (replaces on re-submit)
+                    </p>
+                    {spotlightSubmission.social_handle && (
+                      <p className="text-emerald-800">
+                        Tag: {spotlightSubmission.social_handle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={spotlightBusy !== null}
+                  onClick={handleRevokeSpotlight}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold transition-colors disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {spotlightBusy === "revoke"
+                    ? "Removing..."
+                    : "Remove / Withdraw Consent"}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {spotlightSubmission?.status === "featured" && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-teal-50 border border-teal-200 px-2.5 py-1.5 text-[11px] text-teal-900">
+                    <span className="font-bold">
+                      Featured! Stored copy already deleted.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={spotlightBusy !== null}
+                      onClick={handleRevokeSpotlight}
+                      className="underline font-semibold text-rose-700 shrink-0"
+                    >
+                      Withdraw
+                    </button>
+                  </div>
+                )}
+
+                <label className="flex items-start gap-2 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={spotlightConsent}
+                    onChange={(e) => {
+                      setSpotlightConsent(e.target.checked);
+                      if (spotlightError) setSpotlightError("");
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600 shrink-0"
+                  />
+                  <span>
+                    Allow GEN-X RUNNING to feature this progress photo on its official Facebook/Instagram pages for this event (optional — withdraw anytime via hello@genxrunning.com or on /pass).
+                  </span>
+                </label>
+
+                {spotlightConsent && (
+                  <div className="space-y-2 pl-6">
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={socialHandle}
+                      onChange={(e) => setSocialHandle(e.target.value)}
+                      placeholder="FB / IG handle (optional, for tagging)"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={spotlightBusy !== null}
+                      onClick={handleSubmitSpotlight}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {spotlightBusy === "submit"
+                        ? "Compressing & Submitting..."
+                        : "Submit for Spotlight"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {spotlightError && (
+              <p className="text-[11px] font-semibold text-rose-700">
+                {spotlightError}
+              </p>
+            )}
+            {spotlightMessage && (
+              <p className="text-[11px] font-semibold text-emerald-700">
+                {spotlightMessage}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
     <CanvasExportModal

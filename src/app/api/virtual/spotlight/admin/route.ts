@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
       auth.admin
         .from("spotlight_submissions")
         .select(
-          "id, event_id, registration_id, storage_path, social_handle, consent_version, consent_given_at, featured_at, revoked_at, status"
+          "id, event_id, registration_id, card_type, storage_path, social_handle, consent_version, consent_given_at, featured_at, revoked_at, status"
         )
         .eq("event_id", eventId)
         .order("consent_given_at", { ascending: false }),
@@ -111,6 +111,9 @@ export async function GET(req: NextRequest) {
       }
       return {
         id: row.id,
+        card_type: (row.card_type === "checkin" ? "checkin" : "sendoff") as
+          | "sendoff"
+          | "checkin",
         status: row.status as "pending" | "featured" | "revoked",
         display_name: reg?.display_nickname?.trim() || reg?.full_name || "Runner",
         category_name: reg?.category_id ? catMap.get(reg.category_id) ?? "—" : "—",

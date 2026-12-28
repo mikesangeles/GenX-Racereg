@@ -45,6 +45,14 @@ function sanitizeHandle(raw: string | null | undefined): string | null {
   return cleaned || null;
 }
 
+type SpotlightCardType = "sendoff" | "checkin";
+
+function parseCardType(raw: string | null | undefined): SpotlightCardType {
+  return String(raw ?? "").trim().toLowerCase() === "checkin"
+    ? "checkin"
+    : "sendoff";
+}
+
 export async function GET(req: NextRequest) {
   const admin = createAdminSupabaseClient();
   if (!admin) {
@@ -55,6 +63,7 @@ export async function GET(req: NextRequest) {
   }
 
   const regCode = (req.nextUrl.searchParams.get("code") ?? "").trim().toUpperCase();
+  const cardType = parseCardType(req.nextUrl.searchParams.get("card_type"));
   if (!regCode || regCode.includes("•")) {
     return NextResponse.json(
       { error: "Exact registration code is required." },
@@ -77,9 +86,10 @@ export async function GET(req: NextRequest) {
   const { data: latest } = await admin
     .from("spotlight_submissions")
     .select(
-      "id, status, social_handle, consent_version, consent_given_at, featured_at, revoked_at, storage_path"
+      "id, card_type, status, social_handle, consent_version, consent_given_at, featured_at, revoked_at, storage_path"
     )
     .eq("registration_id", reg.id)
+    .eq("card_type", cardType)
     .order("consent_given_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -90,6 +100,7 @@ export async function GET(req: NextRequest) {
     submission: latest
       ? {
           id: latest.id,
+          card_type: latest.card_type,
           status: latest.status,
           social_handle: latest.social_handle,
           consent_version: latest.consent_version,
@@ -119,6 +130,7 @@ export async function POST(req: NextRequest) {
   const regCode = String(formData.get("registration_code") ?? "")
     .trim()
     .toUpperCase();
+  const cardType = parseCardType(formData.get("card_type") as string | null);
   const consent = String(formData.get("consent") ?? "").trim().toLowerCase();
   const socialHandle = sanitizeHandle(
     formData.get("social_handle") as string | null
@@ -186,11 +198,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
   }
 
-  // Delete any prior stored image for this runner's pending submissions (storage-light)
+  // Delete any prior stored image for this runner's pending submissions of the SAME card_type (max 1 pending per runner per card_type)
   const { data: priorPending } = await admin
     .from("spotlight_submissions")
     .select("id, storage_path")
     .eq("registration_id", reg.id)
+    .eq("card_type", cardType)
     .eq("status", "pending");
 
   const stalePaths = (priorPending ?? [])
@@ -202,7 +215,7 @@ export async function POST(req: NextRequest) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const storagePath = `cards/${eventRow.slug}/${reg.id}-${Date.now()}.${ext}`;
+  const storagePath = `cards/${eventRow.slug}/${reg.id}-${cardType}-${Date.now()}.${ext}`;
 
   const { error: uploadErr } = await admin.storage
     .from(SPOTLIGHT_BUCKET)
@@ -219,7 +232,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Mark any earlier pending rows revoked (audit trail preserved, image cleared)
+  // Mark any earlier pending rows of this card_type revoked (audit trail preserved, image cleared)
   if ((priorPending ?? []).length > 0) {
     await admin
       .from("spotlight_submissions")
@@ -229,6 +242,7 @@ export async function POST(req: NextRequest) {
         revoked_at: new Date().toISOString()
       })
       .eq("registration_id", reg.id)
+      .eq("card_type", cardType)
       .eq("status", "pending");
   }
 
@@ -238,6 +252,7 @@ export async function POST(req: NextRequest) {
     .insert({
       event_id: eventRow.id,
       registration_id: reg.id,
+      card_type: cardType,
       storage_path: storagePath,
       social_handle: socialHandle,
       consent_version: CONSENT_VERSION,
@@ -245,7 +260,7 @@ export async function POST(req: NextRequest) {
       status: "pending"
     })
     .select(
-      "id, status, social_handle, consent_version, consent_given_at, featured_at, revoked_at"
+      "id, card_type, status, social_handle, consent_version, consent_given_at, featured_at, revoked_at"
     )
     .single();
 
@@ -277,9 +292,11 @@ export async function DELETE(req: NextRequest) {
 
   const body = (await req.json().catch(() => null)) as {
     registration_code?: string;
+    card_type?: string;
   } | null;
 
   const regCode = String(body?.registration_code ?? "").trim().toUpperCase();
+  const cardType = parseCardType(body?.card_type);
   if (!regCode || regCode.includes("•")) {
     return NextResponse.json(
       { error: "Exact registration code is required." },
@@ -301,6 +318,7 @@ export async function DELETE(req: NextRequest) {
     .from("spotlight_submissions")
     .select("id, storage_path, status")
     .eq("registration_id", reg.id)
+    .eq("card_type", cardType)
     .neq("status", "revoked");
 
   const paths = (rows ?? [])
@@ -320,6 +338,7 @@ export async function DELETE(req: NextRequest) {
       revoked_at: nowIso
     })
     .eq("registration_id", reg.id)
+    .eq("card_type", cardType)
     .neq("status", "revoked");
 
   if (updErr) {
