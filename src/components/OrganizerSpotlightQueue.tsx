@@ -36,6 +36,7 @@ export function OrganizerSpotlightQueue({
 }: OrganizerSpotlightQueueProps) {
   const [items, setItems] = useState<SpotlightAdminItem[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<"pending" | "featured" | "revoked">("pending");
   const [typeFilter, setTypeFilter] = useState<"all" | "sendoff" | "checkin">("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -145,55 +146,99 @@ export function OrganizerSpotlightQueue({
         </div>
       )}
 
-      {items.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: "all", label: "All", count: items.length },
-              {
-                id: "sendoff",
-                label: "I'm Running",
-                count: items.filter((i) => i.card_type !== "checkin").length
-              },
-              {
-                id: "checkin",
-                label: "Progress Photo",
-                count: items.filter((i) => i.card_type === "checkin").length
-              }
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setTypeFilter(tab.id)}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors tabular-nums ${
-                typeFilter === tab.id
-                  ? "bg-abyss text-track-300 border-abyss"
-                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
-              }`}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          ))}
-        </div>
-      )}
+      {items.length > 0 && (() => {
+        const statusCounts = {
+          pending: items.filter((i) => i.status === "pending").length,
+          featured: items.filter((i) => i.status === "featured").length,
+          revoked: items.filter((i) => i.status === "revoked").length
+        };
+        const statusItems = items.filter((i) => i.status === statusFilter);
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status">
+              {(
+                [
+                  { id: "pending", label: "Pending", count: statusCounts.pending },
+                  { id: "featured", label: "Featured", count: statusCounts.featured },
+                  { id: "revoked", label: "Revoked", count: statusCounts.revoked }
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={statusFilter === tab.id}
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold border transition-colors tabular-nums ${
+                    statusFilter === tab.id
+                      ? tab.id === "pending"
+                        ? "bg-amber-600 text-white border-amber-600"
+                        : tab.id === "featured"
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-slate-700 text-white border-slate-700"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" aria-label="Filter by card type">
+              {(
+                [
+                  { id: "all", label: "All", count: statusItems.length },
+                  {
+                    id: "sendoff",
+                    label: "I'm Running",
+                    count: statusItems.filter((i) => i.card_type !== "checkin").length
+                  },
+                  {
+                    id: "checkin",
+                    label: "Progress Photo",
+                    count: statusItems.filter((i) => i.card_type === "checkin").length
+                  }
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setTypeFilter(tab.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors tabular-nums ${
+                    typeFilter === tab.id
+                      ? "bg-abyss text-track-300 border-abyss"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {(() => {
-        const filteredItems = items.filter((item) =>
-          typeFilter === "all"
-            ? true
-            : typeFilter === "checkin"
-              ? item.card_type === "checkin"
-              : item.card_type !== "checkin"
-        );
+        const filteredItems = items.filter((item) => {
+          if (item.status !== statusFilter) return false;
+          if (typeFilter === "checkin") return item.card_type === "checkin";
+          if (typeFilter === "sendoff") return item.card_type !== "checkin";
+          return true;
+        });
         if (filteredItems.length === 0 && !loading) {
+          const statusLabel =
+            statusFilter === "pending"
+              ? "pending"
+              : statusFilter === "featured"
+                ? "featured"
+                : "revoked";
           return (
             <p className="text-xs text-slate-500 py-2">
               {typeFilter === "all"
-                ? "No opted-in spotlight cards yet."
+                ? `No ${statusLabel} spotlight cards.`
                 : typeFilter === "checkin"
-                  ? "No opted-in progress photos yet."
-                  : "No opted-in \"I'm Running!\" cards yet."}
+                  ? `No ${statusLabel} progress photos.`
+                  : `No ${statusLabel} "I'm Running!" cards.`}
             </p>
           );
         }
@@ -265,6 +310,18 @@ export function OrganizerSpotlightQueue({
                   Consent ({item.consent_version}):{" "}
                   {formatTimestamp(item.consent_given_at)}
                 </p>
+
+                {item.status === "featured" && item.featured_at && (
+                  <p className="text-[10px] text-emerald-700 font-semibold tabular-nums">
+                    Featured: {formatTimestamp(item.featured_at)}
+                  </p>
+                )}
+
+                {item.status === "revoked" && item.revoked_at && (
+                  <p className="text-[10px] text-slate-600 font-semibold tabular-nums">
+                    Revoked: {formatTimestamp(item.revoked_at)}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {item.signed_url && (

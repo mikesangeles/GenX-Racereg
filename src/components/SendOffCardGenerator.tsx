@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getEventBySlug } from "@/lib/data-service";
-import { formatEventDate } from "@/lib/format";
+import { formatEventDate, formatEventDateRange } from "@/lib/format";
 import type { RacePassRecord } from "@/lib/types";
 
 type AspectFormat = "square" | "story";
@@ -93,6 +93,59 @@ function drawCoverImage(
     sy = (img.naturalHeight - sh) * biasY;
   }
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function drawContainImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  bgColor = "#04151E"
+) {
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(x, y, w, h);
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const scale = Math.min(w / iw, h / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const dx = x + (w - dw) / 2;
+  const dy = y + (h - dh) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 2
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (ctx.measureText(next).width <= maxWidth) {
+      current = next;
+    } else {
+      if (current) {
+        lines.push(current);
+        current = word;
+      } else {
+        lines.push(word);
+        current = "";
+      }
+      if (lines.length === maxLines - 1) break;
+    }
+  }
+  const usedWords = lines.join(" ").split(/\s+/).filter(Boolean).length;
+  const remaining = words.slice(usedWords).join(" ");
+  if (remaining) lines.push(remaining);
+  return lines.slice(0, maxLines);
 }
 
 function fitText(
@@ -404,6 +457,12 @@ export function SendOffCardGenerator({
     const cleanHeadline = (headline.trim() || "I'M RUNNING!").toUpperCase();
     const cleanTag = tagline.trim() || "See you at the starting line!";
     const distanceText = pass.distance_label || pass.category_name;
+    const displayDateText = formatEventDateRange({
+      event_type: pass.event_type,
+      event_date: pass.event_date,
+      challenge_start_date: pass.challenge_start_date,
+      challenge_end_date: pass.challenge_end_date
+    });
     const bibOrStatus =
       isApproved && pass.bib_number
         ? `${distanceText}  ·  BIB #${pass.bib_number}`
@@ -480,12 +539,12 @@ export function SendOffCardGenerator({
       ctx.fillRect(0, splitH - 180, W, 194);
       ctx.restore();
 
-      // Corner event poster emblem
+      // Corner event poster emblem (contain fit so full poster is preserved)
       if (posterImg) {
         ctx.save();
         roundRectPath(ctx, 44, 48, 128, 128, 22);
         ctx.clip();
-        drawCoverImage(ctx, posterImg, 44, 48, 128, 128, 0.5);
+        drawContainImage(ctx, posterImg, 44, 48, 128, 128);
         ctx.restore();
         ctx.strokeStyle = activeTheme.accent;
         ctx.lineWidth = 4;
@@ -525,9 +584,10 @@ export function SendOffCardGenerator({
       ctx.fillStyle = "#94A3B8";
       ctx.font = `600 ${isStory ? 30 : 23}px system-ui, -apple-system, sans-serif`;
       ctx.fillText(
-        `${formatEventDate(pass.event_date)}  |  ${pass.venue || pass.city}`,
+        `${displayDateText}  |  ${pass.venue || pass.city}`,
         pad,
-        infoTop + (isStory ? 216 : 164)
+        infoTop + (isStory ? 216 : 164),
+        W - pad * 2
       );
 
       if (isStory) {
@@ -577,9 +637,10 @@ export function SendOffCardGenerator({
     ctx.fillStyle = "#E2E8F0";
     ctx.font = `600 ${isStory ? 30 : 23}px system-ui, -apple-system, sans-serif`;
     ctx.fillText(
-      `${formatEventDate(pass.event_date)}  |  ${pass.city}`,
+      `${displayDateText}  |  ${pass.city}`,
       W / 2,
-      titleY + (isStory ? 46 : 34)
+      titleY + (isStory ? 46 : 34),
+      W - pad * 2
     );
 
     if (template === "badge") {
@@ -620,7 +681,7 @@ export function SendOffCardGenerator({
       }
       ctx.restore();
 
-      // Overlapping mini poster badge on circle
+      // Overlapping mini poster badge on circle (contain fit preserves full poster)
       if (posterImg) {
         const bSize = isStory ? 136 : 96;
         const bx = cx + radius * 0.56;
@@ -628,7 +689,7 @@ export function SendOffCardGenerator({
         ctx.save();
         roundRectPath(ctx, bx - bSize / 2, by - bSize / 2, bSize, bSize, 22);
         ctx.clip();
-        drawCoverImage(ctx, posterImg, bx - bSize / 2, by - bSize / 2, bSize, bSize, 0.5);
+        drawContainImage(ctx, posterImg, bx - bSize / 2, by - bSize / 2, bSize, bSize);
         ctx.restore();
         ctx.strokeStyle = "#FFFFFF";
         ctx.lineWidth = 5;
@@ -688,7 +749,7 @@ export function SendOffCardGenerator({
       roundRectPath(ctx, frameX, frameY, frameW, frameH, 36);
       ctx.stroke();
 
-      // Corner event poster emblem
+      // Corner event poster emblem (contain fit preserves full poster framing)
       if (posterImg) {
         const eSize = isStory ? 128 : 96;
         const ex = frameX + frameW - eSize - 22;
@@ -696,7 +757,7 @@ export function SendOffCardGenerator({
         ctx.save();
         roundRectPath(ctx, ex, ey, eSize, eSize, 20);
         ctx.clip();
-        drawCoverImage(ctx, posterImg, ex, ey, eSize, eSize, 0.5);
+        drawContainImage(ctx, posterImg, ex, ey, eSize, eSize);
         ctx.restore();
         ctx.strokeStyle = "#FFFFFF";
         ctx.lineWidth = 4;
@@ -729,21 +790,38 @@ export function SendOffCardGenerator({
       ctx.fillText(cleanTag, W / 2, nameY + (isStory ? 62 : 46));
     }
 
-    // Footer organizer & subtle platform credit
-    const footY = H - (isStory ? 84 : 44);
+    // Footer organizer & subtle platform credit (safe horizontal padding >= 64px)
+    const footY = H - (isStory ? 82 : 44);
+    const footMaxW = W - pad * 2;
     ctx.fillStyle = "#CBD5E1";
-    ctx.font = `600 ${isStory ? 26 : 21}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(
-      isStory
-        ? `Hosted by ${pass.organizer_name}${pass.gun_start_note ? `  ·  ${pass.gun_start_note}` : ""}`
-        : `Hosted by ${pass.organizer_name}  ·  reg.genxrunning.com`,
-      W / 2,
-      isStory ? footY - 48 : footY
-    );
     if (isStory) {
+      const hostLine = `Hosted by ${pass.organizer_name}`;
+      ctx.font = '600 26px system-ui, -apple-system, sans-serif';
+      const noteText = (pass.gun_start_note ?? "").trim();
+      const noteLines = noteText
+        ? wrapTextLines(ctx, noteText, footMaxW, 2)
+        : [];
+      const lineStep = 34;
+      const hostY = footY - 52 - noteLines.length * lineStep;
+      const hostPx = fitText(ctx, hostLine, footMaxW, 26, "600", 18);
+      ctx.font = `600 ${hostPx}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText(hostLine, W / 2, hostY, footMaxW);
+
+      noteLines.forEach((line, idx) => {
+        const lPx = fitText(ctx, line, footMaxW, 22, "500", 16);
+        ctx.font = `500 ${lPx}px system-ui, -apple-system, sans-serif`;
+        ctx.fillStyle = "#CBD5E1";
+        ctx.fillText(line, W / 2, hostY + (idx + 1) * lineStep, footMaxW);
+      });
+
       ctx.fillStyle = "#94A3B8";
       ctx.font = '600 24px system-ui, -apple-system, sans-serif';
-      ctx.fillText("Register at reg.genxrunning.com", W / 2, footY);
+      ctx.fillText("Register at reg.genxrunning.com", W / 2, footY, footMaxW);
+    } else {
+      const sqFoot = `Hosted by ${pass.organizer_name}  ·  reg.genxrunning.com`;
+      const sqPx = fitText(ctx, sqFoot, footMaxW, 21, "600", 16);
+      ctx.font = `600 ${sqPx}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText(sqFoot, W / 2, footY, footMaxW);
     }
   }, [format, template, photoImg, posterImg, activeTheme, headline, tagline, pass]);
 
@@ -777,7 +855,12 @@ export function SendOffCardGenerator({
       try {
         await navigator.share({
           title: `${pass.event_title} — ${headline}`,
-          text: `${tagline} ${pass.event_title} (${formatEventDate(pass.event_date)})`,
+          text: `${tagline} ${pass.event_title} (${formatEventDateRange({
+            event_type: pass.event_type,
+            event_date: pass.event_date,
+            challenge_start_date: pass.challenge_start_date,
+            challenge_end_date: pass.challenge_end_date
+          })})`,
           files: [file]
         });
         return;
