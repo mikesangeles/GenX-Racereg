@@ -13,6 +13,7 @@ import { formatTimestamp } from "@/lib/format";
 
 interface SpotlightAdminItem {
   id: string;
+  card_type: "sendoff" | "checkin";
   status: "pending" | "featured" | "revoked";
   display_name: string;
   category_name: string;
@@ -35,6 +36,7 @@ export function OrganizerSpotlightQueue({
 }: OrganizerSpotlightQueueProps) {
   const [items, setItems] = useState<SpotlightAdminItem[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
+  const [typeFilter, setTypeFilter] = useState<"all" | "sendoff" | "checkin">("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -143,13 +145,61 @@ export function OrganizerSpotlightQueue({
         </div>
       )}
 
-      {items.length === 0 && !loading ? (
-        <p className="text-xs text-slate-500 py-2">
-          No opted-in &ldquo;I&apos;m Running!&rdquo; spotlight cards yet.
-        </p>
-      ) : (
+      {items.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: "all", label: "All", count: items.length },
+              {
+                id: "sendoff",
+                label: "I'm Running",
+                count: items.filter((i) => i.card_type !== "checkin").length
+              },
+              {
+                id: "checkin",
+                label: "Progress Photo",
+                count: items.filter((i) => i.card_type === "checkin").length
+              }
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setTypeFilter(tab.id)}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors tabular-nums ${
+                typeFilter === tab.id
+                  ? "bg-abyss text-track-300 border-abyss"
+                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
+              }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {(() => {
+        const filteredItems = items.filter((item) =>
+          typeFilter === "all"
+            ? true
+            : typeFilter === "checkin"
+              ? item.card_type === "checkin"
+              : item.card_type !== "checkin"
+        );
+        if (filteredItems.length === 0 && !loading) {
+          return (
+            <p className="text-xs text-slate-500 py-2">
+              {typeFilter === "all"
+                ? "No opted-in spotlight cards yet."
+                : typeFilter === "checkin"
+                  ? "No opted-in progress photos yet."
+                  : "No opted-in \"I'm Running!\" cards yet."}
+            </p>
+          );
+        }
+        return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {items.map((item) => (
+          {filteredItems.map((item) => (
             <div
               key={item.id}
               className="rounded-xl border border-paper-200 bg-paper-50 p-3 flex gap-3 items-start"
@@ -180,6 +230,17 @@ export function OrganizerSpotlightQueue({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold text-sm text-slate-900 truncate">
                     {item.display_name}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                      item.card_type === "checkin"
+                        ? "bg-cyan-100 text-cyan-800"
+                        : "bg-indigo-100 text-indigo-800"
+                    }`}
+                  >
+                    {item.card_type === "checkin"
+                      ? "Progress Photo"
+                      : "I'm Running"}
                   </span>
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase ${
@@ -245,7 +306,8 @@ export function OrganizerSpotlightQueue({
             </div>
           ))}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
