@@ -49,6 +49,7 @@ export function OnboardingIntakeClient() {
   const [organizerIdUrl, setOrganizerIdUrl] = useState("");
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [agreementAcceptedAt, setAgreementAcceptedAt] = useState("");
+  const [organizerConfirmed, setOrganizerConfirmed] = useState(false);
 
   const [eventTitle, setEventTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
@@ -379,13 +380,13 @@ export function OnboardingIntakeClient() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div className="rounded-2xl bg-abyss text-white p-6 sm:p-8 space-y-3">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6 overflow-x-hidden">
+      <div className="rounded-2xl bg-abyss text-white p-5 sm:p-8 space-y-3">
         <p className="text-xs font-extrabold uppercase tracking-wider text-track-300">
-          ₱0 Upfront Setup · 5-Minute Concierge Onboarding
+          For Race Organizers Only · ₱0 Upfront Setup · 5-Minute Setup
         </p>
         <h1 className="font-display font-extrabold text-3xl sm:text-4xl tracking-tight">
-          Launch Your Race on GenX-Racereg
+          Host Your Own Race on GenX-Racereg
         </h1>
         <p className="text-sm sm:text-base text-slate-300 max-w-2xl">
           Fill out your race details and GCash QR below. Singlet and medal
@@ -393,6 +394,24 @@ export function OnboardingIntakeClient() {
           Messenger later. We&apos;ll build your draft page automatically and
           send your live link + organizer login.
         </p>
+      </div>
+
+      {/* Participant Redirect Callout Banner */}
+      <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <p className="text-sm font-extrabold text-amber-950">
+            Want to join a run as a participant?
+          </p>
+          <p className="text-xs sm:text-sm text-amber-900">
+            This form is only for race organizers hosting their own event on GenX-Racereg. To register as a runner, go to our active events page.
+          </p>
+        </div>
+        <Link
+          href="/"
+          className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors duration-150"
+        >
+          Register as a Runner
+        </Link>
       </div>
 
       {/* Messenger Alternative Banner */}
@@ -1924,6 +1943,19 @@ export function OnboardingIntakeClient() {
           </div>
         )}
 
+        <label className="flex items-start gap-3 rounded-2xl bg-amber-50 border border-amber-300 p-4 cursor-pointer">
+          <input
+            type="checkbox"
+            required
+            checked={organizerConfirmed}
+            onChange={(e) => setOrganizerConfirmed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-700 focus:ring-amber-600 shrink-0"
+          />
+          <span className="text-sm font-semibold text-amber-950 leading-snug">
+            I confirm I am a race organizer / event admin submitting a new event to be hosted on GenX-Racereg (not registering as an individual runner).
+          </span>
+        </label>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <a
             href="https://www.facebook.com/GenXRunning/"
@@ -1937,8 +1969,8 @@ export function OnboardingIntakeClient() {
 
           <button
             type="submit"
-            disabled={submitting || Boolean(uploadingField)}
-            className="px-6 py-3 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-sm sm:text-base transition-colors duration-150 disabled:opacity-50"
+            disabled={submitting || Boolean(uploadingField) || !organizerConfirmed}
+            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-sm sm:text-base transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting
               ? "Submitting & Creating Draft..."
