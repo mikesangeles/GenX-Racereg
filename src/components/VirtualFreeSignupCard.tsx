@@ -101,6 +101,10 @@ export function VirtualFreeSignupCard({
       setError("Please accept the event waiver and privacy notice.");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setError("Please enter a valid email address (e.g., name@gmail.com).");
+      return;
+    }
     if (clubName.trim() && /[/,;|]/.test(clubName)) {
       setError("Please enter 1 primary club/team only (no slashes or commas).");
       return;
