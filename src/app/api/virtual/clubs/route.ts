@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const byKey = new Map<string, { label: string; count: number }>();
   for (const row of regs ?? []) {
     const raw = String(row.club_name ?? "").trim();
-    if (isPlaceholderClubName(raw)) continue;
+    if (isPlaceholderClubName(raw) || /[/,;|]/.test(raw)) continue;
     const key = raw.toLowerCase();
     const existing = byKey.get(key);
     if (existing) {
