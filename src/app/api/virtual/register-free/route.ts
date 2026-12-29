@@ -123,6 +123,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const normalizedName = body.full_name.trim().replace(/\s+/g, " ").toLowerCase();
+  const normalizedEmail = body.email.trim().toLowerCase();
+  const normalizedBirthdate = body.birthdate.trim();
+
+  // Prevent true duplicate entries (same normalized full_name + email OR birthdate).
+  // Does NOT block on email or phone alone so couples/families can share contact info.
+  const [{ data: byEmail }, { data: byBirthdate }] = await Promise.all([
+    admin
+      .from("registrations")
+      .select("id, full_name")
+      .eq("event_id", event.id)
+      .neq("status", "rejected")
+      .ilike("email", normalizedEmail),
+    admin
+      .from("registrations")
+      .select("id, full_name")
+      .eq("event_id", event.id)
+      .neq("status", "rejected")
+      .eq("birthdate", normalizedBirthdate)
+  ]);
+
+  const candidates = [...(byEmail ?? []), ...(byBirthdate ?? [])];
+  const isDuplicate = candidates.some(
+    (row) =>
+      String(row.full_name ?? "").trim().replace(/\s+/g, " ").toLowerCase() ===
+      normalizedName
+  );
+  if (isDuplicate) {
+    return NextResponse.json(
+      {
+        error:
+          "You're already registered for this event! Check your email for your Race Pass link/code (or message us to update your distance or club) — no need to register again."
+      },
+      { status: 409 }
+    );
+  }
+
   let shirt: { id: string; size_code: string; size_label: string } | null =
     null;
   if (body.shirt_size_id) {
