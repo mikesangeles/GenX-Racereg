@@ -64,6 +64,13 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+  const trimmedClubName = (body.club_name || "").trim();
+  if (trimmedClubName && /[/,;|]/.test(trimmedClubName)) {
+    return NextResponse.json(
+      { error: "Please enter 1 primary club/team only (no slashes or commas)." },
+      { status: 400 }
+    );
+  }
 
   const { data: event, error: evErr } = await admin
     .from("events")
