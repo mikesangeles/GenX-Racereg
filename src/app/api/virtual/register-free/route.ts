@@ -64,6 +64,13 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+  const trimmedEmail = body.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+    return NextResponse.json(
+      { error: "Please enter a valid email address (e.g., name@gmail.com)." },
+      { status: 400 }
+    );
+  }
   const trimmedClubName = (body.club_name || "").trim();
   if (trimmedClubName && /[/,;|]/.test(trimmedClubName)) {
     return NextResponse.json(
@@ -124,33 +131,55 @@ export async function POST(req: NextRequest) {
   }
 
   const normalizedName = body.full_name.trim().replace(/\s+/g, " ").toLowerCase();
-  const normalizedEmail = body.email.trim().toLowerCase();
+  const normalizedEmail = trimmedEmail;
   const normalizedBirthdate = body.birthdate.trim();
+  const phoneDigits = body.phone.replace(/\D/g, "");
+  const normalizedPhoneTail = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
 
-  // Prevent true duplicate entries (same normalized full_name + email OR birthdate).
+  // Prevent true duplicate entries (same normalized full_name + email OR birthdate OR phone).
   // Does NOT block on email or phone alone so couples/families can share contact info.
-  const [{ data: byEmail }, { data: byBirthdate }] = await Promise.all([
-    admin
-      .from("registrations")
-      .select("id, full_name")
-      .eq("event_id", event.id)
-      .neq("status", "rejected")
-      .ilike("email", normalizedEmail),
-    admin
-      .from("registrations")
-      .select("id, full_name")
-      .eq("event_id", event.id)
-      .neq("status", "rejected")
-      .eq("birthdate", normalizedBirthdate)
-  ]);
+  const [{ data: byEmail }, { data: byBirthdate }, { data: byName }] =
+    await Promise.all([
+      admin
+        .from("registrations")
+        .select("id, full_name")
+        .eq("event_id", event.id)
+        .neq("status", "rejected")
+        .ilike("email", normalizedEmail),
+      admin
+        .from("registrations")
+        .select("id, full_name")
+        .eq("event_id", event.id)
+        .neq("status", "rejected")
+        .eq("birthdate", normalizedBirthdate),
+      normalizedPhoneTail
+        ? admin
+            .from("registrations")
+            .select("id, full_name, phone")
+            .eq("event_id", event.id)
+            .neq("status", "rejected")
+            .ilike("full_name", body.full_name.trim())
+        : Promise.resolve({ data: [] as Array<{ id: string; full_name: string; phone: string }> })
+    ]);
 
-  const candidates = [...(byEmail ?? []), ...(byBirthdate ?? [])];
-  const isDuplicate = candidates.some(
+  const emailOrBirthdateMatch = [...(byEmail ?? []), ...(byBirthdate ?? [])].some(
     (row) =>
       String(row.full_name ?? "").trim().replace(/\s+/g, " ").toLowerCase() ===
       normalizedName
   );
-  if (isDuplicate) {
+  const phoneMatch =
+    Boolean(normalizedPhoneTail) &&
+    (byName ?? []).some((row) => {
+      const existingDigits = String(row.phone ?? "").replace(/\D/g, "");
+      const existingTail =
+        existingDigits.length >= 10 ? existingDigits.slice(-10) : "";
+      return (
+        existingTail === normalizedPhoneTail &&
+        String(row.full_name ?? "").trim().replace(/\s+/g, " ").toLowerCase() ===
+          normalizedName
+      );
+    });
+  if (emailOrBirthdateMatch || phoneMatch) {
     return NextResponse.json(
       {
         error:
