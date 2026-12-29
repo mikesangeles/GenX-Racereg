@@ -101,6 +101,10 @@ export function VirtualFreeSignupCard({
       setError("Please accept the event waiver and privacy notice.");
       return;
     }
+    if (clubName.trim() && /[/,;|]/.test(clubName)) {
+      setError("Please enter 1 primary club/team only (no slashes or commas).");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/virtual/register-free", {
@@ -426,9 +430,15 @@ export function VirtualFreeSignupCard({
                     ))}
                   </datalist>
                 )}
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Enter 1 primary club or team (counts toward the team leaderboard).
-                </p>
+                {/[/,;|]/.test(clubName) ? (
+                  <p className="text-[11px] font-semibold text-rose-700 mt-1">
+                    Please enter 1 primary club/team only (no slashes or commas).
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Enter 1 primary club or team (counts toward the team leaderboard).
+                  </p>
+                )}
               </div>
 
               <div>
