@@ -113,8 +113,13 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               href="/onboard"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss font-bold text-base transition-colors duration-150"
             >
-              Submit Race Details &amp; Assets
-              <ArrowRight className="w-5 h-5" />
+              <span className="flex flex-col items-start leading-tight text-left">
+                <span>Host Your Own Race</span>
+                <span className="text-[11px] font-semibold text-abyss/80">
+                  For Race Organizers Only
+                </span>
+              </span>
+              <ArrowRight className="w-5 h-5 shrink-0" />
             </Link>
             <Link
               href="/r/genx-fun-run-2027-demo-6ja"
@@ -521,8 +526,8 @@ export function HomeEventsClient({ initialEvents }: HomeEventsClientProps) {
               href="/onboard"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-sm font-bold transition-colors duration-150"
             >
-              Submit Race Details &amp; Assets
-              <ArrowRight className="w-4 h-4" />
+              Host Your Own Race (Organizers Only)
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
             <Link
               href="/admin"

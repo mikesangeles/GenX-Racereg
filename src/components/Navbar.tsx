@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 const NAV_LINKS = [
   { href: "/", label: "Events" },
   { href: "/pass", label: "Race Pass" },
-  { href: "/onboard", label: "Onboard Race" },
+  { href: "/onboard", label: "Host a Race" },
   { href: "/admin", label: "Admin Portal" }
 ];
 
