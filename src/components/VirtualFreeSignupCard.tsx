@@ -426,6 +426,9 @@ export function VirtualFreeSignupCard({
                     ))}
                   </datalist>
                 )}
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Enter 1 primary club or team (counts toward the team leaderboard).
+                </p>
               </div>
 
               <div>
