@@ -430,15 +430,45 @@ export function VirtualFreeSignupCard({
                     ))}
                   </datalist>
                 )}
-                {/[/,;|]/.test(clubName) ? (
-                  <p className="text-[11px] font-semibold text-rose-700 mt-1">
-                    Please enter 1 primary club/team only (no slashes or commas).
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Enter 1 primary club or team (counts toward the team leaderboard).
-                  </p>
-                )}
+                {(() => {
+                  const trimmed = clubName.trim();
+                  if (/[/,;|]/.test(clubName)) {
+                    return (
+                      <p className="text-[11px] font-semibold text-rose-700 mt-1">
+                        Please enter 1 primary club/team only (no slashes or commas).
+                      </p>
+                    );
+                  }
+                  const lower = trimmed.toLowerCase();
+                  const hasExactMatch = clubSuggestions.some(
+                    (c) => c.trim().toLowerCase() === lower
+                  );
+                  const matchedExisting = !hasExactMatch
+                    ? clubSuggestions.filter((c) => {
+                        const norm = c.trim().toLowerCase();
+                        return norm.length >= 4 && lower.includes(norm);
+                      })
+                    : [];
+                  const looksMultiTeam =
+                    trimmed.length > 0 &&
+                    !hasExactMatch &&
+                    (/\band\b/i.test(trimmed) ||
+                      /\bteam\b.+\bteam\b/i.test(trimmed) ||
+                      /\bclub\b.+\bclub\b/i.test(trimmed) ||
+                      matchedExisting.length >= 2);
+                  if (looksMultiTeam) {
+                    return (
+                      <p className="text-[11px] font-semibold text-amber-700 mt-1">
+                        Looks like you may have listed 2 teams. Please enter 1 primary club only so your KM counts accurately on the team leaderboard.
+                      </p>
+                    );
+                  }
+                  return (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Enter 1 primary club or team (counts toward the team leaderboard).
+                    </p>
+                  );
+                })()}
               </div>
 
               <div>
