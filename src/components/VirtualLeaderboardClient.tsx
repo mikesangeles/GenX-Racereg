@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Award, CheckCircle2, Clock, Sparkles, Trophy, Users } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Clock, Search, Sparkles, Trophy, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { EventWithConfig, VirtualLeaderboardRow } from "@/lib/types";
@@ -30,6 +30,7 @@ export function VirtualLeaderboardClient({
 }: VirtualLeaderboardClientProps) {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [viewMode, setViewMode] = useState<"individual" | "clubs">("individual");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -50,6 +51,22 @@ export function VirtualLeaderboardClient({
       (r) => (r.distance_label || r.category_name) === selectedCategory
     );
   }, [rows, selectedCategory]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const rankedIndividual = useMemo(
+    () => filtered.map((row, idx) => ({ row, displayRank: idx + 1 })),
+    [filtered]
+  );
+
+  const visibleIndividual = useMemo(() => {
+    if (!normalizedQuery) return rankedIndividual;
+    return rankedIndividual.filter(({ row }) => {
+      const name = safeDisplayName(row.display_name).toLowerCase();
+      const club = String(row.club_name ?? "").toLowerCase();
+      return name.includes(normalizedQuery) || club.includes(normalizedQuery);
+    });
+  }, [rankedIndividual, normalizedQuery]);
 
   const clubRows = useMemo(() => {
     const map = new Map<
@@ -76,8 +93,16 @@ export function VirtualLeaderboardClient({
         ...entry,
         totalKm: Math.round(entry.totalKm * 100) / 100
       }))
-      .sort((a, b) => b.totalKm - a.totalKm || b.finishersCount - a.finishersCount);
+      .sort((a, b) => b.totalKm - a.totalKm || b.finishersCount - a.finishersCount)
+      .map((entry, idx) => ({ ...entry, displayRank: idx + 1 }));
   }, [filtered]);
+
+  const visibleClubs = useMemo(() => {
+    if (!normalizedQuery) return clubRows;
+    return clubRows.filter((club) =>
+      club.label.toLowerCase().includes(normalizedQuery)
+    );
+  }, [clubRows, normalizedQuery]);
 
   return (
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5 sm:space-y-6">
@@ -180,28 +205,71 @@ export function VirtualLeaderboardClient({
         )}
       </div>
 
+      {/* Search bar for both Individual and Clubs / Teams views */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={
+            viewMode === "clubs"
+              ? "Search team / club name..."
+              : "Search runner or team name..."
+          }
+          aria-label={
+            viewMode === "clubs"
+              ? "Search team or club name"
+              : "Search runner or team name"
+          }
+          className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-paper-200 shadow-sm text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-track-400/50 focus:border-track-500"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            aria-label="Clear search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-paper-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
       {viewMode === "clubs" ? (
         <section className="rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm">
-          {clubRows.length === 0 ? (
+          {visibleClubs.length === 0 ? (
             <div className="p-8 sm:p-10 text-center space-y-2">
               <Users className="w-8 h-8 text-slate-400 mx-auto" />
               <p className="text-sm font-semibold text-slate-700">
-                No clubs or teams on the board yet.
+                {normalizedQuery
+                  ? `No teams match "${searchQuery.trim()}".`
+                  : "No clubs or teams on the board yet."}
               </p>
-              <p className="text-xs text-slate-500">
-                Want your crew on the board? Add your Club / Team name on signup or /pass.
-              </p>
+              {normalizedQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="text-xs font-bold text-track-700 hover:underline"
+                >
+                  Clear search
+                </button>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Want your crew on the board? Add your Club / Team name on signup or /pass.
+                </p>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-paper-100">
-              {clubRows.map((club, idx) => (
+              {visibleClubs.map((club) => (
                 <div
                   key={club.label}
                   className="p-4 sm:px-5 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="inline-flex items-center justify-center min-w-[2.25rem] px-2 py-1 rounded-lg bg-paper-100 font-display font-extrabold text-sm text-abyss tabular-nums shrink-0">
-                      #{idx + 1}
+                      #{club.displayRank}
                     </span>
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 text-sm sm:text-base truncate">
@@ -233,21 +301,33 @@ export function VirtualLeaderboardClient({
         </section>
       ) : (
       <section className="rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm">
-        {filtered.length === 0 ? (
+        {visibleIndividual.length === 0 ? (
           <div className="p-8 sm:p-10 text-center space-y-2">
             <Award className="w-8 h-8 text-slate-400 mx-auto" />
             <p className="text-sm font-semibold text-slate-700">
-              No verified runs logged yet.
+              {normalizedQuery
+                ? `No runners match "${searchQuery.trim()}".`
+                : "No verified runs logged yet."}
             </p>
-            <p className="text-xs text-slate-500">
-              Once organizers verify submitted proof screenshots, runners appear here automatically.
-            </p>
+            {normalizedQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-xs font-bold text-track-700 hover:underline"
+              >
+                Clear search
+              </button>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Once organizers verify submitted proof screenshots, runners appear here automatically.
+              </p>
+            )}
           </div>
         ) : (
           <>
             {/* Mobile card layout — zero horizontal scroll */}
             <ul className="sm:hidden divide-y divide-paper-100">
-              {filtered.map((row, idx) => {
+              {visibleIndividual.map(({ row, displayRank }, idx) => {
                 const pct = Math.min(100, Math.round(Number(row.progress_pct)));
                 const bonus = computeOverachieverBadge(
                   Number(row.verified_km),
@@ -262,7 +342,7 @@ export function VirtualLeaderboardClient({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="inline-flex items-center justify-center min-w-[2.25rem] px-2 py-1 rounded-lg bg-paper-100 font-display font-extrabold text-sm text-abyss tabular-nums shrink-0">
-                          #{idx + 1}
+                          #{displayRank}
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -358,7 +438,7 @@ export function VirtualLeaderboardClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-paper-100">
-                  {filtered.map((row, idx) => {
+                  {visibleIndividual.map(({ row, displayRank }, idx) => {
                     const bonus = computeOverachieverBadge(
                       Number(row.verified_km),
                       Number(row.target_km),
@@ -370,7 +450,7 @@ export function VirtualLeaderboardClient({
                       className="hover:bg-paper-50/60"
                     >
                       <td className="py-3 px-4 font-display font-extrabold text-lg text-abyss tabular-nums">
-                        #{idx + 1}
+                        #{displayRank}
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex flex-wrap items-center gap-2">
