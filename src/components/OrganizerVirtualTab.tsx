@@ -37,6 +37,7 @@ interface OrganizerVirtualTabProps {
   event: EventWithConfig;
   registrations: RegistrationRecord[];
   onRefreshRegistrations?: () => void;
+  refreshSignal?: number;
 }
 
 interface VirtualKpis {
@@ -108,7 +109,8 @@ const FULFILLMENT_OPTIONS: FulfillmentStatus[] = [
 export function OrganizerVirtualTab({
   event,
   registrations,
-  onRefreshRegistrations
+  onRefreshRegistrations,
+  refreshSignal = 0
 }: OrganizerVirtualTabProps) {
   const [logs, setLogs] = useState<VirtualRunLogRecord[]>([]);
   const [kpis, setKpis] = useState<VirtualKpis>({
@@ -140,8 +142,11 @@ export function OrganizerVirtualTab({
     setError("");
     try {
       const res = await fetch(
-        `/api/virtual/admin?eventId=${encodeURIComponent(event.id)}`,
-        { cache: "no-store" }
+        `/api/virtual/admin?eventId=${encodeURIComponent(event.id)}&_ts=${Date.now()}`,
+        {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-store" }
+        }
       );
       const json = (await res.json()) as {
         ok?: boolean;
@@ -163,7 +168,7 @@ export function OrganizerVirtualTab({
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, refreshSignal]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -294,7 +299,10 @@ export function OrganizerVirtualTab({
           </Link>
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => {
+              loadData();
+              onRefreshRegistrations?.();
+            }}
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-paper-200 hover:bg-paper-100 text-xs font-bold text-slate-800 disabled:opacity-50"
           >

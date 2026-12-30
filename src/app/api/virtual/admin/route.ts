@@ -150,7 +150,15 @@ export async function GET(req: NextRequest) {
     pendingProofLogs: enrichedLogs.filter((l) => l.status === "pending").length
   };
 
-  return NextResponse.json({ ok: true, kpis, logs: enrichedLogs });
+  return NextResponse.json(
+    { ok: true, kpis, logs: enrichedLogs },
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        Pragma: "no-cache"
+      }
+    }
+  );
 }
 
 export async function PATCH(req: NextRequest) {
