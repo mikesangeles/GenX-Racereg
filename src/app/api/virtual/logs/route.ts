@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
   const { data: reg } = await admin
     .from("registrations")
-    .select("id, event_id, verified_km, virtual_finisher_verified")
+    .select("id, event_id, club_name, verified_km, virtual_finisher_verified")
     .eq("registration_code", code)
     .maybeSingle();
 
@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    club_name: String(reg.club_name ?? "").trim(),
     verified_km: Number(reg.verified_km ?? 0),
     virtual_finisher_verified: Boolean(reg.virtual_finisher_verified),
     logs: logs ?? []

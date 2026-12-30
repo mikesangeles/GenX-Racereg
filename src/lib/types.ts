@@ -403,6 +403,7 @@ export interface RacePassRecord {
   full_name: string;
   display_nickname?: string | null;
   leaderboard_visibility?: LeaderboardVisibility;
+  club_name?: string | null;
   email: string;
   phone: string;
   pricing_tier: PricingTier;
