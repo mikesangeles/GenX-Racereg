@@ -488,13 +488,15 @@ export function VirtualLeaderboardClient({
                       <td className="py-3 px-4 text-slate-600">
                         {row.distance_label || row.category_name}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">
-                        {Number(row.verified_km).toFixed(2)}{" "}
-                        <span className="text-xs font-normal text-slate-500">
-                          / {row.target_km} km
+                      <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900 whitespace-nowrap">
+                        <span className="whitespace-nowrap">
+                          {Number(row.verified_km).toFixed(2)}{" "}
+                          <span className="text-xs font-normal text-slate-500">
+                            / {row.target_km} km
+                          </span>
                         </span>
                         {bonus && (
-                          <span className="block text-[10px] font-bold text-track-700">
+                          <span className="block text-[10px] font-bold text-track-700 whitespace-nowrap">
                             +{bonus.bonusKm.toFixed(2)} km bonus
                           </span>
                         )}

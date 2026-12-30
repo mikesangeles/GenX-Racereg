@@ -22,6 +22,7 @@ interface VirtualCommunityPulseProps {
 
 export function VirtualCommunityPulse({ slug }: VirtualCommunityPulseProps) {
   const [data, setData] = useState<PulseData | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,11 +41,23 @@ export function VirtualCommunityPulse({ slug }: VirtualCommunityPulseProps) {
       })
       .catch(() => {
         // Hide gracefully on network error
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
       });
     return () => {
       cancelled = true;
     };
   }, [slug]);
+
+  if (!loaded) {
+    return (
+      <div
+        aria-hidden="true"
+        className="rounded-2xl bg-abyss/90 border border-petroleum-800 p-3.5 sm:p-4 min-h-[96px] sm:min-h-[100px]"
+      />
+    );
+  }
 
   if (!data || data.recent_logs.length === 0) {
     return null;
@@ -58,13 +71,13 @@ export function VirtualCommunityPulse({ slug }: VirtualCommunityPulseProps) {
           Live Community Pulse
         </span>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-white tabular-nums">
-          <Users className="w-3 h-3 text-track-300" />
+          <Users className="w-3 h-3 text-track-300 shrink-0" />
           Community Total: {data.total_verified_km.toLocaleString()} km ·{" "}
           {data.total_runners} {data.total_runners === 1 ? "Runner" : "Runners"}
         </span>
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+      <div className="flex items-center gap-2 overflow-x-auto scroll-smooth pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {data.recent_logs.map((log, idx) => (
           <div
             key={`${log.display_name}-${log.run_date}-${log.distance_km}-${idx}`}

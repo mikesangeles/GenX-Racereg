@@ -435,6 +435,14 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                 <p className="text-slate-700">
                   Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
                 </p>
+                {pass.club_name?.trim() && (
+                  <p className="text-slate-700">
+                    Club / Team:{" "}
+                    <span className="font-semibold text-slate-900 break-words">
+                      {pass.club_name.trim()}
+                    </span>
+                  </p>
+                )}
                 {pass.organizer_contact && (
                   <p className="text-slate-600 break-words">
                     {pass.organizer_contact
@@ -446,7 +454,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                             <a
                               key={idx}
                               href={`mailto:${trimmed}`}
-                              className="text-track-700 hover:underline font-medium"
+                              className="text-track-700 hover:underline font-medium break-all"
                             >
                               {trimmed}
                             </a>
@@ -456,15 +464,19 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                           const href = /^https?:\/\//i.test(trimmed)
                             ? trimmed
                             : `https://${trimmed}`;
+                          const shortLabel = trimmed
+                            .replace(/^https?:\/\//i, "")
+                            .replace(/^www\./i, "")
+                            .replace(/\/+$/, "");
                           return (
                             <a
                               key={idx}
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-track-700 hover:underline font-medium"
+                              className="text-track-700 hover:underline font-medium break-words"
                             >
-                              {trimmed}
+                              {shortLabel}
                             </a>
                           );
                         }

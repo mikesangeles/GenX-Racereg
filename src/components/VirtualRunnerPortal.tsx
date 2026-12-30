@@ -235,7 +235,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     });
   };
   const minRunDate = toPhDateInput(pass.challenge_start_date);
-  const maxRunDate = toPhDateInput(graceDeadline || pass.challenge_end_date);
+  const maxRunDate = toPhDateInput(pass.challenge_end_date);
   const challengeStartLabel = toPhShortDate(pass.challenge_start_date);
   const challengeEndLabel = toPhShortDate(pass.challenge_end_date);
   const graceDateLabel = toPhShortDate(graceDeadline || pass.challenge_end_date);
@@ -286,6 +286,21 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
     e.preventDefault();
     setError("");
     setSuccess("");
+    if (
+      (minRunDate && runDate < minRunDate) ||
+      (maxRunDate && runDate > maxRunDate)
+    ) {
+      const rangeText =
+        challengeStartLabel && challengeEndLabel
+          ? `${challengeStartLabel} – ${challengeEndLabel}`
+          : challengeStartLabel
+            ? `on or after ${challengeStartLabel}`
+            : `on or before ${challengeEndLabel}`;
+      setError(
+        `Run date must be within the challenge window (${rangeText}). Grace days are only for uploading proof of runs completed during the challenge.`
+      );
+      return;
+    }
     if (!proofFile) {
       setError("Please attach a proof screenshot.");
       return;
