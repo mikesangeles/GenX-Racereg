@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   const { data: event, error: evErr } = await admin
     .from("events")
     .select(
-      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, challenge_start_date, challenge_end_date, submission_grace_days, gun_start_note, venue, city, organizer_name, organizer_contact, ebib_template_url, ebib_layout"
+      "id, slug, title, status, event_type, allow_free_digital_tier, event_date, challenge_start_date, challenge_end_date, submission_grace_days, gun_start_note, venue, city, organizer_name, organizer_contact, ebib_template_url, ebib_layout, upgrade_preorder_open_at, upgrade_preorder_close_at, engraving_cutoff_at, medal_only_price_php, medal_shirt_price_php, shipping_rates_json, gcash_account_name, gcash_number, gcash_qr_url"
     )
     .eq("id", body.event_id)
     .maybeSingle();
@@ -392,6 +392,18 @@ export async function POST(req: NextRequest) {
       fulfillment_status: "none",
       ebib_template_url: event.ebib_template_url ?? null,
       ebib_layout: event.ebib_layout ?? null,
+      challenge_start_date: event.challenge_start_date ?? null,
+      challenge_end_date: event.challenge_end_date ?? null,
+      submission_grace_days: event.submission_grace_days ?? null,
+      upgrade_preorder_open_at: event.upgrade_preorder_open_at ?? null,
+      upgrade_preorder_close_at: event.upgrade_preorder_close_at ?? null,
+      engraving_cutoff_at: event.engraving_cutoff_at ?? null,
+      medal_only_price_php: event.medal_only_price_php ?? null,
+      medal_shirt_price_php: event.medal_shirt_price_php ?? null,
+      shipping_rates_json: event.shipping_rates_json ?? null,
+      gcash_account_name: event.gcash_account_name ?? null,
+      gcash_number: event.gcash_number ?? null,
+      gcash_qr_url: event.gcash_qr_url ?? null,
       created_at: inserted.created_at
     }
   });

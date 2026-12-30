@@ -1218,6 +1218,38 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
             Designs shown (if any) are concept visualizations only. Final medal &amp; finisher shirt proof and batch confirmation will be announced mid-January 2027.
           </p>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="rounded-xl bg-white border border-indigo-200 px-3.5 py-2.5">
+              <p className="text-xs font-bold text-indigo-950">
+                Medal Only — {formatPhp(medalPrice)} + shipping
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Physical finisher medal
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-indigo-200 px-3.5 py-2.5">
+              <p className="text-xs font-bold text-indigo-950">
+                Medal + Finisher Shirt — {formatPhp(medalShirtPrice)} + shipping
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Physical medal &amp; dri-fit finisher shirt
+              </p>
+            </div>
+          </div>
+
+          {(() => {
+            const regionRates = SHIPPING_REGIONS.map((r) =>
+              getShippingRateForRegion(pass.shipping_rates_json, r)
+            ).filter((fee) => Number.isFinite(fee) && fee >= 0);
+            const minShippingFee =
+              regionRates.length > 0 ? Math.min(...regionRates) : null;
+            return minShippingFee !== null ? (
+              <p className="text-[11px] font-medium text-indigo-900/80">
+                Shipping from {formatPhp(minShippingFee)} (calculated by region once pre-orders open).
+              </p>
+            ) : null;
+          })()}
+
           <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs font-semibold text-amber-900">
             Pre-orders open{preorderOpenLabel ? ` on ${preorderOpenLabel}` : " soon"}. Keep logging your runs — GCash payment details and kit selection will appear here automatically once pre-orders launch.
           </div>
