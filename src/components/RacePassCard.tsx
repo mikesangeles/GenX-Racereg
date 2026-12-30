@@ -49,10 +49,44 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
   const [downloadingEbib, setDownloadingEbib] = useState(false);
   const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
   const [origin, setOrigin] = useState("");
+  const [resolvedClubName, setResolvedClubName] = useState(
+    () => (pass.club_name ?? "").trim()
+  );
 
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
+
+  useEffect(() => {
+    const initial = (pass.club_name ?? "").trim();
+    if (initial) {
+      setResolvedClubName(initial);
+      return;
+    }
+    if (
+      pass.event_type !== "virtual" ||
+      pass.is_masked ||
+      !pass.registration_code?.startsWith("GENX-")
+    ) {
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/virtual/logs?code=${encodeURIComponent(pass.registration_code)}`, {
+      cache: "no-store"
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { ok?: boolean; club_name?: string } | null) => {
+        if (!cancelled && json?.ok && json.club_name?.trim()) {
+          setResolvedClubName(json.club_name.trim());
+        }
+      })
+      .catch(() => {
+        // Non-blocking UI polish
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pass.club_name, pass.event_type, pass.is_masked, pass.registration_code]);
 
   const passPath = `/r/${pass.event_slug}/pass/${pass.registration_code}`;
   const fullPassUrl = origin ? `${origin}${passPath}` : pass.registration_code;
@@ -435,6 +469,14 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                 <p className="text-slate-700">
                   Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
                 </p>
+                {resolvedClubName && (
+                  <p className="text-slate-700">
+                    Club / Team:{" "}
+                    <span className="font-semibold text-slate-900 break-words">
+                      {resolvedClubName}
+                    </span>
+                  </p>
+                )}
                 {pass.organizer_contact && (
                   <p className="text-slate-600 break-words">
                     {pass.organizer_contact
@@ -446,7 +488,7 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                             <a
                               key={idx}
                               href={`mailto:${trimmed}`}
-                              className="text-track-700 hover:underline font-medium"
+                              className="text-track-700 hover:underline font-medium break-all"
                             >
                               {trimmed}
                             </a>
@@ -456,15 +498,19 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                           const href = /^https?:\/\//i.test(trimmed)
                             ? trimmed
                             : `https://${trimmed}`;
+                          const shortLabel = trimmed
+                            .replace(/^https?:\/\//i, "")
+                            .replace(/^www\./i, "")
+                            .replace(/\/+$/, "");
                           return (
                             <a
                               key={idx}
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-track-700 hover:underline font-medium"
+                              className="text-track-700 hover:underline font-medium break-words"
                             >
-                              {trimmed}
+                              {shortLabel}
                             </a>
                           );
                         }

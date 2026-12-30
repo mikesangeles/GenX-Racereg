@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
   const { data: reg } = await admin
     .from("registrations")
-    .select("id, event_id, verified_km, virtual_finisher_verified")
+    .select("id, event_id, club_name, verified_km, virtual_finisher_verified")
     .eq("registration_code", code)
     .maybeSingle();
 
@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    club_name: String(reg.club_name ?? "").trim(),
     verified_km: Number(reg.verified_km ?? 0),
     virtual_finisher_verified: Boolean(reg.virtual_finisher_verified),
     logs: logs ?? []
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
 
   const { data: event } = await admin
     .from("events")
-    .select("id, slug, event_type, challenge_end_date, submission_grace_days")
+    .select("id, slug, event_type, challenge_start_date, challenge_end_date, submission_grace_days")
     .eq("id", reg.event_id)
     .maybeSingle();
 
@@ -142,6 +143,54 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "The run submission grace window has closed." },
       { status: 409 }
+    );
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(runDate)) {
+    return NextResponse.json(
+      { error: "Run date must be in YYYY-MM-DD format." },
+      { status: 400 }
+    );
+  }
+
+  const toPhDate = (iso?: string | null): string | undefined => {
+    if (!iso) return undefined;
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return undefined;
+    return new Date(ms).toLocaleDateString("en-CA", {
+      timeZone: "Asia/Manila"
+    });
+  };
+  const toPhLabel = (iso?: string | null): string | undefined => {
+    if (!iso) return undefined;
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return undefined;
+    return new Date(ms).toLocaleDateString("en-US", {
+      timeZone: "Asia/Manila",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+  };
+  const minRunDate = toPhDate(event.challenge_start_date);
+  const maxRunDate = toPhDate(event.challenge_end_date);
+  if (
+    (minRunDate && runDate < minRunDate) ||
+    (maxRunDate && runDate > maxRunDate)
+  ) {
+    const startLabel = toPhLabel(event.challenge_start_date);
+    const endLabel = toPhLabel(event.challenge_end_date);
+    const rangeText =
+      startLabel && endLabel
+        ? `${startLabel} – ${endLabel}`
+        : startLabel
+          ? `on or after ${startLabel}`
+          : `on or before ${endLabel}`;
+    return NextResponse.json(
+      {
+        error: `Run date must be within the challenge window (${rangeText}). Grace days are only for uploading proof of runs completed during the challenge.`
+      },
+      { status: 400 }
     );
   }
 
