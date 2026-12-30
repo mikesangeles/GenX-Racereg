@@ -101,6 +101,7 @@ export function OrganizerWorkspace({
     text: string;
   } | null>(null);
   const [copiedSlug, setCopiedSlug] = useState(false);
+  const [virtualRefreshKey, setVirtualRefreshKey] = useState(0);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -1041,7 +1042,10 @@ export function OrganizerWorkspace({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => loadEventData()}
+            onClick={() => {
+              loadEventData();
+              setVirtualRefreshKey((k) => k + 1);
+            }}
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-paper-200 hover:border-slate-300 text-slate-800 text-sm font-semibold transition-colors duration-150 disabled:opacity-60"
           >
@@ -1611,6 +1615,7 @@ export function OrganizerWorkspace({
           event={activeEvent}
           registrations={registrations}
           onRefreshRegistrations={() => loadEventData()}
+          refreshSignal={virtualRefreshKey}
         />
       )}
 
