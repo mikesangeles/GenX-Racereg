@@ -798,3 +798,31 @@ export const FULFILLMENT_STATUS_LABELS: Record<string, string> = {
   shipped: "Shipped",
   delivered: "Delivered"
 };
+
+export const LOCKED_CLUB_EVENT_SLUGS = new Set<string>([
+  "new-year-new-me-2027"
+]);
+
+export const CLUB_EDIT_LOCKED_MESSAGE =
+  "Club name editing is closed as of Jan 1, 2027.";
+
+export const SINGLE_CLUB_VALIDATION_MESSAGE =
+  "Please enter one primary club name only (no slashes, commas, '&', or 'and' lists).";
+
+const ALLOWED_AMPERSAND_CLUBS = new Set<string>([
+  "run&verse",
+  "run & verse",
+  "swift & fit"
+]);
+
+/**
+ * Returns true if the club name contains multi-club delimiters (/, ,, ;, |, &, or " and ")
+ * excluding known legitimate single clubs that contain "&".
+ */
+export function hasDisallowedMultiClubDelimiter(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (ALLOWED_AMPERSAND_CLUBS.has(trimmed.toLowerCase())) return false;
+  return /[/,;|&]|\band\b/i.test(trimmed);
+}
+
