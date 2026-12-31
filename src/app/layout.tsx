@@ -18,6 +18,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://reg.genxrunning.com"),
   title: {
     default: "GenX-Racereg | Fun Run Registration by GEN-X RUNNING",
     template: "%s | GenX-Racereg"
