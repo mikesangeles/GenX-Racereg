@@ -9,7 +9,11 @@ import {
   getActiveCategoryPrice
 } from "@/lib/format";
 import type { EventWithConfig, RacePassRecord } from "@/lib/types";
-import { ALLOWED_VIRTUAL_APPS } from "@/lib/virtual";
+import {
+  ALLOWED_VIRTUAL_APPS,
+  SINGLE_CLUB_VALIDATION_MESSAGE,
+  hasDisallowedMultiClubDelimiter
+} from "@/lib/virtual";
 import { buildDefaultWaiver } from "@/lib/waiver";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
 import { VirtualCountdownChip } from "./VirtualCountdownChip";
@@ -105,8 +109,8 @@ export function VirtualFreeSignupCard({
       setError("Please enter a valid email address (e.g., name@gmail.com).");
       return;
     }
-    if (clubName.trim() && /[/,;|]/.test(clubName)) {
-      setError("Please enter 1 primary club/team only (no slashes or commas).");
+    if (hasDisallowedMultiClubDelimiter(clubName)) {
+      setError(SINGLE_CLUB_VALIDATION_MESSAGE);
       return;
     }
     setSubmitting(true);

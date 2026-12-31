@@ -472,13 +472,29 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
                 <p className="text-slate-700">
                   Organizer: <span className="font-medium text-slate-900">{pass.organizer_name}</span>
                 </p>
-                {resolvedClubName && (
-                  <p className="text-slate-700">
-                    Club / Team:{" "}
-                    <span className="font-semibold text-slate-900 break-words">
-                      {resolvedClubName}
-                    </span>
-                  </p>
+                {(resolvedClubName || pass.event_slug === "new-year-new-me-2027") && (
+                  <div className="space-y-0.5">
+                    {resolvedClubName && (
+                      <p className="text-slate-700">
+                        Club / Team:{" "}
+                        <span className="font-semibold text-slate-900 break-words">
+                          {resolvedClubName}
+                        </span>
+                      </p>
+                    )}
+                    {pass.event_slug === "new-year-new-me-2027" && (
+                      <p className="text-[11px] text-slate-500">
+                        Club names locked on Jan 1, 2027. Need a typo fix? Email{" "}
+                        <a
+                          href="mailto:hello@genxrunning.com"
+                          className="text-track-700 hover:underline font-medium"
+                        >
+                          hello@genxrunning.com
+                        </a>
+                        .
+                      </p>
+                    )}
+                  </div>
                 )}
                 {pass.organizer_contact && (
                   <p className="text-slate-600 break-words">

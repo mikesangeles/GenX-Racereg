@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendVirtualFreeConfirmationEmail } from "@/lib/email";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import {
+  SINGLE_CLUB_VALIDATION_MESSAGE,
+  hasDisallowedMultiClubDelimiter
+} from "@/lib/virtual";
 
 export const dynamic = "force-dynamic";
 
@@ -72,9 +76,9 @@ export async function POST(req: NextRequest) {
     );
   }
   const trimmedClubName = (body.club_name || "").trim();
-  if (trimmedClubName && /[/,;|]/.test(trimmedClubName)) {
+  if (hasDisallowedMultiClubDelimiter(trimmedClubName)) {
     return NextResponse.json(
-      { error: "Please enter 1 primary club/team only (no slashes or commas)." },
+      { error: SINGLE_CLUB_VALIDATION_MESSAGE },
       { status: 400 }
     );
   }
