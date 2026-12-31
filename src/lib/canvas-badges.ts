@@ -5,7 +5,7 @@ import {
 } from "@/lib/virtual";
 
 /**
- * Loads a same-origin badge emblem PNG (/badges/*.png) safely for HTML5 <canvas>.
+ * Loads a same-origin badge emblem WebP (/assets/genx-2027/badges/*.webp) safely for HTML5 <canvas>.
  * Never rejects and never taints canvas (same-origin); returns null on any error
  * so exports are never blocked if a badge asset fails to load.
  */

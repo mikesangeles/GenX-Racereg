@@ -213,7 +213,7 @@ export function computeOverachieverBadge(
       tier: "Double Down (200%+)",
       shortLabel: "Double Down",
       tone: "gold",
-      image: "/badges/badge-double-down-200.png"
+      image: "/assets/genx-2027/badges/badge-double-down-200.webp"
     };
   }
   if (pct >= 1.5) {
@@ -223,7 +223,7 @@ export function computeOverachieverBadge(
       tier: "1.5x Finisher (150%+)",
       shortLabel: "1.5x Finisher",
       tone: "gold",
-      image: "/badges/badge-1-5x-finisher-150.png"
+      image: "/assets/genx-2027/badges/badge-1-5x-finisher-150.webp"
     };
   }
   if (pct >= 1.1) {
@@ -233,7 +233,7 @@ export function computeOverachieverBadge(
       tier: "Beyond Target (110%+)",
       shortLabel: "Beyond Target",
       tone: "aqua",
-      image: "/badges/badge-beyond-target-110.png"
+      image: "/assets/genx-2027/badges/badge-beyond-target-110.webp"
     };
   }
   return {
@@ -364,7 +364,7 @@ export function computeTrophyBadges(params: {
     {
       id: "first_stride",
       title: "1st Run",
-      image: "/badges/badge-first-stride.png",
+      image: "/assets/genx-2027/badges/badge-first-stride.webp",
       rule: "Log at least 1 approved run.",
       earned: firstStride,
       hint: firstStride ? "Unlocked!" : "Submit your first run to unlock.",
@@ -373,7 +373,7 @@ export function computeTrophyBadges(params: {
     {
       id: "day_one_opener",
       title: "Day One Opener",
-      image: "/badges/badge-day-one-opener.png",
+      image: "/assets/genx-2027/badges/badge-day-one-opener.webp",
       rule: "Log an approved run dated Jan 1, 2027.",
       earned: dayOneOpener,
       hint: dayOneOpener ? "Unlocked!" : "Run on Jan 1, 2027 to unlock.",
@@ -382,7 +382,7 @@ export function computeTrophyBadges(params: {
     {
       id: "single_run_10k",
       title: "10K+ Single Run",
-      image: "/badges/badge-single-run-10k.png",
+      image: "/assets/genx-2027/badges/badge-single-run-10k.webp",
       rule: "Complete a single approved run of 10 km or more.",
       earned: single10k,
       hint: single10k
@@ -395,7 +395,7 @@ export function computeTrophyBadges(params: {
     {
       id: "seven_day_streak",
       title: "7-Day Streak",
-      image: "/badges/badge-7-day-streak.png",
+      image: "/assets/genx-2027/badges/badge-7-day-streak.webp",
       rule: "Approved runs on 7 consecutive calendar days.",
       earned: sevenDayStreak,
       hint: sevenDayStreak
@@ -406,7 +406,7 @@ export function computeTrophyBadges(params: {
     {
       id: "weekend_warrior",
       title: "Weekend Warrior",
-      image: "/badges/badge-weekend-warrior.png",
+      image: "/assets/genx-2027/badges/badge-weekend-warrior.webp",
       rule: "Approved runs on both Saturday and Sunday in the same weekend.",
       earned: weekendWarrior,
       hint: weekendWarrior ? "Unlocked!" : "Log both Sat & Sun in one weekend.",
@@ -415,7 +415,7 @@ export function computeTrophyBadges(params: {
     {
       id: "all_month_strong",
       title: "All-Month Strong",
-      image: "/badges/badge-all-month-strong.png",
+      image: "/assets/genx-2027/badges/badge-all-month-strong.webp",
       rule: "At least 1 approved run in each of the 4 weeks of Jan 2027 (1–7, 8–14, 15–21, 22–31).",
       earned: allMonthStrong,
       hint: allMonthStrong
@@ -426,7 +426,7 @@ export function computeTrophyBadges(params: {
     {
       id: "beyond_target_110",
       title: "Beyond Target (110%+)",
-      image: "/badges/badge-beyond-target-110.png",
+      image: "/assets/genx-2027/badges/badge-beyond-target-110.webp",
       rule: "Verified Finisher with 110%+ of your target distance.",
       earned: beyond110,
       hint: beyond110
@@ -439,7 +439,7 @@ export function computeTrophyBadges(params: {
     {
       id: "finisher_150",
       title: "1.5x Finisher (150%+)",
-      image: "/badges/badge-1-5x-finisher-150.png",
+      image: "/assets/genx-2027/badges/badge-1-5x-finisher-150.webp",
       rule: "Verified Finisher with 150%+ of your target distance.",
       earned: finisher150,
       hint: finisher150
@@ -452,7 +452,7 @@ export function computeTrophyBadges(params: {
     {
       id: "double_down_200",
       title: "Double Down (200%+)",
-      image: "/badges/badge-double-down-200.png",
+      image: "/assets/genx-2027/badges/badge-double-down-200.webp",
       rule: "Verified Finisher with 200%+ (double!) of your target distance.",
       earned: doubleDown200,
       hint: doubleDown200
