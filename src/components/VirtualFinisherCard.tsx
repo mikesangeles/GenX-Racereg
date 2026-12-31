@@ -9,6 +9,7 @@ import {
 } from "@/lib/canvas-badges";
 import { loadCertificateImage } from "@/lib/certificate";
 import { getEventBySlug } from "@/lib/data-service";
+import { resolveStaticAssetUrl } from "@/lib/static-assets";
 import {
   canvasToPngBlob,
   isMobileOrTabletBrowser,
@@ -154,7 +155,9 @@ export function VirtualFinisherCard({
     const canvas = document.createElement("canvas");
 
     if (pass.certificate_template_url) {
-      const loaded = await loadCertificateImage(pass.certificate_template_url);
+      const loaded = await loadCertificateImage(
+        resolveStaticAssetUrl(pass.certificate_template_url)
+      );
       let runnerPhotoEl: HTMLImageElement | null = null;
       if (photoUrl) {
         try {

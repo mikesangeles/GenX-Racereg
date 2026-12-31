@@ -30,6 +30,7 @@ import {
   RECEIPT_PROOF_PRESET,
   compressImage
 } from "./image-compress";
+import { resolveStaticAssetUrl } from "./static-assets";
 import {
   createBrowserSupabaseClient,
   isSupabaseConfigured
@@ -68,6 +69,13 @@ function hydrateSupabaseEvent(
   const base = eventRow as unknown as EventRecord;
   return {
     ...base,
+    poster_url: resolveStaticAssetUrl(base.poster_url),
+    ebib_template_url: base.ebib_template_url
+      ? resolveStaticAssetUrl(base.ebib_template_url)
+      : base.ebib_template_url,
+    certificate_template_url: base.certificate_template_url
+      ? resolveStaticAssetUrl(base.certificate_template_url)
+      : base.certificate_template_url,
     referral_partner_name: (base.referral_partner_name ?? "").trim(),
     referral_commission_php: Number(base.referral_commission_php ?? 0) || 0,
     shipping_enabled: Boolean(base.shipping_enabled),
@@ -88,9 +96,14 @@ function hydrateSupabaseEvent(
     finisher_shirt_stock: cleanStockMap(base.finisher_shirt_stock),
     custom_apparel_items: cleanCustomApparelItems(base.custom_apparel_items),
     entitlement_images: Array.isArray(base.entitlement_images)
-      ? base.entitlement_images.filter(
-          (item) => item && typeof item.image_url === "string" && item.image_url.trim()
-        )
+      ? base.entitlement_images
+          .filter(
+            (item) => item && typeof item.image_url === "string" && item.image_url.trim()
+          )
+          .map((item) => ({
+            ...item,
+            image_url: resolveStaticAssetUrl(item.image_url)
+          }))
       : [],
     categories: categories
       .filter((c) => c.event_id === base.id)

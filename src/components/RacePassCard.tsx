@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getEventBySlug } from "@/lib/data-service";
+import { resolveStaticAssetUrl } from "@/lib/static-assets";
 import {
   canvasToPngBlob,
   isMobileOrTabletBrowser,
@@ -125,7 +126,9 @@ export function RacePassCard({ pass, showEventLink = true }: RacePassCardProps) 
           : undefined;
 
       if (pass.ebib_template_url) {
-        const loaded = await loadEbibImage(pass.ebib_template_url);
+        const loaded = await loadEbibImage(
+          resolveStaticAssetUrl(pass.ebib_template_url)
+        );
         try {
           await drawEbibToCanvas({
             canvas,

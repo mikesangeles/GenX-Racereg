@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventRegistrationClient } from "@/components/EventRegistrationClient";
 import { getEventAvailability, getEventBySlug } from "@/lib/data-service";
+import { resolveOgImageUrl } from "@/lib/static-assets";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { EventAvailability, EventWithConfig } from "@/lib/types";
 
@@ -20,13 +21,20 @@ export async function generateMetadata({
     if (!event) {
       return { title: "Race Event Not Found" };
     }
+    const ogImage = resolveOgImageUrl(event.poster_url);
     return {
       title: event.title,
       description: `${event.subtitle || event.description} | Register online via GCash with instant QR Race Pass.`,
       openGraph: {
         title: `${event.title} | GenX-Racereg`,
         description: `${event.venue}, ${event.city}`,
-        images: event.poster_url ? [event.poster_url] : []
+        images: ogImage ? [ogImage] : []
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: `${event.title} | GenX-Racereg`,
+        description: `${event.venue}, ${event.city}`,
+        images: ogImage ? [ogImage] : []
       }
     };
   } catch {
