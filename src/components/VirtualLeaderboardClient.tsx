@@ -335,19 +335,21 @@ export function VirtualLeaderboardClient({
       return c.totalKm;
     };
 
-    const sorted = [...qualifying].sort((a, b) => {
-      const diffPrimary = getPrimary(b) - getPrimary(a);
-      if (diffPrimary !== 0) return diffPrimary;
-      if (clubTab !== "total_km" && b.totalKm !== a.totalKm) {
-        return b.totalKm - a.totalKm;
-      }
-      if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
-        return a.reachedAtMs - b.reachedAtMs;
-      }
-      return a.label.localeCompare(b.label);
-    });
+    const activeClubs = qualifying
+      .filter((c) => c.totalKm > 0)
+      .sort((a, b) => {
+        const diffPrimary = getPrimary(b) - getPrimary(a);
+        if (diffPrimary !== 0) return diffPrimary;
+        if (clubTab !== "total_km" && b.totalKm !== a.totalKm) {
+          return b.totalKm - a.totalKm;
+        }
+        if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
+          return a.reachedAtMs - b.reachedAtMs;
+        }
+        return a.label.localeCompare(b.label);
+      });
 
-    const ranked: RankedClub[] = assignCompetitionRanks(sorted, (a, b) => {
+    const rankedActive: RankedClub[] = assignCompetitionRanks(activeClubs, (a, b) => {
       if (getPrimary(a) !== getPrimary(b)) return false;
       if (clubTab !== "total_km" && a.totalKm !== b.totalKm) return false;
       if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
@@ -361,13 +363,24 @@ export function VirtualLeaderboardClient({
       rankLabel
     }));
 
-    return { rankedQualifyingClubs: ranked, belowMinClubs: belowMin };
-  }, [allClubs, activeClubTabConfig.minMembers, clubTab]);
+    const zeroKmClubs: RankedClub[] = qualifying
+      .filter((c) => c.totalKm <= 0)
+      .sort(
+        (a, b) =>
+          b.memberCount - a.memberCount || a.label.localeCompare(b.label)
+      )
+      .map((item) => ({
+        ...item,
+        rank: 0,
+        isTied: false,
+        rankLabel: "—"
+      }));
 
-  const qualifyingWithRunsCount = useMemo(
-    () => rankedQualifyingClubs.filter((c) => c.totalKm > 0).length,
-    [rankedQualifyingClubs]
-  );
+    return {
+      rankedQualifyingClubs: [...rankedActive, ...zeroKmClubs],
+      belowMinClubs: belowMin
+    };
+  }, [allClubs, activeClubTabConfig.minMembers, clubTab]);
 
   const visibleClubs = useMemo(() => {
     if (!normalizedQuery) return rankedQualifyingClubs;
@@ -603,7 +616,7 @@ export function VirtualLeaderboardClient({
       {viewMode === "clubs" ? (
         <div className="space-y-3">
           <section className="rounded-2xl bg-white border border-paper-200 overflow-hidden shadow-sm">
-            {visibleClubs.length === 0 || (qualifyingWithRunsCount === 0 && !normalizedQuery) ? (
+            {visibleClubs.length === 0 ? (
               <div className="p-8 sm:p-10 text-center space-y-2">
                 <Users className="w-8 h-8 text-slate-400 mx-auto" />
                 <p className="text-sm font-semibold text-slate-700">
@@ -625,6 +638,7 @@ export function VirtualLeaderboardClient({
               <ul className="divide-y divide-paper-100">
                 {visibleClubs.map((club) => {
                   const primary = renderClubPrimaryMetric(club);
+                  const isUnranked = club.rank === 0;
                   return (
                     <li
                       key={club.key}
@@ -632,7 +646,11 @@ export function VirtualLeaderboardClient({
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <span
-                          className={`inline-flex items-center justify-center min-w-[2.5rem] h-9 px-2 rounded-lg font-display font-extrabold text-sm tabular-nums shrink-0 ${getRankBadgeClass(club.rank)}`}
+                          className={`inline-flex items-center justify-center min-w-[2.5rem] h-9 px-2 rounded-lg font-display font-extrabold text-sm tabular-nums shrink-0 ${
+                            isUnranked
+                              ? "bg-paper-100 border border-paper-200 text-slate-400"
+                              : getRankBadgeClass(club.rank)
+                          }`}
                         >
                           {club.rankLabel}
                         </span>
@@ -646,7 +664,11 @@ export function VirtualLeaderboardClient({
                         </div>
                       </div>
                       <div className="text-right shrink-0 tabular-nums pl-1">
-                        <p className="font-display font-extrabold text-lg sm:text-xl text-track-700 whitespace-nowrap leading-none">
+                        <p
+                          className={`font-display font-extrabold text-lg sm:text-xl whitespace-nowrap leading-none ${
+                            isUnranked ? "text-slate-400" : "text-track-700"
+                          }`}
+                        >
                           {primary.value}
                         </p>
                         <p className="text-[10px] uppercase tracking-wide text-slate-400 font-bold whitespace-nowrap mt-1">
