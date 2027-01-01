@@ -412,15 +412,21 @@ export function VirtualCheckInCardModal({
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "700 28px system-ui, -apple-system, sans-serif";
       ctx.fillText(
-        `${verifiedKm.toFixed(2)} / ${targetKm} km  ·  ${pct}%`,
+        `${verifiedKm.toFixed(2)} / ${targetKm} km verified  ·  ${pct}%`,
         W / 2,
-        barY + 68
+        barY + 68,
+        safeW
       );
 
-      if (runLog?.run_date) {
+      const isPending = runLog?.status === "pending";
+      const metaParts = [
+        runLog?.run_date ? `Run Date: ${runLog.run_date}` : "",
+        isPending ? "Pending review" : ""
+      ].filter(Boolean);
+      if (metaParts.length > 0) {
         ctx.fillStyle = "#94A3B8";
         ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-        ctx.fillText(`Run Date: ${runLog.run_date}`, W / 2, barY + 112);
+        ctx.fillText(metaParts.join("  ·  "), W / 2, barY + 112, safeW);
       }
     }
 
