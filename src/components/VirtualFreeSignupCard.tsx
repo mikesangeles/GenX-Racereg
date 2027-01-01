@@ -73,6 +73,14 @@ export function VirtualFreeSignupCard({
     };
   }, [event.slug]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const clubParam = new URLSearchParams(window.location.search).get("club");
+    const trimmed = clubParam?.trim() ?? "";
+    if (!trimmed) return;
+    setClubName((prev) => (prev.trim() ? prev : trimmed));
+  }, []);
+
   const hasApparel =
     event.singlet_enabled !== false || event.finisher_shirt_enabled !== false;
   const hasFreeTier =
