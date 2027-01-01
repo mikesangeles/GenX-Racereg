@@ -147,6 +147,8 @@ export function VirtualCheckInCardModal({
   const [format, setFormat] = useState<"story" | "square">("story");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoEl, setPhotoEl] = useState<HTMLImageElement | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [exportItem, setExportItem] = useState<CanvasExportItem | null>(null);
@@ -228,11 +230,28 @@ export function VirtualCheckInCardModal({
 
   const handleSelectPhoto = (file?: File | null) => {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select a valid photo (JPG, PNG, or WebP).");
+      return;
+    }
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     const nextUrl = URL.createObjectURL(file);
     setPhotoUrl(nextUrl);
+    setPhotoLoading(true);
+    setPhotoError("");
+    setSpotlightError("");
     const img = new Image();
-    img.onload = () => setPhotoEl(img);
+    img.onload = () => {
+      setPhotoEl(img);
+      setPhotoLoading(false);
+    };
+    img.onerror = () => {
+      setPhotoEl(null);
+      setPhotoLoading(false);
+      setPhotoError(
+        "Could not read that photo on this browser. Please try a JPG or PNG image."
+      );
+    };
     img.src = nextUrl;
   };
 
@@ -497,6 +516,12 @@ export function VirtualCheckInCardModal({
 
   const handleSubmitSpotlight = async () => {
     if (!canvasRef.current) return;
+    if (!photoEl || photoLoading) {
+      setSpotlightError(
+        "Please add your photo first before submitting for Spotlight."
+      );
+      return;
+    }
     if (!spotlightConsent) {
       setSpotlightError("Please check the consent box first.");
       return;
@@ -779,6 +804,26 @@ export function VirtualCheckInCardModal({
 
                 {spotlightConsent && (
                   <div className="space-y-2 pl-6">
+                    {!photoEl && (
+                      <div className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-2 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-amber-900">
+                          Please add your photo before submitting for Spotlight (Download PNG still works without a photo).
+                        </p>
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold cursor-pointer hover:bg-amber-100">
+                          <Camera className="w-3.5 h-3.5" />
+                          {photoLoading ? "Loading photo..." : "Add Your Photo"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="sr-only"
+                            onChange={(e) => {
+                              handleSelectPhoto(e.target.files?.[0]);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
                     <input
                       type="text"
                       maxLength={60}
@@ -789,7 +834,7 @@ export function VirtualCheckInCardModal({
                     />
                     <button
                       type="button"
-                      disabled={spotlightBusy !== null}
+                      disabled={spotlightBusy !== null || !photoEl || photoLoading}
                       onClick={handleSubmitSpotlight}
                       className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors disabled:opacity-50"
                     >
