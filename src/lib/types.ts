@@ -57,12 +57,9 @@ export interface VirtualLeaderboardRow {
   progress_pct: number;
   finisher_verified: boolean;
   active_days?: number | null;
+  approved_run_count?: number | null;
+  current_streak?: number | null;
   reached_km_at?: string | null;
-}
-
-export interface VirtualRunnerPublicRun {
-  run_date: string;
-  distance_km: number;
 }
 
 export interface VirtualRunnerPublicDetail {
@@ -77,7 +74,6 @@ export interface VirtualRunnerPublicDetail {
   finisher_verified: boolean;
   approved_run_count: number;
   current_streak: number;
-  recent_runs: VirtualRunnerPublicRun[];
 }
 
 export interface CustomApparelItem {

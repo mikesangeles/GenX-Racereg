@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import type {
-  VirtualRunnerPublicDetail,
-  VirtualRunnerPublicRun
-} from "@/lib/types";
+import type { VirtualRunnerPublicDetail } from "@/lib/types";
 import {
   computeCurrentStreak,
   formatPublicRunnerName,
@@ -15,9 +12,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Strictly public-safe, read-only projection for the leaderboard runner detail modal.
- * Zero Supabase Storage calls. Never selects or returns email, phone, address,
- * birthdate, shirt size, registration_code, payment/kit/waitlist status,
- * proof URLs, activity links, rejected logs, rejection reasons, or admin notes.
+ * Zero Supabase Storage calls. Never returns individual run dates, timestamps,
+ * email, phone, address, birthdate, shirt size, registration_code, payment/kit/waitlist
+ * status, proof URLs, GPS/activity links, rejected logs, rejection reasons, or admin notes.
  */
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug")?.trim() ?? "";
@@ -75,15 +72,14 @@ export async function GET(req: NextRequest) {
       .select("name, distance_label")
       .eq("id", reg.category_id)
       .maybeSingle(),
-    // Strictly date-only & distance-only approved logs (no timestamps, no links, no proofs)
+    // Read run_date server-side ONLY to compute the two summary integers;
+    // individual dates and timestamps are NEVER returned to clients.
     admin
       .from("virtual_run_logs")
-      .select("run_date, distance_km")
+      .select("run_date")
       .eq("event_id", event.id)
       .eq("registration_id", reg.id)
       .eq("status", "approved")
-      .order("run_date", { ascending: false })
-      .order("created_at", { ascending: false })
   ]);
 
   const categoryName = String(cat?.name ?? "").trim();
@@ -92,12 +88,9 @@ export async function GET(req: NextRequest) {
   const verifiedKm = Math.round(Math.max(0, Number(reg.verified_km ?? 0)) * 100) / 100;
   const progressPct = Math.min(100, Math.round((verifiedKm / targetKm) * 1000) / 10);
 
-  const safeLogs: VirtualRunnerPublicRun[] = (approvedLogs ?? [])
+  const runDates = (approvedLogs ?? [])
     .filter((l) => typeof l.run_date === "string" && l.run_date.length >= 10)
-    .map((l) => ({
-      run_date: l.run_date.slice(0, 10),
-      distance_km: Math.round(Math.max(0, Number(l.distance_km ?? 0)) * 100) / 100
-    }));
+    .map((l) => l.run_date.slice(0, 10));
 
   const rawClub = String(reg.club_name ?? "").trim().replace(/\s+/g, " ");
   const clubName = rawClub && !isPlaceholderClubName(rawClub) ? rawClub : null;
@@ -119,9 +112,8 @@ export async function GET(req: NextRequest) {
     progress_pct: progressPct,
     finisher_verified:
       Boolean(reg.virtual_finisher_verified) || verifiedKm >= targetKm,
-    approved_run_count: safeLogs.length,
-    current_streak: computeCurrentStreak(safeLogs.map((l) => l.run_date)),
-    recent_runs: safeLogs.slice(0, 10)
+    approved_run_count: (approvedLogs ?? []).length,
+    current_streak: computeCurrentStreak(runDates)
   };
 
   return NextResponse.json(
