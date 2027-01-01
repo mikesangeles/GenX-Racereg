@@ -77,6 +77,15 @@ export async function POST(req: NextRequest) {
   const sourceApp = String(formData.get("source_app") ?? "Strava").trim() || "Strava";
   const activityUrl = String(formData.get("activity_url") ?? "").trim();
   const isTreadmill = String(formData.get("is_treadmill") ?? "false") === "true";
+  const rawIntegrityAcceptedAt = String(
+    formData.get("integrity_accepted_at") ?? ""
+  ).trim();
+  const parsedIntegrityMs = rawIntegrityAcceptedAt
+    ? Date.parse(rawIntegrityAcceptedAt)
+    : Number.NaN;
+  const integrityAcceptedAt = !Number.isNaN(parsedIntegrityMs)
+    ? new Date(parsedIntegrityMs).toISOString()
+    : null;
   const proofFile = formData.get("proof") as File | null;
 
   if (!code) {
@@ -232,25 +241,44 @@ export async function POST(req: NextRequest) {
 
   const flagDuplicate = (dupRows ?? []).length > 0;
 
-  const { data: created, error: insErr } = await admin
+  const insertPayload = {
+    event_id: event.id,
+    registration_id: reg.id,
+    run_date: runDate,
+    distance_km: roundedKm,
+    elapsed_seconds: elapsedSeconds,
+    source_app: sourceApp,
+    activity_url: activityUrl,
+    is_treadmill: isTreadmill,
+    proof_path: objectPath,
+    pace_seconds_per_km: Math.round(paceSecPerKm * 100) / 100,
+    flag_fast_pace: flagFastPace,
+    flag_duplicate: flagDuplicate,
+    status: "pending" as const
+  };
+
+  let { data: created, error: insErr } = await admin
     .from("virtual_run_logs")
     .insert({
-      event_id: event.id,
-      registration_id: reg.id,
-      run_date: runDate,
-      distance_km: roundedKm,
-      elapsed_seconds: elapsedSeconds,
-      source_app: sourceApp,
-      activity_url: activityUrl,
-      is_treadmill: isTreadmill,
-      proof_path: objectPath,
-      pace_seconds_per_km: Math.round(paceSecPerKm * 100) / 100,
-      flag_fast_pace: flagFastPace,
-      flag_duplicate: flagDuplicate,
-      status: "pending"
+      ...insertPayload,
+      integrity_accepted_at: integrityAcceptedAt ?? new Date().toISOString()
     })
     .select("*")
     .single();
+
+  // Graceful fallback if the additive integrity_accepted_at migration has not run yet
+  if (
+    insErr &&
+    /integrity_accepted_at/i.test(insErr.message || "")
+  ) {
+    const retry = await admin
+      .from("virtual_run_logs")
+      .insert(insertPayload)
+      .select("*")
+      .single();
+    created = retry.data;
+    insErr = retry.error;
+  }
 
   if (insErr || !created) {
     return NextResponse.json(

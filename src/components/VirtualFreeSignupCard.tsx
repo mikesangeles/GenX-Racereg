@@ -17,6 +17,7 @@ import {
 import { buildDefaultWaiver } from "@/lib/waiver";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
 import { VirtualCountdownChip } from "./VirtualCountdownChip";
+import { VirtualIntegrityRulesAccordion } from "./VirtualIntegrityRulesAccordion";
 
 interface VirtualFreeSignupCardProps {
   event: EventWithConfig;
@@ -540,6 +541,8 @@ export function VirtualFreeSignupCard({
                   (Interested in the physical Metal Medal / Finisher Shirt — no commitment today).
                 </span>
               </label>
+
+              <VirtualIntegrityRulesAccordion className="sm:col-span-2" />
 
               <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer text-xs text-slate-700">
                 <input

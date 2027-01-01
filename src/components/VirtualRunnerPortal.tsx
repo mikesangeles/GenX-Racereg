@@ -41,6 +41,7 @@ import {
 } from "@/lib/virtual";
 import { VirtualCheckInCardModal } from "./VirtualCheckInCardModal";
 import { VirtualFinisherCard } from "./VirtualFinisherCard";
+import { VirtualIntegrityRulesAccordion } from "./VirtualIntegrityRulesAccordion";
 
 interface VirtualRunnerPortalProps {
   pass: RacePassRecord;
@@ -76,6 +77,8 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
   const [activityUrl, setActivityUrl] = useState("");
   const [isTreadmill, setIsTreadmill] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const [integrityAccepted, setIntegrityAccepted] = useState(false);
+  const [showIntegrityRules, setShowIntegrityRules] = useState(false);
   const [submittingLog, setSubmittingLog] = useState(false);
 
   // Self-serve upgrade form
@@ -1093,10 +1096,40 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               </label>
             </div>
 
+            <div className="sm:col-span-2 space-y-2">
+              <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer leading-snug">
+                <input
+                  type="checkbox"
+                  required
+                  checked={integrityAccepted}
+                  onChange={(e) => setIntegrityAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-track-600 shrink-0"
+                />
+                <span>
+                  I confirm this is my own unedited activity within the event window and agree to the{" "}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setShowIntegrityRules((prev) => !prev);
+                    }}
+                    className="font-semibold text-track-700 underline hover:text-track-800 inline text-left"
+                  >
+                    Submission Integrity &amp; Verification Rules
+                  </button>
+                  .
+                </span>
+              </label>
+              <VirtualIntegrityRulesAccordion
+                open={showIntegrityRules}
+                onOpenChange={setShowIntegrityRules}
+              />
+            </div>
+
             <div className="sm:col-span-2">
               <button
                 type="submit"
-                disabled={submittingLog}
+                disabled={submittingLog || !integrityAccepted}
                 className="w-full py-2.5 rounded-xl bg-abyss hover:bg-petroleum-800 text-white font-bold text-sm transition-colors disabled:opacity-50"
               >
                 {submittingLog ? "Uploading proof..." : "Submit Run Log for Review"}

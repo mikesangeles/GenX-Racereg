@@ -27,6 +27,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { buildDefaultWaiver } from "@/lib/waiver";
 import { VirtualFreeSignupCard } from "@/components/VirtualFreeSignupCard";
+import { VirtualIntegrityRulesAccordion } from "@/components/VirtualIntegrityRulesAccordion";
 import {
   SHIPPING_REGIONS,
   getShippingRateForRegion
@@ -1931,6 +1932,10 @@ export function EventRegistrationClient({
                 </a>
                 .
               </p>
+
+              {event.event_type === "virtual" && (
+                <VirtualIntegrityRulesAccordion />
+              )}
 
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
