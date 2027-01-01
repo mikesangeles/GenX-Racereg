@@ -46,6 +46,7 @@ export type LeaderboardVisibility =
 
 export interface VirtualLeaderboardRow {
   rank: number;
+  bib_number?: string | null;
   display_name: string;
   club_name?: string | null;
   gender?: string | null;
@@ -57,6 +58,26 @@ export interface VirtualLeaderboardRow {
   finisher_verified: boolean;
   active_days?: number | null;
   reached_km_at?: string | null;
+}
+
+export interface VirtualRunnerPublicRun {
+  run_date: string;
+  distance_km: number;
+}
+
+export interface VirtualRunnerPublicDetail {
+  bib_number: string;
+  display_name: string;
+  club_name: string | null;
+  category_name: string;
+  distance_label: string;
+  target_km: number;
+  verified_km: number;
+  progress_pct: number;
+  finisher_verified: boolean;
+  approved_run_count: number;
+  current_streak: number;
+  recent_runs: VirtualRunnerPublicRun[];
 }
 
 export interface CustomApparelItem {

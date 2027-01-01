@@ -278,6 +278,40 @@ function toUtcDayIndex(isoDate: string): number | null {
 }
 
 /**
+ * Computes the current consecutive calendar-day streak ending today or yesterday
+ * (Asia/Manila date) strictly from approved run_date values (YYYY-MM-DD).
+ */
+export function computeCurrentStreak(runDates: string[]): number {
+  const uniqueDays = new Set<number>();
+  for (const d of runDates) {
+    const idx = toUtcDayIndex(d);
+    if (idx !== null) uniqueDays.add(idx);
+  }
+  if (uniqueDays.size === 0) return 0;
+
+  const todayPht = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Manila"
+  });
+  const todayIdx = toUtcDayIndex(todayPht);
+  if (todayIdx === null) return 0;
+
+  let cursor = uniqueDays.has(todayIdx)
+    ? todayIdx
+    : uniqueDays.has(todayIdx - 1)
+      ? todayIdx - 1
+      : null;
+
+  if (cursor === null) return 0;
+
+  let streak = 0;
+  while (uniqueDays.has(cursor)) {
+    streak += 1;
+    cursor -= 1;
+  }
+  return streak;
+}
+
+/**
  * Computes the 9 Collectible Trophy Case badges backed by existing data.
  * Parked cleanly (no DB columns added): Dawn Patrol, Night Owl (no run time-of-day),
  * Founding 100 (no global event reg rank on /pass), Club Carrier (no club_name on /pass).
