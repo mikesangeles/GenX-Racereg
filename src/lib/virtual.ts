@@ -1,7 +1,8 @@
 import type {
   EventRecord,
   RegistrationRecord,
-  ShippingRatesMap
+  ShippingRatesMap,
+  VirtualRunLogRecord
 } from "@/lib/types";
 
 export const DEFAULT_SHIPPING_RATES: ShippingRatesMap = {
@@ -787,6 +788,212 @@ export function buildCourierWaybillCsv(
     );
 
   return [headers.map(csvCell).join(","), ...rows].join("\n");
+}
+
+function safeCsvCell(value: unknown): string {
+  const raw = String(value ?? "");
+  const neutralized = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\n\r]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  }
+  return neutralized;
+}
+
+export function formatPhtFileStamp(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}-${hour}${get("minute")}`;
+}
+
+function formatPhtTimestamp(raw?: string | null): string {
+  if (!raw) return "";
+  const ms = Date.parse(raw);
+  if (Number.isNaN(ms)) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")} ${hour}:${get("minute")} PHT`;
+}
+
+function pickMostCommonClubCasing(variants: Map<string, number>): string {
+  let best = "";
+  let bestCount = -1;
+  for (const [label, count] of variants.entries()) {
+    if (count > bestCount || (count === bestCount && label.localeCompare(best) < 0)) {
+      best = label;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+export function buildClubStandingsCsv(
+  registrations: RegistrationRecord[],
+  now = new Date()
+): string {
+  const snapshotPht = formatPhtTimestamp(now.toISOString());
+  const headers = [
+    "Snapshot Timestamp (PHT)",
+    "Club Name",
+    "Registered Members",
+    "Min 3 Eligible (Yes/No)",
+    "Min 5 Eligible (Yes/No)",
+    "Total Approved KM",
+    "Avg KM per Member",
+    "100% Finishers Count",
+    "Completion %"
+  ];
+
+  const map = new Map<
+    string,
+    {
+      variants: Map<string, number>;
+      memberCount: number;
+      totalKm: number;
+      finishersCount: number;
+    }
+  >();
+
+  for (const r of registrations) {
+    if (r.status !== "approved") continue;
+    const cleaned = String(r.club_name ?? "").trim().replace(/\s+/g, " ");
+    if (!cleaned || isPlaceholderClubName(cleaned)) continue;
+    const key = cleaned.toLowerCase();
+    const entry = map.get(key) ?? {
+      variants: new Map<string, number>(),
+      memberCount: 0,
+      totalKm: 0,
+      finishersCount: 0
+    };
+    entry.variants.set(cleaned, (entry.variants.get(cleaned) ?? 0) + 1);
+    entry.memberCount += 1;
+    const verifiedKm = Math.max(0, Number(r.verified_km ?? 0));
+    entry.totalKm += verifiedKm;
+    const targetKm = parseTargetKm(r.distance_label, r.category_name);
+    if (
+      Boolean(r.virtual_finisher_verified) ||
+      (targetKm > 0 && verifiedKm >= targetKm)
+    ) {
+      entry.finishersCount += 1;
+    }
+    map.set(key, entry);
+  }
+
+  const clubs = Array.from(map.values())
+    .map((entry) => {
+      const totalKm = Math.round(entry.totalKm * 100) / 100;
+      const avgKm =
+        entry.memberCount > 0
+          ? Math.round((totalKm / entry.memberCount) * 10) / 10
+          : 0;
+      const completionPct =
+        entry.memberCount > 0
+          ? Math.round((entry.finishersCount / entry.memberCount) * 1000) / 10
+          : 0;
+      return {
+        label: pickMostCommonClubCasing(entry.variants),
+        memberCount: entry.memberCount,
+        totalKm,
+        avgKm,
+        finishersCount: entry.finishersCount,
+        completionPct
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.totalKm - a.totalKm ||
+        b.memberCount - a.memberCount ||
+        a.label.localeCompare(b.label)
+    );
+
+  const rows = clubs.map((club) =>
+    [
+      snapshotPht,
+      club.label,
+      club.memberCount,
+      club.memberCount >= 3 ? "Yes" : "No",
+      club.memberCount >= 5 ? "Yes" : "No",
+      club.totalKm.toFixed(2),
+      club.avgKm.toFixed(1),
+      club.finishersCount,
+      `${club.completionPct.toFixed(1)}%`
+    ]
+      .map(safeCsvCell)
+      .join(",")
+  );
+
+  return [headers.map(safeCsvCell).join(","), ...rows].join("\n");
+}
+
+export function buildRunLogsAuditCsv(
+  logs: VirtualRunLogRecord[],
+  registrations: RegistrationRecord[]
+): string {
+  const headers = [
+    "Bib Number",
+    "Club Name",
+    "Category",
+    "Distance Target (km)",
+    "Run Date",
+    "Logged Distance (km)",
+    "Status",
+    "Submitted At (PHT)",
+    "Reviewed At (PHT)",
+    "Rejection Reason"
+  ];
+
+  const regById = new Map(registrations.map((r) => [r.id, r]));
+
+  const rows = logs.map((log) => {
+    const reg = regById.get(log.registration_id);
+    const categoryLabel = log.category_name || reg?.category_name || reg?.distance_label || "";
+    const targetKm =
+      typeof log.target_km === "number" && log.target_km > 0
+        ? log.target_km
+        : parseTargetKm(reg?.distance_label, categoryLabel);
+    const statusLabel =
+      log.status === "approved"
+        ? "Approved"
+        : log.status === "rejected"
+          ? "Rejected"
+          : "Pending";
+    const clubClean = String(reg?.club_name ?? "").trim().replace(/\s+/g, " ");
+    const safeClub = clubClean && !isPlaceholderClubName(clubClean) ? clubClean : "";
+
+    return [
+      reg?.bib_number ?? "",
+      safeClub,
+      categoryLabel,
+      targetKm > 0 ? targetKm : "",
+      log.run_date ?? "",
+      Number(log.distance_km ?? 0).toFixed(2),
+      statusLabel,
+      formatPhtTimestamp(log.created_at),
+      formatPhtTimestamp(log.reviewed_at),
+      log.status === "rejected" ? (log.rejection_reason ?? "") : ""
+    ]
+      .map(safeCsvCell)
+      .join(",");
+  });
+
+  return [headers.map(safeCsvCell).join(","), ...rows].join("\n");
 }
 
 export const FULFILLMENT_STATUS_LABELS: Record<string, string> = {
