@@ -48,12 +48,15 @@ export interface VirtualLeaderboardRow {
   rank: number;
   display_name: string;
   club_name?: string | null;
+  gender?: string | null;
   category_name: string;
   distance_label: string;
   target_km: number;
   verified_km: number;
   progress_pct: number;
   finisher_verified: boolean;
+  active_days?: number | null;
+  reached_km_at?: string | null;
 }
 
 export interface CustomApparelItem {
