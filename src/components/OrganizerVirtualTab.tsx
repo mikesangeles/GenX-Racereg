@@ -2,6 +2,8 @@
 
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -169,6 +171,25 @@ export function OrganizerVirtualTab({
   useEffect(() => {
     loadData();
   }, [loadData, refreshSignal]);
+
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 320);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const handleJumpToProofQueue = () => {
+    setLogFilter("pending");
+    const el = document.getElementById("run-proof-review-queue");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -350,12 +371,22 @@ export function OrganizerVirtualTab({
             {kpis.totalVerifiedKm.toFixed(1)}
           </p>
         </div>
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5">
-          <p className="text-[11px] font-semibold text-amber-800">Pending Proof Logs</p>
+        <button
+          type="button"
+          onClick={handleJumpToProofQueue}
+          className="rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 hover:border-amber-300 p-3.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400/60"
+        >
+          <p className="text-[11px] font-semibold text-amber-800 flex items-center justify-between gap-1">
+            <span>Pending Proof Logs</span>
+            <ArrowDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+          </p>
           <p className="font-display font-extrabold text-2xl text-amber-700 tabular-nums mt-0.5">
             {kpis.pendingProofLogs}
           </p>
-        </div>
+          <p className="text-[10px] font-bold text-amber-700/80 mt-0.5">
+            Tap to review queue
+          </p>
+        </button>
       </div>
 
       {/* Two Clean CSV Exports */}
@@ -406,7 +437,10 @@ export function OrganizerVirtualTab({
       <OrganizerSpotlightQueue eventId={event.id} />
 
       {/* Run-Proof Review Queue */}
-      <div className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
+      <div
+        id="run-proof-review-queue"
+        className="rounded-2xl bg-white border border-paper-200 overflow-hidden scroll-mt-20"
+      >
         <div className="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-display font-bold text-xl text-slate-900">
             Run-Proof Review Queue
@@ -864,6 +898,18 @@ export function OrganizerVirtualTab({
             </div>
           </div>
         </div>
+      )}
+
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll to top"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold shadow-lg border border-cyan-300/30 transition-all"
+        >
+          <ArrowUp className="w-4 h-4 text-cyan-300" />
+          Top
+        </button>
       )}
     </div>
   );
