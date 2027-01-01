@@ -182,7 +182,7 @@ export function VirtualRunnerDetailModal({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={bonus.image}
-                    alt={bonus.shortLabel}
+                    alt={bonus.shortLabel ?? bonus.tier}
                     className="w-4 h-4 object-contain shrink-0"
                   />
                 )}
