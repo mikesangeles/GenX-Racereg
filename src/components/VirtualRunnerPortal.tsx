@@ -356,7 +356,9 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       setActivityUrl("");
       setProofFile(null);
       setIsTreadmill(false);
-      setSuccess("Run log uploaded securely! Waiting for organizer verification.");
+      setSuccess(
+        "Submitted! Status stays Pending until verified during our daily review window (on or before 11:00 PM PHT)."
+      );
       await loadLogs();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
@@ -1126,7 +1128,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               />
             </div>
 
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 space-y-2">
               <button
                 type="submit"
                 disabled={submittingLog || !integrityAccepted}
@@ -1134,6 +1136,13 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
               >
                 {submittingLog ? "Uploading proof..." : "Submit Run Log for Review"}
               </button>
+              <p className="rounded-xl bg-track-50/70 border border-track-200/80 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                Runs are reviewed daily on or before{" "}
+                <strong className="text-track-900 font-semibold">11:00 PM PHT</strong>{" "}
+                for the{" "}
+                <strong className="text-track-900 font-semibold">6:00 AM Daily Recap</strong>.
+                Late uploads still count and appear in the next day&apos;s update.
+              </p>
             </div>
           </form>
         )}
@@ -1163,6 +1172,11 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                       {log.source_app}
                       {log.is_treadmill ? " · Treadmill" : ""}
                     </p>
+                    {log.status === "pending" && (
+                      <p className="text-[11px] text-amber-800/90 mt-0.5">
+                        Pending daily review (on or before 11:00 PM PHT).
+                      </p>
+                    )}
                     {log.status === "rejected" && log.rejection_reason && (
                       <p className="text-rose-700 font-semibold mt-0.5">
                         Reason: {log.rejection_reason}
