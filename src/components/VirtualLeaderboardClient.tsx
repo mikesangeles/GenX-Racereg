@@ -529,13 +529,13 @@ export function VirtualLeaderboardClient({
           </p>
         </div>
       ) : (
-        <div className="flex flex-nowrap overflow-x-auto gap-2 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="space-y-2">
           {categories.length > 1 && (
-            <>
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("ALL")}
-                className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
                   selectedCategory === "ALL"
                     ? "bg-abyss text-cyan-200 border border-cyan-400/40"
                     : "bg-white border border-paper-200 text-slate-700 hover:bg-paper-100"
@@ -548,7 +548,7 @@ export function VirtualLeaderboardClient({
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
                     selectedCategory === cat
                       ? "bg-abyss text-cyan-200 border border-cyan-400/40"
                       : "bg-white border border-paper-200 text-slate-700 hover:bg-paper-100"
@@ -557,26 +557,25 @@ export function VirtualLeaderboardClient({
                   {cat}
                 </button>
               ))}
-            </>
+            </div>
           )}
           {hasGenderData && (
-            <>
-              <span className="self-center w-px h-6 bg-paper-200 shrink-0 mx-0.5" aria-hidden="true" />
+            <div className="grid grid-cols-3 w-full sm:w-auto sm:inline-flex gap-1 p-1 rounded-xl bg-white border border-paper-200 shadow-sm">
               {(["ALL", "Male", "Female"] as GenderFilter[]).map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setSelectedGender(g)}
-                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors text-center ${
                     selectedGender === g
-                      ? "bg-track-700 text-white"
-                      : "bg-white border border-paper-200 text-slate-700 hover:bg-paper-100"
+                      ? "bg-track-700 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-paper-50"
                   }`}
                 >
                   {g === "ALL" ? "All Genders" : g}
                 </button>
               ))}
-            </>
+            </div>
           )}
         </div>
       )}
