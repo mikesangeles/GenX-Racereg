@@ -471,7 +471,13 @@ export function VirtualCheckInCardModal({
       ? `genx-finisher-card-${format}.png`
       : `genx-checkin-${runLog?.run_date || "run"}-${format}.png`;
 
+  const finisherNeedsPhoto = mode === "finisher" && (!photoEl || photoLoading);
+
   const handleDownload = async () => {
+    if (finisherNeedsPhoto) {
+      setStatusMsg("Please add your photo first to create your Finisher Card.");
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     setBusy(true);
@@ -499,6 +505,10 @@ export function VirtualCheckInCardModal({
   };
 
   const handleShare = async () => {
+    if (finisherNeedsPhoto) {
+      setStatusMsg("Please add your photo first to create your Finisher Card.");
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     setBusy(true);
@@ -684,12 +694,21 @@ export function VirtualCheckInCardModal({
 
           <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-track-600 bg-track-50 text-track-900 text-xs font-bold cursor-pointer hover:bg-track-100">
             <Camera className="w-4 h-4 text-track-700" />
-            {photoEl ? "Change Photo" : "Add Your Photo (Optional)"}
+            {photoLoading
+              ? "Loading photo..."
+              : photoEl
+                ? "Change Photo"
+                : mode === "finisher"
+                  ? "Add Your Photo (Required)"
+                  : "Add Your Photo (Optional)"}
             <input
               type="file"
               accept="image/*"
               className="sr-only"
-              onChange={(e) => handleSelectPhoto(e.target.files?.[0])}
+              onChange={(e) => {
+                handleSelectPhoto(e.target.files?.[0]);
+                e.target.value = "";
+              }}
             />
           </label>
         </div>
@@ -705,6 +724,12 @@ export function VirtualCheckInCardModal({
           />
         </div>
 
+        {finisherNeedsPhoto && !photoLoading && (
+          <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-center">
+            Add your photo above to unlock Share and Download PNG for your Finisher Card.
+          </p>
+        )}
+
         {statusMsg && (
           <p className="text-xs font-semibold text-emerald-700 text-center">
             {statusMsg}
@@ -714,7 +739,7 @@ export function VirtualCheckInCardModal({
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || finisherNeedsPhoto}
             onClick={handleShare}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-paper-100 text-slate-800 text-xs font-bold disabled:opacity-50"
           >
@@ -723,7 +748,7 @@ export function VirtualCheckInCardModal({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || finisherNeedsPhoto}
             onClick={handleDownload}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-track-400 hover:bg-track-300 text-abyss text-xs font-extrabold disabled:opacity-50"
           >
@@ -813,7 +838,9 @@ export function VirtualCheckInCardModal({
                     {!photoEl && (
                       <div className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-2 space-y-1.5">
                         <p className="text-[11px] font-semibold text-amber-900">
-                          Please add your photo before submitting for Spotlight (Download PNG still works without a photo).
+                          {mode === "finisher"
+                            ? "Please add your photo before submitting for Spotlight or downloading your Finisher Card."
+                            : "Please add your photo before submitting for Spotlight (Download PNG still works without a photo)."}
                         </p>
                         <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold cursor-pointer hover:bg-amber-100">
                           <Camera className="w-3.5 h-3.5" />
