@@ -29,9 +29,12 @@ import type {
 } from "@/lib/types";
 import {
   FULFILLMENT_STATUS_LABELS,
+  buildClubStandingsCsv,
   buildCourierWaybillCsv,
+  buildRunLogsAuditCsv,
   buildSupplierOrderCsv,
   formatPace,
+  formatPhtFileStamp,
   formatSecondsToHms
 } from "@/lib/virtual";
 
@@ -404,13 +407,39 @@ export function OrganizerVirtualTab({
             type="button"
             onClick={() =>
               downloadCsv(
+                `${event.slug}-standings-${formatPhtFileStamp()}.csv`,
+                buildClubStandingsCsv(registrations)
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-track-700 hover:bg-track-800 text-white text-xs font-bold"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            Export Standings CSV
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv(
+                `${event.slug}-run-logs-${formatPhtFileStamp()}.csv`,
+                buildRunLogsAuditCsv(logs, registrations)
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-track-50 hover:bg-track-100 border border-track-200 text-track-900 text-xs font-bold"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            Export Run Logs CSV
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv(
                 `${event.slug}-supplier-order-summary.csv`,
                 buildSupplierOrderCsv(event, registrations)
               )
             }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
             Supplier Order Summary CSV
           </button>
           <button
@@ -423,7 +452,7 @@ export function OrganizerVirtualTab({
             }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-paper-100 hover:bg-paper-200 text-slate-900 text-xs font-bold"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
             Courier / J&amp;T Waybill CSV
           </button>
         </div>
