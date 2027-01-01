@@ -3,6 +3,7 @@
 import {
   Award,
   ArrowLeft,
+  ArrowUp,
   ChevronDown,
   Search,
   Sparkles,
@@ -11,7 +12,7 @@ import {
   X
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EventWithConfig, VirtualLeaderboardRow } from "@/lib/types";
 import { computeOverachieverBadge, isPlaceholderClubName } from "@/lib/virtual";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
@@ -175,6 +176,16 @@ export function VirtualLeaderboardClient({
   const [viewMode, setViewMode] = useState<"individual" | "clubs">("individual");
   const [clubTab, setClubTab] = useState<ClubSortTab>("total_km");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 360);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -926,6 +937,18 @@ export function VirtualLeaderboardClient({
             </>
           )}
         </section>
+      )}
+
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Back to top"
+          className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40 min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-abyss hover:bg-petroleum-800 text-white text-xs font-bold shadow-lg border border-cyan-300/35 transition-colors"
+        >
+          <ArrowUp className="w-4 h-4 text-cyan-300 shrink-0" />
+          Top
+        </button>
       )}
     </main>
   );
