@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Calendar, Flame, Footprints, X } from "lucide-react";
+import { Flame, Footprints, Lock, X } from "lucide-react";
 import { useEffect } from "react";
 import type {
   VirtualLeaderboardRow,
@@ -8,7 +8,6 @@ import type {
 } from "@/lib/types";
 import {
   computeOverachieverBadge,
-  computeTrophyBadges,
   isPlaceholderClubName
 } from "@/lib/virtual";
 
@@ -38,7 +37,8 @@ function getRankAccentClass(rank: number): string {
 
 /**
  * Public-safe runner detail modal/drawer for the Virtual Run leaderboard.
- * Zero Supabase Storage calls. Displays strictly allow-listed fields only.
+ * Zero Supabase Storage calls. Displays summary integers only (approved run count
+ * and current streak) — never individual run dates, timestamps, or proof links.
  */
 export function VirtualRunnerDetailModal({
   open,
@@ -82,18 +82,18 @@ export function VirtualRunnerDetailModal({
   );
   const bonus = computeOverachieverBadge(verifiedKm, targetKm, finisherVerified);
 
-  const earnedBadges = detail
-    ? computeTrophyBadges({
-        logs: detail.recent_runs.map((r) => ({
-          status: "approved",
-          run_date: r.run_date,
-          distance_km: r.distance_km
-        })),
-        verifiedKm,
-        targetKm,
-        finisherVerified
-      }).filter((b) => b.earned)
-    : [];
+  const approvedRunCount =
+    typeof detail?.approved_run_count === "number"
+      ? detail.approved_run_count
+      : typeof row.approved_run_count === "number"
+        ? row.approved_run_count
+        : null;
+  const currentStreak =
+    typeof detail?.current_streak === "number"
+      ? detail.current_streak
+      : typeof row.current_streak === "number"
+        ? row.current_streak
+        : null;
 
   return (
     <div
@@ -193,7 +193,7 @@ export function VirtualRunnerDetailModal({
             )}
           </div>
 
-          {/* Stats row */}
+          {/* Summary integers only */}
           <div className="grid grid-cols-2 gap-2.5 tabular-nums">
             <div className="rounded-xl bg-white border border-paper-200 p-3 flex items-center gap-2.5">
               <Footprints className="w-5 h-5 text-track-700 shrink-0" />
@@ -202,7 +202,11 @@ export function VirtualRunnerDetailModal({
                   Approved Runs
                 </p>
                 <p className="font-display font-extrabold text-xl text-slate-900 leading-tight">
-                  {detail ? detail.approved_run_count : loading ? "…" : "—"}
+                  {approvedRunCount !== null
+                    ? approvedRunCount
+                    : loading
+                      ? "…"
+                      : "—"}
                 </p>
               </div>
             </div>
@@ -213,8 +217,8 @@ export function VirtualRunnerDetailModal({
                   Current Streak
                 </p>
                 <p className="font-display font-extrabold text-xl text-slate-900 leading-tight">
-                  {detail
-                    ? `${detail.current_streak} ${detail.current_streak === 1 ? "day" : "days"}`
+                  {currentStreak !== null
+                    ? `${currentStreak} ${currentStreak === 1 ? "day" : "days"}`
                     : loading
                       ? "…"
                       : "—"}
@@ -223,70 +227,14 @@ export function VirtualRunnerDetailModal({
             </div>
           </div>
 
-          {/* Earned Active Badges Only */}
-          {earnedBadges.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-track-700" />
-                Earned Badges ({earnedBadges.length})
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {earnedBadges.map((badge) => (
-                  <div
-                    key={badge.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-paper-50 border border-paper-200 text-xs font-bold text-slate-800"
-                    title={badge.rule}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={badge.image}
-                      alt={badge.title}
-                      className="w-6 h-6 object-contain shrink-0"
-                    />
-                    <span>{badge.title}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {error && approvedRunCount === null && currentStreak === null && (
+            <p className="text-xs text-slate-500">{error}</p>
           )}
 
-          {/* Recent Approved Runs (date + distance only, max 10) */}
-          <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-track-700" />
-              Recent Approved Runs
-            </p>
-            {loading && !detail ? (
-              <p className="text-xs text-slate-500 py-2">
-                Loading approved runs…
-              </p>
-            ) : error && !detail ? (
-              <p className="text-xs text-slate-500 py-2">{error}</p>
-            ) : detail && detail.recent_runs.length > 0 ? (
-              <ul className="divide-y divide-paper-100 rounded-xl border border-paper-200 bg-paper-50/50 overflow-hidden">
-                {detail.recent_runs.map((run, idx) => (
-                  <li
-                    key={`${run.run_date}-${run.distance_km}-${idx}`}
-                    className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs tabular-nums"
-                  >
-                    <span className="font-medium text-slate-700">
-                      {run.run_date}
-                    </span>
-                    <span className="font-bold text-abyss">
-                      {run.distance_km.toFixed(2)} km
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : detail ? (
-              <p className="text-xs text-slate-500 py-2">
-                No approved runs logged yet.
-              </p>
-            ) : (
-              <p className="text-xs text-slate-500 py-2">
-                Detailed run history will appear once enabled for this event.
-              </p>
-            )}
+          {/* Privacy note replacing day-by-day run history */}
+          <div className="rounded-xl bg-paper-50 border border-paper-200 px-3.5 py-2.5 flex items-start gap-2 text-xs text-slate-600">
+            <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+            <p>Full run history is visible privately on your Race Pass.</p>
           </div>
         </div>
       </div>

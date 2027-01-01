@@ -19,6 +19,11 @@ import type {
   VirtualRunnerPublicDetail
 } from "@/lib/types";
 import { computeOverachieverBadge, isPlaceholderClubName } from "@/lib/virtual";
+import {
+  type ClubTitleLaneStanding,
+  type VirtualClubDetailData,
+  VirtualClubDetailModal
+} from "./VirtualClubDetailModal";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
 import { VirtualRunnerDetailModal } from "./VirtualRunnerDetailModal";
 
@@ -171,6 +176,68 @@ function pickMostCommonCasing(variants: Map<string, number>): string {
   return best;
 }
 
+function rankClubsForTab(
+  clubs: AggregatedClub[],
+  tabConfig: ClubTabConfig
+): { rankedQualifyingClubs: RankedClub[]; belowMinClubs: AggregatedClub[] } {
+  const qualifying = clubs.filter((c) => c.memberCount >= tabConfig.minMembers);
+  const belowMin = clubs
+    .filter((c) => c.memberCount < tabConfig.minMembers)
+    .sort((a, b) => b.totalKm - a.totalKm || b.memberCount - a.memberCount);
+
+  const getPrimary = (c: AggregatedClub): number => {
+    if (tabConfig.id === "avg_km") return c.avgKm;
+    if (tabConfig.id === "completion_pct") return c.completionPct;
+    return c.totalKm;
+  };
+
+  const activeClubs = qualifying
+    .filter((c) => c.totalKm > 0)
+    .sort((a, b) => {
+      const diffPrimary = getPrimary(b) - getPrimary(a);
+      if (diffPrimary !== 0) return diffPrimary;
+      if (tabConfig.id !== "total_km" && b.totalKm !== a.totalKm) {
+        return b.totalKm - a.totalKm;
+      }
+      if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
+        return a.reachedAtMs - b.reachedAtMs;
+      }
+      return a.label.localeCompare(b.label);
+    });
+
+  const rankedActive: RankedClub[] = assignCompetitionRanks(activeClubs, (a, b) => {
+    if (getPrimary(a) !== getPrimary(b)) return false;
+    if (tabConfig.id !== "total_km" && a.totalKm !== b.totalKm) return false;
+    if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
+      return false;
+    }
+    return true;
+  }).map(({ item, rank, isTied, rankLabel }) => ({
+    ...item,
+    rank,
+    isTied,
+    rankLabel
+  }));
+
+  const zeroKmClubs: RankedClub[] = qualifying
+    .filter((c) => c.totalKm <= 0)
+    .sort(
+      (a, b) =>
+        b.memberCount - a.memberCount || a.label.localeCompare(b.label)
+    )
+    .map((item) => ({
+      ...item,
+      rank: 0,
+      isTied: false,
+      rankLabel: "—"
+    }));
+
+  return {
+    rankedQualifyingClubs: [...rankedActive, ...zeroKmClubs],
+    belowMinClubs: belowMin
+  };
+}
+
 export function VirtualLeaderboardClient({
   slug,
   event,
@@ -187,6 +254,7 @@ export function VirtualLeaderboardClient({
     rank: number;
     rankLabel: string;
   } | null>(null);
+  const [selectedClubKey, setSelectedClubKey] = useState<string | null>(null);
   const detailCacheRef = useRef<Map<string, VirtualRunnerPublicDetail>>(new Map());
   const [runnerDetail, setRunnerDetail] =
     useState<VirtualRunnerPublicDetail | null>(null);
@@ -209,6 +277,18 @@ export function VirtualLeaderboardClient({
   ) => {
     setSelectedRunner({ row, rank, rankLabel });
     setRunnerDetailError("");
+
+    // When the leaderboard RPC already supplies the two summary integers,
+    // display them immediately with zero extra database queries.
+    if (
+      typeof row.approved_run_count === "number" &&
+      typeof row.current_streak === "number"
+    ) {
+      setRunnerDetail(null);
+      setRunnerDetailLoading(false);
+      return;
+    }
+
     const bib = (row.bib_number ?? "").trim();
     if (!bib) {
       setRunnerDetail(null);
@@ -393,66 +473,85 @@ export function VirtualLeaderboardClient({
   const activeClubTabConfig =
     CLUB_TABS.find((t) => t.id === clubTab) ?? CLUB_TABS[0];
 
-  const { rankedQualifyingClubs, belowMinClubs } = useMemo(() => {
-    const qualifying = allClubs.filter(
-      (c) => c.memberCount >= activeClubTabConfig.minMembers
-    );
-    const belowMin = allClubs
-      .filter((c) => c.memberCount < activeClubTabConfig.minMembers)
-      .sort((a, b) => b.totalKm - a.totalKm || b.memberCount - a.memberCount);
-
-    const getPrimary = (c: AggregatedClub): number => {
-      if (clubTab === "avg_km") return c.avgKm;
-      if (clubTab === "completion_pct") return c.completionPct;
-      return c.totalKm;
+  const clubRankingsByTab = useMemo(() => {
+    const map: Record<
+      ClubSortTab,
+      { rankedQualifyingClubs: RankedClub[]; belowMinClubs: AggregatedClub[] }
+    > = {
+      total_km: rankClubsForTab(allClubs, CLUB_TABS[0]),
+      avg_km: rankClubsForTab(allClubs, CLUB_TABS[1]),
+      completion_pct: rankClubsForTab(allClubs, CLUB_TABS[2])
     };
+    return map;
+  }, [allClubs]);
 
-    const activeClubs = qualifying
-      .filter((c) => c.totalKm > 0)
-      .sort((a, b) => {
-        const diffPrimary = getPrimary(b) - getPrimary(a);
-        if (diffPrimary !== 0) return diffPrimary;
-        if (clubTab !== "total_km" && b.totalKm !== a.totalKm) {
-          return b.totalKm - a.totalKm;
-        }
-        if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
-          return a.reachedAtMs - b.reachedAtMs;
-        }
-        return a.label.localeCompare(b.label);
-      });
+  const { rankedQualifyingClubs, belowMinClubs } = clubRankingsByTab[clubTab];
 
-    const rankedActive: RankedClub[] = assignCompetitionRanks(activeClubs, (a, b) => {
-      if (getPrimary(a) !== getPrimary(b)) return false;
-      if (clubTab !== "total_km" && a.totalKm !== b.totalKm) return false;
-      if (a.reachedAtMs !== null && b.reachedAtMs !== null && a.reachedAtMs !== b.reachedAtMs) {
-        return false;
-      }
-      return true;
-    }).map(({ item, rank, isTied, rankLabel }) => ({
-      ...item,
-      rank,
-      isTied,
-      rankLabel
-    }));
+  const selectedClubDetail = useMemo<VirtualClubDetailData | null>(() => {
+    if (!selectedClubKey) return null;
+    const club = allClubs.find((c) => c.key === selectedClubKey);
+    if (!club) return null;
 
-    const zeroKmClubs: RankedClub[] = qualifying
-      .filter((c) => c.totalKm <= 0)
+    const standings: ClubTitleLaneStanding[] = CLUB_TABS.map((tab) => {
+      const eligible = club.memberCount >= tab.minMembers;
+      const neededMembers = Math.max(0, tab.minMembers - club.memberCount);
+      const ranked = clubRankingsByTab[tab.id].rankedQualifyingClubs.find(
+        (c) => c.key === club.key
+      );
+      const metricValue =
+        tab.id === "avg_km"
+          ? `${club.avgKm.toFixed(1)} km`
+          : tab.id === "completion_pct"
+            ? `${club.completionPct.toFixed(0)}%`
+            : `${club.totalKm.toFixed(1)} km`;
+
+      return {
+        id: tab.id,
+        label: tab.label,
+        titleLabel: tab.titleLabel,
+        minMembers: tab.minMembers,
+        eligible,
+        neededMembers,
+        rank: eligible && ranked ? ranked.rank : 0,
+        rankLabel: eligible && ranked ? ranked.rankLabel : "—",
+        metricValue
+      };
+    });
+
+    const topContributors = rows
+      .filter((r) => {
+        const cleaned = normalizeClubWhitespace(r.club_name ?? "");
+        return (
+          cleaned &&
+          !isPlaceholderClubName(cleaned) &&
+          cleaned.toLowerCase() === club.key &&
+          Number(r.verified_km ?? 0) > 0
+        );
+      })
+      .map((r) => ({
+        displayName: safeDisplayName(r.display_name),
+        categoryLabel: r.distance_label || r.category_name,
+        verifiedKm: Math.round(Math.max(0, Number(r.verified_km ?? 0)) * 100) / 100
+      }))
       .sort(
         (a, b) =>
-          b.memberCount - a.memberCount || a.label.localeCompare(b.label)
+          b.verifiedKm - a.verifiedKm ||
+          a.displayName.localeCompare(b.displayName)
       )
-      .map((item) => ({
-        ...item,
-        rank: 0,
-        isTied: false,
-        rankLabel: "—"
-      }));
+      .slice(0, 5);
 
     return {
-      rankedQualifyingClubs: [...rankedActive, ...zeroKmClubs],
-      belowMinClubs: belowMin
+      key: club.key,
+      label: club.label,
+      memberCount: club.memberCount,
+      totalKm: club.totalKm,
+      avgKm: club.avgKm,
+      finishersCount: club.finishersCount,
+      completionPct: club.completionPct,
+      standings,
+      topContributors
     };
-  }, [allClubs, activeClubTabConfig.minMembers, clubTab]);
+  }, [selectedClubKey, allClubs, clubRankingsByTab, rows]);
 
   const visibleClubs = useMemo(() => {
     if (!normalizedQuery) return rankedQualifyingClubs;
@@ -713,7 +812,16 @@ export function VirtualLeaderboardClient({
                   return (
                     <li
                       key={club.key}
-                      className="px-3.5 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-2.5 min-w-0"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedClubKey(club.key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedClubKey(club.key);
+                        }
+                      }}
+                      className="px-3.5 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-2.5 min-w-0 cursor-pointer hover:bg-paper-50 active:bg-paper-100/80 transition-colors focus:outline-none focus:bg-track-50/60"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <span
@@ -767,7 +875,16 @@ export function VirtualLeaderboardClient({
                   return (
                     <li
                       key={club.key}
-                      className="px-3.5 py-2.5 sm:px-5 flex items-center justify-between gap-2.5 min-w-0 opacity-80"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedClubKey(club.key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedClubKey(club.key);
+                        }
+                      }}
+                      className="px-3.5 py-2.5 sm:px-5 flex items-center justify-between gap-2.5 min-w-0 opacity-85 cursor-pointer hover:bg-paper-50 active:bg-paper-100/80 transition-colors focus:outline-none focus:bg-track-50/60"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-slate-800 text-sm truncate">
@@ -1039,6 +1156,12 @@ export function VirtualLeaderboardClient({
         detail={runnerDetail}
         loading={runnerDetailLoading}
         error={runnerDetailError}
+      />
+
+      <VirtualClubDetailModal
+        open={Boolean(selectedClubDetail)}
+        onClose={() => setSelectedClubKey(null)}
+        club={selectedClubDetail}
       />
     </main>
   );
