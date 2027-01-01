@@ -12,10 +12,15 @@ import {
   X
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import type { EventWithConfig, VirtualLeaderboardRow } from "@/lib/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type {
+  EventWithConfig,
+  VirtualLeaderboardRow,
+  VirtualRunnerPublicDetail
+} from "@/lib/types";
 import { computeOverachieverBadge, isPlaceholderClubName } from "@/lib/virtual";
 import { VirtualCommunityPulse } from "./VirtualCommunityPulse";
+import { VirtualRunnerDetailModal } from "./VirtualRunnerDetailModal";
 
 interface VirtualLeaderboardClientProps {
   slug: string;
@@ -177,6 +182,16 @@ export function VirtualLeaderboardClient({
   const [clubTab, setClubTab] = useState<ClubSortTab>("total_km");
   const [searchQuery, setSearchQuery] = useState("");
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [selectedRunner, setSelectedRunner] = useState<{
+    row: VirtualLeaderboardRow;
+    rank: number;
+    rankLabel: string;
+  } | null>(null);
+  const detailCacheRef = useRef<Map<string, VirtualRunnerPublicDetail>>(new Map());
+  const [runnerDetail, setRunnerDetail] =
+    useState<VirtualRunnerPublicDetail | null>(null);
+  const [runnerDetailLoading, setRunnerDetailLoading] = useState(false);
+  const [runnerDetailError, setRunnerDetailError] = useState("");
 
   useEffect(() => {
     const onScroll = () => {
@@ -186,6 +201,52 @@ export function VirtualLeaderboardClient({
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const handleOpenRunner = async (
+    row: VirtualLeaderboardRow,
+    rank: number,
+    rankLabel: string
+  ) => {
+    setSelectedRunner({ row, rank, rankLabel });
+    setRunnerDetailError("");
+    const bib = (row.bib_number ?? "").trim();
+    if (!bib) {
+      setRunnerDetail(null);
+      setRunnerDetailLoading(false);
+      return;
+    }
+
+    const cached = detailCacheRef.current.get(bib);
+    if (cached) {
+      setRunnerDetail(cached);
+      setRunnerDetailLoading(false);
+      return;
+    }
+
+    setRunnerDetail(null);
+    setRunnerDetailLoading(true);
+    try {
+      const res = await fetch(
+        `/api/virtual/leaderboard-runner?slug=${encodeURIComponent(slug)}&bib=${encodeURIComponent(bib)}`
+      );
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        runner?: VirtualRunnerPublicDetail;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.ok || !json.runner) {
+        throw new Error(json?.error || "Could not load runner details.");
+      }
+      detailCacheRef.current.set(bib, json.runner);
+      setRunnerDetail(json.runner);
+    } catch (err) {
+      setRunnerDetailError(
+        err instanceof Error ? err.message : "Could not load runner details."
+      );
+    } finally {
+      setRunnerDetailLoading(false);
+    }
+  };
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -771,7 +832,16 @@ export function VirtualLeaderboardClient({
                   return (
                     <li
                       key={`m-${safeDisplayName(row.display_name)}-${rank}-${idx}`}
-                      className="px-3.5 py-3 flex items-center justify-between gap-2.5 min-w-0"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleOpenRunner(row, rank, rankLabel)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleOpenRunner(row, rank, rankLabel);
+                        }
+                      }}
+                      className="px-3.5 py-3 flex items-center justify-between gap-2.5 min-w-0 cursor-pointer hover:bg-paper-50 active:bg-paper-100/80 transition-colors focus:outline-none focus:bg-track-50/60"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <span
@@ -858,7 +928,16 @@ export function VirtualLeaderboardClient({
                       return (
                         <tr
                           key={`${safeDisplayName(row.display_name)}-${rank}-${idx}`}
-                          className="hover:bg-paper-50/60"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => handleOpenRunner(row, rank, rankLabel)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              handleOpenRunner(row, rank, rankLabel);
+                            }
+                          }}
+                          className="cursor-pointer hover:bg-paper-50/80 active:bg-paper-100/60 transition-colors focus:outline-none focus:bg-track-50/60"
                         >
                           <td className="py-3 px-4">
                             <span
@@ -950,6 +1029,17 @@ export function VirtualLeaderboardClient({
           Top
         </button>
       )}
+
+      <VirtualRunnerDetailModal
+        open={Boolean(selectedRunner)}
+        onClose={() => setSelectedRunner(null)}
+        row={selectedRunner?.row ?? null}
+        rank={selectedRunner?.rank ?? 0}
+        rankLabel={selectedRunner?.rankLabel ?? "—"}
+        detail={runnerDetail}
+        loading={runnerDetailLoading}
+        error={runnerDetailError}
+      />
     </main>
   );
 }
