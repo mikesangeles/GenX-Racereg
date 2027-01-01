@@ -356,7 +356,9 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
       setActivityUrl("");
       setProofFile(null);
       setIsTreadmill(false);
-      setSuccess("Run log uploaded securely! Waiting for organizer verification.");
+      setSuccess(
+        "Submitted! Status stays Pending until verified during our daily review window (on or before 11:00 PM PHT)."
+      );
       await loadLogs();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
