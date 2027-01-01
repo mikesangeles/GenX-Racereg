@@ -1141,7 +1141,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                 <strong className="text-track-900 font-semibold">11:00 PM PHT</strong>{" "}
                 for the{" "}
                 <strong className="text-track-900 font-semibold">6:00 AM Daily Recap</strong>.
-                Late uploads still count and appear in the next day&apos;s update.
+                Late uploads still count and appear in the next day&apos;s update. You can check the live leaderboard anytime for real-time updates once your run is approved.
               </p>
             </div>
           </form>
