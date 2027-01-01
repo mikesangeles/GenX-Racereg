@@ -873,6 +873,10 @@ export function SendOffCardGenerator({
 
   const handleSubmitSpotlight = async () => {
     if (!canvasRef.current) return;
+    if (!photoImg) {
+      setSpotlightError("Please add your photo first before submitting for Spotlight.");
+      return;
+    }
     if (!spotlightConsent) {
       setSpotlightError("Please check the consent box first.");
       return;
@@ -1232,6 +1236,11 @@ export function SendOffCardGenerator({
 
                     {spotlightConsent && (
                       <div className="space-y-2 pl-6">
+                        {!photoImg && (
+                          <p className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
+                            Add your photo above before submitting for Spotlight (Download PNG still works without a photo).
+                          </p>
+                        )}
                         <input
                           type="text"
                           maxLength={60}
@@ -1242,7 +1251,7 @@ export function SendOffCardGenerator({
                         />
                         <button
                           type="button"
-                          disabled={spotlightBusy !== null}
+                          disabled={spotlightBusy !== null || !photoImg}
                           onClick={handleSubmitSpotlight}
                           className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors disabled:opacity-50"
                         >
