@@ -2,6 +2,7 @@
 
 import {
   CheckCircle2,
+  ChevronDown,
   Download,
   RefreshCw,
   ShieldCheck,
@@ -41,6 +42,7 @@ export function OrganizerSpotlightQueue({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
@@ -109,13 +111,18 @@ export function OrganizerSpotlightQueue({
   return (
     <div className="rounded-2xl bg-white border border-paper-200 p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-emerald-600" />
-          <h4 className="font-display font-bold text-base text-slate-900">
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          className="flex items-center gap-2 text-left min-w-0 group focus:outline-none"
+        >
+          <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+          <h4 className="font-display font-bold text-base text-slate-900 group-hover:text-track-700 transition-colors">
             Spotlight Queue
           </h4>
           <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+            className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 ${
               pendingCount > 0
                 ? "bg-amber-100 text-amber-800 border border-amber-200"
                 : "bg-slate-100 text-slate-600"
@@ -123,7 +130,13 @@ export function OrganizerSpotlightQueue({
           >
             {pendingCount} pending
           </span>
-        </div>
+          <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-slate-500 group-hover:text-slate-800 ml-1 shrink-0">
+            {isOpen ? "Hide" : "Show"}
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+            />
+          </span>
+        </button>
         <button
           type="button"
           onClick={loadQueue}
@@ -135,6 +148,8 @@ export function OrganizerSpotlightQueue({
         </button>
       </div>
 
+      {isOpen && (
+      <>
       <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
         Private <span className="font-mono">spotlight-cards</span> bucket · short-lived signed URLs · marking Featured deletes the stored image and preserves the consent audit row.
@@ -365,6 +380,8 @@ export function OrganizerSpotlightQueue({
         </div>
         );
       })()}
+      </>
+      )}
     </div>
   );
 }
