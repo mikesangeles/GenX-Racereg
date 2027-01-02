@@ -204,17 +204,67 @@ export async function POST(req: NextRequest) {
   }
 
   // Upload screenshot privately to `virtual-proofs` bucket (never public)
-  const ext = (proofFile.name.split(".").pop() || "jpg")
+  const ext = (proofFile.name.split(".").pop() || "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
-  const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
+  const mime = (proofFile.type || "").toLowerCase();
+  const isHeic =
+    mime === "image/heic" ||
+    mime === "image/heif" ||
+    ext === "heic" ||
+    ext === "heif";
+  if (isHeic) {
+    return NextResponse.json(
+      {
+        error:
+          "HEIC/HEIF photos are not supported on all devices. Please attach a JPG, PNG, or WebP screenshot."
+      },
+      { status: 400 }
+    );
+  }
+
+  const allowedMimes = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp"
+  ]);
+  const allowedExts = new Set(["jpg", "jpeg", "png", "webp"]);
+  if (
+    (mime && !allowedMimes.has(mime)) ||
+    (!mime && !allowedExts.has(ext))
+  ) {
+    return NextResponse.json(
+      { error: "Please attach a JPG, PNG, or WebP screenshot." },
+      { status: 400 }
+    );
+  }
+
+  const safeExt =
+    mime === "image/png"
+      ? "png"
+      : mime === "image/webp"
+        ? "webp"
+        : mime === "image/jpeg" || mime === "image/jpg"
+          ? "jpg"
+          : allowedExts.has(ext)
+            ? ext === "jpeg"
+              ? "jpg"
+              : ext
+            : "jpg";
+  const safeContentType =
+    safeExt === "png"
+      ? "image/png"
+      : safeExt === "webp"
+        ? "image/webp"
+        : "image/jpeg";
   const objectPath = `proofs/${event.slug}/${reg.registration_code}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
 
   const buffer = Buffer.from(await proofFile.arrayBuffer());
   const { error: uploadErr } = await admin.storage
     .from("virtual-proofs")
     .upload(objectPath, buffer, {
-      contentType: proofFile.type || "image/jpeg",
+      contentType: safeContentType,
       upsert: false
     });
 

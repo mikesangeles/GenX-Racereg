@@ -1091,7 +1091,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
                 {proofFile ? proofFile.name : "Tap to attach run screenshot (JPG/PNG)"}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
                   onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
                 />

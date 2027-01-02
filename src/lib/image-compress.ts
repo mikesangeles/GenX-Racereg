@@ -202,6 +202,37 @@ export async function compressImage(
     }
     ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
 
+    // Guard against mobile/in-app browser canvas bugs where drawImage silently
+    // leaves a blank solid-white canvas after filling #ffffff.
+    if (!preserveTransparency && targetWidth >= 16 && targetHeight >= 16) {
+      try {
+        let allWhite = true;
+        const steps = 5;
+        outer: for (let gx = 1; gx <= steps; gx += 1) {
+          const x = Math.min(
+            targetWidth - 1,
+            Math.floor((targetWidth * gx) / (steps + 1))
+          );
+          for (let gy = 1; gy <= steps; gy += 1) {
+            const y = Math.min(
+              targetHeight - 1,
+              Math.floor((targetHeight * gy) / (steps + 1))
+            );
+            const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+            if (r < 252 || g < 252 || b < 252) {
+              allWhite = false;
+              break outer;
+            }
+          }
+        }
+        if (allWhite) {
+          return originalResult(file, includeDataUrl);
+        }
+      } catch {
+        // Ignore readback errors and continue normal compression
+      }
+    }
+
     let blob = await canvasToBlob(canvas, mimeType, quality);
     let actualMime = blob?.type || mimeType;
 
