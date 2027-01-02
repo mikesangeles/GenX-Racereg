@@ -76,6 +76,7 @@ export function EbibTemplateEditor({ event }: EbibTemplateEditorProps) {
   };
 
   useEffect(() => {
+    if (!isOpen) return;
     let cancelled = false;
     const render = async () => {
       const canvas = canvasRef.current;
@@ -126,7 +127,7 @@ export function EbibTemplateEditor({ event }: EbibTemplateEditorProps) {
     return () => {
       cancelled = true;
     };
-  }, [templateUrl, layout, event.slug, event.title]);
+  }, [isOpen, templateUrl, layout, event.slug, event.title]);
 
   useEffect(() => {
     return () => {
