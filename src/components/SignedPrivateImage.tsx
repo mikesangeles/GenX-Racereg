@@ -55,7 +55,7 @@ export function SignedPrivateImage({
     return () => {
       active = false;
     };
-  }, [urlOrPath]);
+  }, [bucket, urlOrPath]);
 
   if (loading) {
     return (
@@ -65,13 +65,30 @@ export function SignedPrivateImage({
 
   if (failed || !signedUrl) {
     return (
-      <div className="py-12 px-4 text-center text-xs text-rose-700 bg-rose-50 rounded-lg border border-rose-200 w-full">
-        {fallbackText}
+      <div className="py-10 px-4 text-center text-xs text-rose-700 bg-rose-50 rounded-lg border border-rose-200 w-full space-y-2">
+        <p>{fallbackText}</p>
+        {signedUrl && (
+          <a
+            href={signedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block font-semibold underline text-rose-800 hover:text-rose-950"
+          >
+            Open / download raw file
+          </a>
+        )}
       </div>
     );
   }
 
-  const img = <img src={signedUrl} alt={alt} className={imgClassName} />;
+  const img = (
+    <img
+      src={signedUrl}
+      alt={alt}
+      className={imgClassName}
+      onError={() => setFailed(true)}
+    />
+  );
 
   if (asLink) {
     return (
