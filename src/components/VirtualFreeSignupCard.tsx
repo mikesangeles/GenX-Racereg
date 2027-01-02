@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Trophy } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -52,6 +52,10 @@ export function VirtualFreeSignupCard({
   const [waiverOk, setWaiverOk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    message: string;
+    strongMatch: boolean;
+  } | null>(null);
   const [clubSuggestions, setClubSuggestions] = useState<string[]>([]);
 
   useEffect(() => {
@@ -99,8 +103,7 @@ export function VirtualFreeSignupCard({
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitRegistration = async (allowPossibleDuplicate: boolean) => {
     setError("");
     if (!categoryId) {
       setError("Please choose your target distance first.");
@@ -141,23 +144,40 @@ export function VirtualFreeSignupCard({
           leaderboard_visibility: leaderboardVisibility,
           medal_interest_waitlist: waitlist,
           waiver_accepted: true,
-          waiver_accepted_at: new Date().toISOString()
+          waiver_accepted_at: new Date().toISOString(),
+          allow_possible_duplicate: allowPossibleDuplicate
         })
       });
       const json = (await res.json()) as {
         ok?: boolean;
         pass?: RacePassRecord;
         error?: string;
+        possible_duplicate?: boolean;
+        strong_match?: boolean;
+        warning?: string;
       };
+      if (res.ok && json.possible_duplicate && json.warning) {
+        setDuplicateWarning({
+          message: json.warning,
+          strongMatch: Boolean(json.strong_match)
+        });
+        return;
+      }
       if (!res.ok || !json.ok || !json.pass) {
         throw new Error(json.error || "Could not complete free registration.");
       }
+      setDuplicateWarning(null);
       onRegistered(json.pass);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitRegistration(Boolean(duplicateWarning));
   };
 
   return (
@@ -364,7 +384,10 @@ export function VirtualFreeSignupCard({
                   type="text"
                   required
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (duplicateWarning) setDuplicateWarning(null);
+                  }}
                   placeholder="Juan Dela Cruz"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                 />
@@ -378,7 +401,10 @@ export function VirtualFreeSignupCard({
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (duplicateWarning) setDuplicateWarning(null);
+                  }}
                   placeholder="juan@example.com"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                 />
@@ -392,7 +418,10 @@ export function VirtualFreeSignupCard({
                   type="text"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (duplicateWarning) setDuplicateWarning(null);
+                  }}
                   placeholder="0917 000 0000"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums"
                 />
@@ -423,7 +452,10 @@ export function VirtualFreeSignupCard({
                   type="date"
                   required
                   value={birthdate}
-                  onChange={(e) => setBirthdate(e.target.value)}
+                  onChange={(e) => {
+                    setBirthdate(e.target.value);
+                    if (duplicateWarning) setDuplicateWarning(null);
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                 />
               </div>
@@ -585,6 +617,54 @@ export function VirtualFreeSignupCard({
                     No distance selected yet — please choose your target distance above.
                   </p>
                 )}
+                {duplicateWarning && (
+                  <div
+                    role="status"
+                    className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3.5 text-xs text-amber-950 space-y-2.5"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-bold text-amber-900">
+                          {duplicateWarning.strongMatch
+                            ? "Possible Duplicate Registration"
+                            : "Shared Email or Mobile Number"}
+                        </p>
+                        <p className="leading-relaxed">
+                          {duplicateWarning.message}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pl-6">
+                      <a
+                        href="https://www.facebook.com/GenXRunning"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold"
+                      >
+                        Message GEN-X RUNNING on Facebook
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setDuplicateWarning(null)}
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold"
+                      >
+                        Go Back &amp; Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => submitRegistration(true)}
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50"
+                      >
+                        {submitting
+                          ? "Continuing..."
+                          : "Continue Registering Anyway"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={submitting}
@@ -592,7 +672,9 @@ export function VirtualFreeSignupCard({
                 >
                   {submitting
                     ? "Completing Free Registration..."
-                    : "Complete Free Digital Registration (₱0)"}
+                    : duplicateWarning
+                      ? "Confirm & Complete Free Registration (₱0)"
+                      : "Complete Free Digital Registration (₱0)"}
                 </button>
               </div>
             </form>
