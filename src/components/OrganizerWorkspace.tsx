@@ -868,8 +868,6 @@ export function OrganizerWorkspace({
       )}
 
       <div data-tour="promote-tools" className="space-y-6">
-        <ReminderTemplatesCard event={activeEvent} registrations={registrations} />
-
         <EventQrCard
           slug={activeEvent.slug}
           title={activeEvent.title}
@@ -878,10 +876,6 @@ export function OrganizerWorkspace({
           organizerName={activeEvent.organizer_name}
           isVirtual={activeEvent.event_type === "virtual"}
         />
-
-        <ResultsManager event={activeEvent} />
-
-        <PhotoLinksManager key={activeEvent.id} event={activeEvent} />
       </div>
 
       {activeEvent.status === "draft" && (
@@ -1779,6 +1773,12 @@ export function OrganizerWorkspace({
             )}
         </div>
       )}
+
+      <div className="space-y-6 pt-2">
+        <ReminderTemplatesCard event={activeEvent} registrations={registrations} />
+        <ResultsManager event={activeEvent} />
+        <PhotoLinksManager key={activeEvent.id} event={activeEvent} />
+      </div>
 
       {inspectReg && (
         <div
