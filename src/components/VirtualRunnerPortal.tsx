@@ -18,7 +18,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getEventBySlug } from "@/lib/data-service";
 import { formatPhp, formatTimestamp } from "@/lib/format";
-import { RECEIPT_PROOF_PRESET, compressImage } from "@/lib/image-compress";
+import {
+  RECEIPT_PROOF_PRESET,
+  RUN_PROOF_PRESET,
+  compressImage
+} from "@/lib/image-compress";
 import type {
   EntitlementImage,
   RacePassRecord,
@@ -329,7 +333,7 @@ export function VirtualRunnerPortal({ pass }: VirtualRunnerPortalProps) {
 
     setSubmittingLog(true);
     try {
-      const optimizedProof = await compressImage(proofFile, RECEIPT_PROOF_PRESET);
+      const optimizedProof = await compressImage(proofFile, RUN_PROOF_PRESET);
       const fd = new FormData();
       fd.set("registration_code", pass.registration_code);
       fd.set("run_date", runDate);

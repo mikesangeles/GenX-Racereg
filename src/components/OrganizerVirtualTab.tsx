@@ -130,6 +130,7 @@ export function OrganizerVirtualTab({
   const [loading, setLoading] = useState(true);
   const [logFilter, setLogFilter] = useState<"pending" | "approved" | "rejected" | "all">("pending");
   const [inspectLog, setInspectLog] = useState<VirtualRunLogRecord | null>(null);
+  const [proofBgDark, setProofBgDark] = useState(true);
   const [inspectReceiptReg, setInspectReceiptReg] =
     useState<RegistrationRecord | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -702,14 +703,31 @@ export function OrganizerVirtualTab({
           className="fixed inset-0 z-50 bg-abyss/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto grid grid-cols-1 md:grid-cols-2 shadow-2xl">
-            <div className="bg-paper-100 p-4 flex items-center justify-center min-w-0 min-h-[280px]">
+            <div
+              className={`p-4 flex flex-col items-center justify-center gap-2 min-w-0 min-h-[280px] transition-colors ${
+                proofBgDark ? "bg-slate-900" : "bg-paper-100"
+              }`}
+            >
               <SignedPrivateImage
                 bucket="virtual-proofs"
                 urlOrPath={inspectLog.proof_path}
                 alt={`Run proof for ${inspectLog.runner_name}`}
-                imgClassName="max-h-[420px] w-auto object-contain rounded-lg border border-paper-200"
+                imgClassName={`max-h-[420px] w-auto object-contain rounded-lg border ${
+                  proofBgDark ? "border-white/15" : "border-paper-200"
+                }`}
                 asLink
               />
+              <button
+                type="button"
+                onClick={() => setProofBgDark((prev) => !prev)}
+                className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border transition-colors ${
+                  proofBgDark
+                    ? "border-white/20 text-slate-200 hover:bg-white/10"
+                    : "border-slate-300 text-slate-600 hover:bg-white"
+                }`}
+              >
+                {proofBgDark ? "Switch to light bg" : "Switch to dark bg"}
+              </button>
             </div>
 
             <div className="p-5 space-y-4">
