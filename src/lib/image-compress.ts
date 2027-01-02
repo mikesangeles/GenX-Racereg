@@ -27,6 +27,14 @@ export const RECEIPT_PROOF_PRESET: CompressImageOptions = {
   preserveTransparency: false
 };
 
+export const RUN_PROOF_PRESET: CompressImageOptions = {
+  maxDimension: 1280,
+  quality: 0.82,
+  mimeType: "image/webp",
+  fallbackMimeType: "image/png",
+  preserveTransparency: true
+};
+
 export const PUBLIC_ASSET_PRESET: CompressImageOptions = {
   maxDimension: 1600,
   quality: 0.85,
