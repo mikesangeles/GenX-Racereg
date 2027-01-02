@@ -17,6 +17,43 @@ function generateCode(): string {
   return code;
 }
 
+const SOFT_DUPLICATE_WARNING =
+  "Looks like you may already be registered. Want to upgrade your distance or fix a typo? Message GEN-X RUNNING on Facebook so we can update your existing Race Pass instead of creating a duplicate. If you are registering a family member or teammate, you can continue.";
+
+function normalizePhoneTail(raw: string): string {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : "";
+}
+
+function normalizeComparableName(raw: string): string {
+  return String(raw ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isSimilarRunnerName(aRaw: string, bRaw: string): boolean {
+  const a = normalizeComparableName(aRaw);
+  const b = normalizeComparableName(bRaw);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  if (shorter.length >= 4 && longer.includes(shorter)) return true;
+  const ta = a.split(" ");
+  const tb = b.split(" ");
+  if (
+    ta.length >= 2 &&
+    tb.length >= 2 &&
+    ta[0] === tb[0] &&
+    ta[ta.length - 1] === tb[tb.length - 1]
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   const admin = createAdminSupabaseClient();
   if (!admin) {
@@ -43,6 +80,7 @@ export async function POST(req: NextRequest) {
     medal_interest_waitlist?: boolean;
     waiver_accepted?: boolean;
     waiver_accepted_at?: string;
+    allow_possible_duplicate?: boolean;
   } | null;
 
   if (!body?.event_id || !body?.category_id) {
@@ -191,6 +229,49 @@ export async function POST(req: NextRequest) {
       },
       { status: 409 }
     );
+  }
+
+  // Non-blocking soft duplicate warning: fires when an approved registration for
+  // the same event shares the email or normalized PH mobile tail (last 10 digits).
+  // Returns zero PII so families/teammates sharing contact info can safely continue.
+  if (!body.allow_possible_duplicate) {
+    const { data: approvedContacts } = await admin
+      .from("registrations")
+      .select("full_name, email, phone, birthdate")
+      .eq("event_id", event.id)
+      .eq("status", "approved");
+
+    let hasContactMatch = false;
+    let strongMatch = false;
+    for (const row of approvedContacts ?? []) {
+      const existingEmail = String(row.email ?? "").trim().toLowerCase();
+      const existingPhoneTail = normalizePhoneTail(String(row.phone ?? ""));
+      const sameEmail = Boolean(normalizedEmail) && existingEmail === normalizedEmail;
+      const samePhone =
+        Boolean(normalizedPhoneTail) && existingPhoneTail === normalizedPhoneTail;
+      if (!sameEmail && !samePhone) continue;
+
+      hasContactMatch = true;
+      const sameBirthdate =
+        Boolean(normalizedBirthdate) &&
+        String(row.birthdate ?? "").trim() === normalizedBirthdate;
+      if (
+        sameBirthdate ||
+        isSimilarRunnerName(String(row.full_name ?? ""), body.full_name)
+      ) {
+        strongMatch = true;
+        break;
+      }
+    }
+
+    if (hasContactMatch) {
+      return NextResponse.json({
+        ok: false,
+        possible_duplicate: true,
+        strong_match: strongMatch,
+        warning: SOFT_DUPLICATE_WARNING
+      });
+    }
   }
 
   let shirt: { id: string; size_code: string; size_label: string } | null =
