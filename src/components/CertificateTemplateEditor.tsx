@@ -79,6 +79,7 @@ export function CertificateTemplateEditor({
 
   // Load template image (CORS-safe blob URL) & render live preview canvas
   useEffect(() => {
+    if (!isOpen) return;
     let cancelled = false;
     const render = async () => {
       const canvas = canvasRef.current;
@@ -130,7 +131,7 @@ export function CertificateTemplateEditor({
     return () => {
       cancelled = true;
     };
-  }, [templateUrl, layout, event.slug]);
+  }, [isOpen, templateUrl, layout, event.slug]);
 
   useEffect(() => {
     return () => {
